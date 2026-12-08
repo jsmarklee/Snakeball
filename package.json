@@ -15,9 +15,10 @@
     "toss:deploy": "ait deploy",
     "check:skins": "node tools/check-skin-readability.mjs",
     "check:economy": "node tools/check-economy-contract.mjs",
-    "check": "npm run check:skins && npm run check:economy && npm run check:road && npm run check:listing",
+    "check": "npm run check:skins && npm run check:economy && npm run check:road && npm run check:listing && npm run check:ads",
     "check:road": "node tools/check-road-flow.mjs",
-    "check:listing": "node tools/check-store-listing.mjs"
+    "check:listing": "node tools/check-store-listing.mjs",
+    "check:ads": "node tools/check-toss-ads-nofill.mjs"
   },
   "devDependencies": {
     "acorn": "^8.16.0",
