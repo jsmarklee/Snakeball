@@ -5171,64 +5171,86 @@ function updateFollowingBalls() {
     for (let i = 0; i < followingBalls.length; i++) {
         const fb = followingBalls[i];
         const on = i < count;
-        // 새로 붙은 공은 예전에 꺼질 때의 위치(지난 판·지난 꼬리)에서 날아오지 않고 제자리에서 시작한다.
-        if (on && !fb.active) fb.snapToTrail = true;
         fb.active = on;
         fb.mesh.visible = on;
     }
 }
 
-// XY position history ring buffer for wave delay
-const POS_HISTORY_SIZE = 180;
-const xHistory = new Float32Array(POS_HISTORY_SIZE);
-const yHistory = new Float32Array(POS_HISTORY_SIZE);
-let posHistoryIndex = 0;
-// false → 다음 moveFollowingBalls() 가 기록 전체를 현재 공 위치로 채운다.
+// 꼬리 = 머리가 지나간 길. 머리 (x, y)를 길 좌표 u(누적 전진 거리)로 색인해 링 버퍼에 기록하고,
+// 공 i 는 u_head − d_i 지점의 (x, y)를 선형 보간해 그 자리에 그대로 놓는다(lerp 없음 → 주사율·속도와 무관한 한 줄).
+// 전진이 거의 없거나 밀려날 때(Δz < 0.5·12·dt)는 u 를 바닥 속도 12 u/s 로 흘려 꼬리가 머리 차선으로 모이게 한다.
+// 용량: 넘기는 칸 간격은 항상 ≥ TRAIL_MIN_SAMPLE_DU 라 최대 꼬리 길이 ≈4.09 는 84칸 이하로 덮인다(< 128).
+const TRAIL_CAP = 128;                    // MASK = 127
+const TRAIL_MASK = TRAIL_CAP - 1;
+const TRAIL_MIN_SAMPLE_DU = 0.05;
+const TRAIL_FLOOR_SPEED = INITIAL_SPEED;  // 12 u/s
+const trailU = new Float64Array(TRAIL_CAP), trailX = new Float64Array(TRAIL_CAP), trailY = new Float64Array(TRAIL_CAP);
+let trailNewest = 0, trailLen = 0, trailLastZ = 0, trailLive = false;
+// false → 다음 moveFollowingBalls() 가 기록을 현재 머리 위치 한 점으로 다시 연다(꼬리는 머리 X 에 일직선).
 // 새 판·부활·꼬리가 비었다가 다시 생길 때, 그 사이 낡은 궤적을 쫓지 않게 한다.
-let posHistoryLive = false;
-function resetFollowerTrail() { posHistoryLive = false; }
+function resetFollowerTrail() { trailLive = false; }
 
 function moveFollowingBalls(dt) {
-    if (!followingBalls[0].active) { posHistoryLive = false; return; }
+    if (!followingBalls[0].active) { trailLive = false; return; }
 
-    if (!posHistoryLive) {
-        xHistory.fill(mainBallGroup.position.x);
-        yHistory.fill(mainBallGroup.position.y);
-        posHistoryIndex = POS_HISTORY_SIZE;   // 모든 지연 칸이 곧바로 유효(histIdx >= 0)
-        posHistoryLive = true;
-        for (const fb of followingBalls) if (fb.active) fb.snapToTrail = true;
+    const hx = mainBallGroup.position.x;
+    const hy = mainBallGroup.position.y;
+    const hz = mainBallGroup.position.z;
+
+    if (!trailLive) {
+        trailNewest = 0;
+        trailLen = 1;
+        trailU[0] = 0;
+        trailX[0] = hx;
+        trailY[0] = hy;
+        trailLastZ = hz;
+        trailLive = true;
+    } else {
+        const dz = hz - trailLastZ;
+        trailLastZ = hz;
+        const du = dz >= 0.5 * TRAIL_FLOOR_SPEED * dt ? dz : TRAIL_FLOOR_SPEED * dt;
+        const uNow = trailU[trailNewest] + du;
+        // 직전 칸 간격이 최소 간격보다 짧으면 새 칸을 만들지 않고 최신 칸을 덮어쓴다(용량 보장).
+        const overwrite = trailLen >= 2 && trailU[trailNewest] - trailU[(trailNewest - 1) & TRAIL_MASK] < TRAIL_MIN_SAMPLE_DU;
+        if (!overwrite) {
+            trailNewest = (trailNewest + 1) & TRAIL_MASK;
+            trailLen = Math.min(trailLen + 1, TRAIL_CAP);
+        }
+        trailU[trailNewest] = uNow;
+        trailX[trailNewest] = hx;
+        trailY[trailNewest] = hy;
     }
 
-    // Record main ball X and Y into history
-    xHistory[posHistoryIndex % POS_HISTORY_SIZE] = mainBallGroup.position.x;
-    yHistory[posHistoryIndex % POS_HISTORY_SIZE] = mainBallGroup.position.y;
-    posHistoryIndex++;
-
-    const framesDelay = 4;
-    const lerpSpeed = 0.5;
-
+    // 공은 뒤로 갈수록 u 가 작아지므로, 뒤로 걷는 포인터 k 를 공 사이에서 이어서 쓴다.
+    let k = trailNewest;
+    let steps = 0;
     for (let i = 0; i < followingBalls.length; i++) {
         const fb = followingBalls[i];
         if (!fb.active) break;
 
         const pos = fb.mesh.position;
-        const delay = (i + 1) * framesDelay;
-        const histIdx = posHistoryIndex - 1 - delay;
-
-        if (histIdx >= 0) {
-            // 한 줄 꼬리: 공이 지나간 X 를 그대로 따른다(예전 ±0.2 좌우 엇갈림은 지그재그로 보여 제거).
-            const targetX = xHistory[histIdx % POS_HISTORY_SIZE];
-            const targetY = yHistory[histIdx % POS_HISTORY_SIZE];
-            if (fb.snapToTrail) {
-                pos.x = targetX;
-                pos.y = targetY;
-                fb.snapToTrail = false;
-            } else {
-                pos.x = pos.x + (targetX - pos.x) * lerpSpeed;
-                pos.y = pos.y + (targetY - pos.y) * lerpSpeed;
-            }
+        const d = 0.1 + 0.3 * ballScaleCur + 0.12 * i;
+        const uT = trailU[trailNewest] - d;
+        while (steps < trailLen - 1 && trailU[k] > uT) {
+            k = (k - 1) & TRAIL_MASK;
+            steps++;
         }
 
+        let x, y;
+        if (trailU[k] > uT) {
+            // 기록보다 뒤 — 가장 오래된 칸 값(일직선)
+            x = trailX[k];
+            y = trailY[k];
+        } else {
+            const k1 = (k + 1) & TRAIL_MASK;
+            const span = trailU[k1] - trailU[k];
+            const f = span > 1e-9 ? (uT - trailU[k]) / span : 1;
+            x = trailX[k] + (trailX[k1] - trailX[k]) * f;
+            y = trailY[k] + (trailY[k1] - trailY[k]) * f;
+        }
+
+        pos.x = x;
+        pos.y = y;
         pos.z = mainBallGroup.position.z - 0.1 - 0.3 * ballScaleCur - 0.12 * i;
     }
 }
