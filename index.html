@@ -4985,6 +4985,7 @@ function reviveOptions() {
 function triggerDeath() {
     if (pendingDeathHandled) return;
     pendingDeathHandled = true;
+    releaseSteeringGesture();
     hideFirstRunHint();   // don't let the first-run banner linger over revive/result
     if (window.SB) SB.vibrate('error');
 
@@ -5242,8 +5243,8 @@ let newBestShown = false;
 // STEERING (F1) — 목표 차선(steerTarget) 방식.
 // 예전엔 입력 1번 = 1차선이고, 이동 중(0.1초) 들어온 입력은 버려졌다. 5차선 끝에서 끝까지
 // 스와이프 4번이 필요했고 빠른 연타는 유실됐다. 이제 입력은 "목표 차선"만 바꾸고,
-// processSteer() 가 매 프레임 한 칸씩 목표까지 간다. 터치/마우스는 손가락을 떼지 않고
-// 끄는 거리만큼 차선이 따라온다(Snake vs Block·게이트 러너식 드래그).
+// processSteer() 가 매 프레임 한 칸씩 목표까지 간다. 터치/마우스는 제스처 1회(누름~뗌)가
+// 최대 1칸이다. 여러 칸은 떼고 다시 스와이프한다 — 이동 중 들어온 스와이프도 큐잉돼 유실되지 않는다.
 // 레인 인덱스 방향: moveRight() = lane+1 = 화면 왼쪽(카메라가 +z 를 본다).
 // ------------------------------------------------------------
 let steerTarget = null;
@@ -5331,33 +5332,29 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-// Touch / mouse drag steering
+// Touch / mouse swipe steering — 한 제스처(누름~뗌)는 목표 차선을 최대 한 칸 바꾼다.
 const touchArea = document.getElementById('touch-area');
-const DRAG_LANE_PX = () => Math.max(36, Math.min(70, window.innerWidth / 8));
+const SWIPE_PX = () => Math.max(18, Math.min(35, window.innerWidth / 16)); // 320→20, 430→26.875, 768→35
+const SWIPE_AXIS_RATIO = 1.5; // 가로 인정: |dx| > 1.5·|dy| (플릭 판정과 대칭)
 const FLICK_PX = 30;          // 세로 플릭 최소 거리
 const FLICK_WINDOW_MS = 120;  // 최근 이 시간 동안의 이동만 플릭 판정에 쓴다(천천히 끄는 건 조향)
 let dragActive = false;
 let dragTouchId = null;       // 조향을 쥔 손가락 — 다른 손가락의 탭/떼기는 무시
-let dragStartX = 0, dragStartLane = 2, dragLastX = 0;
+let dragStartX = 0, dragStartY = 0, dragLastX = 0, dragLastY = 0;
+let swipeUsed = false;        // 이 제스처가 이미 목표 차선을 바꿨다(잠금)
 let flickSamples = [];        // [{x, y, t}] 최근 FLICK_WINDOW_MS
 let lastFlickAt = 0;
 function inputLive() { return gameState === 'playing' || gameState === 'tutorial'; }
 function dragBegin(x, y) {
-    dragActive = true;
-    dragStartX = x; dragLastX = x;
-    dragStartLane = steerTarget !== null ? steerTarget : nextLane;
+    dragActive = true; swipeUsed = false;
+    dragStartX = dragLastX = x; dragStartY = dragLastY = y;
     flickSamples = [{ x, y, t: performance.now() }];
 }
-// 벽에 튕겨 차선이 바뀌면 손가락 위치를 새 차선에 다시 묶는다 — 그대로 두면 다음 touchmove 가
-// 원래 목표(벽 차선)를 되살려 다시 벽으로 끌고 간다.
-function reanchorDrag() {
-    if (!dragActive) return;
-    dragStartLane = nextLane;
-    dragStartX = dragLastX;
-}
+// 기준점만 현재 손가락 위치로. 잠금(swipeUsed)은 유지 — 벽 튕김 뒤 같은 홀드가 벽 차선으로 되끌지 않게.
+function reanchorDrag() { if (!dragActive) return; dragStartX = dragLastX; dragStartY = dragLastY; }
 function dragMove(x, y) {
     if (!dragActive) return;
-    dragLastX = x;
+    dragLastX = x; dragLastY = y;
     const now = performance.now();
     flickSamples.push({ x, y, t: now });
     while (flickSamples.length > 1 && now - flickSamples[0].t > FLICK_WINDOW_MS) flickSamples.shift();
@@ -5368,20 +5365,22 @@ function dragMove(x, y) {
         lastFlickAt = now;
         if (fdy < 0) handleSwipeUp(); else handleSwipeDown();
         flickSamples = [{ x, y, t: now }];
-        dragStartX = x;                       // 플릭에 섞인 가로 흔들림이 차선을 옮기지 않게
-        dragStartLane = steerTarget !== null ? steerTarget : nextLane;
+        reanchorDrag();                       // 플릭에 섞인 가로 흔들림이 차선을 옮기지 않게
         return;
     }
-    const px = DRAG_LANE_PX();
-    let target = dragStartLane - Math.round((x - dragStartX) / px);
-    if (target < 0 || target > NUMBER_OF_LANES - 1) {
-        // 끝 차선을 넘어 끌면 기준점을 다시 잡는다 → 반대로 끌면 바로 반응.
-        target = clampLane(target);
-        dragStartLane = target;
-        dragStartX = x;
-    }
+    trySwipeCommit(x, y);
+}
+// dragMove(플릭 분기 뒤)와 떼기 직전에 호출.
+function trySwipeCommit(x, y) {
+    if (swipeUsed) return;
+    const dx = x - dragStartX, dy = y - dragStartY;
+    if (Math.abs(dx) < SWIPE_PX() || Math.abs(dx) <= SWIPE_AXIS_RATIO * Math.abs(dy)) return;
+    const delta = dx > 0 ? -1 : 1;            // 화면 오른쪽 = lane−1
     const cur = steerTarget !== null ? steerTarget : nextLane;
-    if (target !== cur) { steerTarget = target; hideFirstRunHint(); }
+    if (clampLane(cur + delta) === cur) { reanchorDrag(); return; }   // 끝 차선 바깥 — 잠금 미소비, 기준점만 따라감
+    steerBy(delta);
+    swipeUsed = true;
+    processSteer();                           // 다음 프레임을 기다리지 않고 바로 출발(이동 중이면 processSteer 가드가 무시)
 }
 function dragEnd() {
     dragActive = false;
@@ -5395,7 +5394,7 @@ function trackedTouch(list) {
 
 document.addEventListener('touchstart', (e) => {
     if (!inputLive()) return;
-    if (dragActive && dragTouchId !== null) return;          // 이미 조향 중인 손가락이 있다
+    if (dragActive) return;                   // 진행 중 제스처(터치·마우스)의 주인만 유지
     const t = e.changedTouches[0];
     dragTouchId = t.identifier;
     dragBegin(t.clientX, t.clientY);
@@ -5405,27 +5404,39 @@ document.addEventListener('touchmove', (e) => {
     const t = trackedTouch(e.touches);
     if (t) dragMove(t.clientX, t.clientY);
 }, { passive: true });
+// 마지막 move 와 뗀 위치 사이 이동도 1회 판정(플릭 판정은 안 함)
 function onTouchEnd(e) {
-    if (dragTouchId === null || trackedTouch(e.changedTouches)) dragEnd();
+    const t = dragTouchId !== null ? trackedTouch(e.changedTouches) : null;
+    if (!t) return;
+    if (dragActive && inputLive()) trySwipeCommit(t.clientX, t.clientY);
+    dragEnd();
+}
+// 취소(시스템 제스처 등)는 커밋 없이 해제만.
+function onTouchCancel(e) {
+    if (dragTouchId !== null && trackedTouch(e.changedTouches)) dragEnd();
 }
 document.addEventListener('touchend', onTouchEnd, { passive: true });
-document.addEventListener('touchcancel', onTouchEnd, { passive: true });
+document.addEventListener('touchcancel', onTouchCancel, { passive: true });
 
-// Mouse (desktop drag) — 같은 로직
+// Mouse (desktop) — 왼쪽 버튼만, 같은 로직
 let mouseDown = false;
 document.addEventListener('mousedown', (e) => {
-    if (!inputLive()) return;
-    mouseDown = true;
-    dragBegin(e.clientX, e.clientY);
+    if (!inputLive() || e.button !== 0 || dragActive) return;
+    mouseDown = true; dragBegin(e.clientX, e.clientY);
 });
 document.addEventListener('mousemove', (e) => {
     if (!mouseDown || !inputLive()) return;
+    if (!(e.buttons & 1)) { releaseSteeringGesture(); return; }   // 창 밖에서 뗀 버튼 — 커밋 없이 해제
     dragMove(e.clientX, e.clientY);
 });
-document.addEventListener('mouseup', () => {
-    mouseDown = false;
-    dragEnd();
+document.addEventListener('mouseup', (e) => {
+    if (!mouseDown || e.button !== 0) return;
+    if (dragActive && inputLive()) trySwipeCommit(e.clientX, e.clientY);
+    releaseSteeringGesture();
 });
+// pause·blur·사망·재시작 공통 해제(커밋 없음). 해제 뒤 그 손가락의 move/end 는 trackedTouch 불일치로 무시.
+function releaseSteeringGesture() { mouseDown = false; dragEnd(); }
+window.addEventListener('blur', releaseSteeringGesture);
 
 // ============================================================
 // UI
@@ -5445,6 +5456,7 @@ const pauseScreen = document.getElementById('pause-screen');
 function pauseGame() {
     if (gameState !== 'playing') return;
     gameState = 'paused';
+    releaseSteeringGesture();
     pauseBtn.style.display = 'none';
     pauseScreen.style.display = 'flex';
     if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
@@ -5569,9 +5581,10 @@ function showFirstRunHint() {
     // live in the SB module (script #1). Use localStorage directly.
     // v2: controls gained a fast-fall, so re-show the hint once even to existing players.
     // v3: 조향이 드래그로 바뀌고 "초록을 부숴라" 규칙이 생겨 기존 유저에게도 1회 재노출.
-    try { if (localStorage.getItem('sb_hintSeen_v3')) return; } catch (e) {}
-    try { localStorage.setItem('sb_hintSeen_v3', '1'); } catch (e) {}
-    tutorialText.innerHTML = '◀ Drag to steer ▶' +
+    // v4: 조향이 스와이프(1회=1칸)로 바뀌어 드래그에 익은 기존 유저에게도 1회 재노출.
+    try { if (localStorage.getItem('sb_hintSeen_v4')) return; } catch (e) {}
+    try { localStorage.setItem('sb_hintSeen_v4', '1'); } catch (e) {}
+    tutorialText.innerHTML = '◀ Swipe = one lane ▶' +
         '<br><span style="font-size:15px;opacity:0.9">Smash <b style="color:#3dff8a">green</b> · avoid <b style="color:#ff2d55">striped red</b></span>' +
         '<br><span style="font-size:13px;opacity:0.75">flick ▲ jump · flick ▼ drop</span>';
     tutorialOverlay.style.display = 'block';
@@ -5658,7 +5671,7 @@ function resetGameState() {
     lastPatternWasBar = false;
     rowMercyCount = 0;
     feverCharge = 0; feversThisRun = 0; feverMegaActive = false;
-    steerTarget = null; dragActive = false;
+    steerTarget = null; releaseSteeringGesture();
     newBestShown = false;
     hideBanner();
     setStageInstant(0);
