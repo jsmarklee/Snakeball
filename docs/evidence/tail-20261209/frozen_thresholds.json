@@ -1,0 +1,14 @@
+{
+  "thr_m": 1.0999986886981277,
+  "thr_p": 1.1269840068437484,
+  "thr_h_bytes": 1048576,
+  "noise": {
+    "noise_m": 0.049999344349063835,
+    "noise_p": 0.06349200342187422,
+    "noise_h_bytes": 2812
+  },
+  "formula": "thr_m=max(1.05,1+2·noise_m) thr_p=max(1.05,1+2·noise_p) thr_h=max(1MB,2·noise_h); noise=max over 2 pairs of 5-run groups",
+  "writtenAt": "2026-12-08T08:58:56.068Z",
+  "baseCommit": "73837f2acd9e819e9beb0bd291d4752df8bf784e",
+  "headAtWrite": "73837f2acd9e819e9beb0bd291d4752df8bf784e"
+}

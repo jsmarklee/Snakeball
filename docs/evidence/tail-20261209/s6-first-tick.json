@@ -1,0 +1,189 @@
+{
+  "base": [
+    {
+      "seed": 101,
+      "key": "L",
+      "inputTick": 150,
+      "convergenceTick": null,
+      "stallTicks": [
+        150,
+        151,
+        152,
+        153
+      ]
+    },
+    {
+      "seed": 101,
+      "key": "R",
+      "inputTick": 210,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 101,
+      "key": "L",
+      "inputTick": 330,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 101,
+      "key": "R",
+      "inputTick": 390,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "L",
+      "inputTick": 150,
+      "convergenceTick": null,
+      "stallTicks": [
+        150,
+        151,
+        152,
+        153
+      ]
+    },
+    {
+      "seed": 202,
+      "key": "R",
+      "inputTick": 210,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "L",
+      "inputTick": 330,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "R",
+      "inputTick": 390,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "L",
+      "inputTick": 150,
+      "convergenceTick": null,
+      "stallTicks": [
+        150,
+        151,
+        152,
+        153
+      ]
+    },
+    {
+      "seed": 303,
+      "key": "R",
+      "inputTick": 210,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "L",
+      "inputTick": 330,
+      "convergenceTick": null,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "R",
+      "inputTick": 390,
+      "convergenceTick": null,
+      "stallTicks": []
+    }
+  ],
+  "cand": [
+    {
+      "seed": 101,
+      "key": "L",
+      "inputTick": 150,
+      "convergenceTick": 158,
+      "stallTicks": []
+    },
+    {
+      "seed": 101,
+      "key": "R",
+      "inputTick": 210,
+      "convergenceTick": 218,
+      "stallTicks": []
+    },
+    {
+      "seed": 101,
+      "key": "L",
+      "inputTick": 330,
+      "convergenceTick": 338,
+      "stallTicks": []
+    },
+    {
+      "seed": 101,
+      "key": "R",
+      "inputTick": 390,
+      "convergenceTick": 398,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "L",
+      "inputTick": 150,
+      "convergenceTick": 158,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "R",
+      "inputTick": 210,
+      "convergenceTick": 218,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "L",
+      "inputTick": 330,
+      "convergenceTick": 338,
+      "stallTicks": []
+    },
+    {
+      "seed": 202,
+      "key": "R",
+      "inputTick": 390,
+      "convergenceTick": 398,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "L",
+      "inputTick": 150,
+      "convergenceTick": 158,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "R",
+      "inputTick": 210,
+      "convergenceTick": 218,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "L",
+      "inputTick": 330,
+      "convergenceTick": 338,
+      "stallTicks": []
+    },
+    {
+      "seed": 303,
+      "key": "R",
+      "inputTick": 390,
+      "convergenceTick": 398,
+      "stallTicks": []
+    }
+  ]
+}

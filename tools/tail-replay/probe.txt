@@ -1,0 +1,19 @@
+// __SB_PROBE__ served copies only
+window.__sbProbe = (() => { let freeze = false, shield = false; const v3 = (p) => [p.x, p.y, p.z];
+  return {
+    pre() { if (freeze) velocity.z = 0; if (shield && gameState === 'playing') invulnTimer = Math.max(invulnTimer, 5); },
+    snap() { return { gs: gameState, sc: score, bc: ballCount, rc: runCoins, cb: combo, cl: currentLane, nl: nextLane,
+      pz: playerWorldZ, h: v3(mainBallGroup.position), v: v3(velocity), mt: megaBallTimer, it: invulnTimer,
+      cbr: cubesBrokenThisRun, bsc: ballScaleCur, rng: window.__rngCalls,
+      cubes: cubes.map((c, i) => c.active ? [i, c.hp, c.type, c.mesh.position.x, c.mesh.position.z] : null).filter(Boolean),
+      walls: walls.map((w, i) => w.active ? i : -1).filter((i) => i >= 0),
+      bars: bars.map((b, i) => b.active ? i : -1).filter((i) => i >= 0),
+      coins: coinItems.map((c, i) => c.active ? i : -1).filter((i) => i >= 0),
+      cam: [...camera.projectionMatrix.elements, ...camera.matrixWorldInverse.elements, camera.near],
+      tail: followingBalls.map((f) => [f.mesh.position.x, f.mesh.position.y, f.mesh.position.z, f.mesh.visible ? 1 : 0]) }; },
+    setBalls(n) { ballCount = n; updateFollowingBalls(); updateUI(); },
+    setFreeze(on) { freeze = !!on; }, setShield(on) { shield = !!on; },
+    kill() { triggerDeath(); }, decline() { declineRevive(); }, mega() { activateMegaBall(); },
+    revive() { clearInterval(reviveInterval); clearInterval(reviveShopWatch); reviveShopWatch = null;
+      document.getElementById('revive-screen').style.display = 'none'; doRevive(); },
+    restart() { clearInterval(reviveInterval); clearInterval(reviveShopWatch); reviveShopWatch = null; startGame(); } }; })();
