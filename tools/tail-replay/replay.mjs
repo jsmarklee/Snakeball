@@ -1,9 +1,12 @@
-// Usage: node tools/tail-replay/replay.mjs <new-output-dir> <local-three-r160.js> <playwright-index.mjs>
-import { execFileSync, spawn } from 'node:child_process';
+// Usage: node tools/tail-replay/replay.mjs [--perf-only] <new-output-dir> <local-three-r160.js> <playwright-index.mjs>
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, writeFileSync, writeSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { cpus, loadavg, release, totalmem } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../..');
@@ -15,6 +18,9 @@ const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const threeR160Sha = '170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa';
 const viewport = '430x830';
 const seeds = [101, 202, 303];
+const knownOfflineError = 'console: Failed to load resource: net::ERR_FAILED';
+const cpuSampleMs = 2000;
+const processSampleMs = 5000;
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
@@ -51,7 +57,7 @@ function verifyRefs() {
     return git('show', '-s', '--format=%cI', candRef);
 }
 
-function runtimeSource(source, playwright, three) {
+function runtimeSource(source, playwright, three, perfOnly) {
     const replacements = [
         ["import { chromium } from '/Users/mark/repos/Game/ThreadMaze/node_modules/playwright/index.mjs';",
             'import { chromium } from ' + JSON.stringify(pathToFileURL(playwright).href) + ';'],
@@ -60,6 +66,26 @@ function runtimeSource(source, playwright, three) {
         ["const THREE_LOCAL = '/Users/mark/.codex/visualizations/2026/11/30/01a22c3d-98f5-7d20-8aca-6090caa73b66/balldozer-seed10-20261201/playable/three-r160.min.js';",
             'const THREE_LOCAL = ' + JSON.stringify(three) + ';'],
     ];
+    if (perfOnly) {
+        replacements.push(
+            ["import { createHash, randomInt } from 'node:crypto';", "import { createHash, randomInt } from 'node:crypto';\nimport { cpus } from 'node:os';"],
+            ['    const { walls, heap, info } = await runJob(browser, j, { perf: true, noSave: true });', [
+                '    const sample = () => ({',
+                '        utc: new Date().toISOString(),',
+                '        monotonicNs: process.hrtime.bigint().toString(),',
+                '        cpu: cpus().reduce((sum, { times }) => {',
+                '            for (const key of Object.keys(sum)) sum[key] += times[key];',
+                '            return sum;',
+                '        }, { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 }),',
+                '    });',
+                '    const before = sample();',
+                '    const { walls, heap, info } = await runJob(browser, j, { perf: true, noSave: true });',
+                '    const after = sample();',
+            ].join('\n')],
+            ['errors: info.errors.length };',
+                'errors: info.errors.length, wallSamples: walls, job: j, probe: { k0: info.k0, ticks: info.ticks, events: info.events }, errorMessages: info.errors, host: { before, after } };'],
+        );
+    }
     for (const [before, after] of replacements) {
         check(source.split(before).length === 2, 'Runtime substitution did not match exactly once: ' + before);
         source = source.replace(before, () => after);
@@ -177,7 +203,210 @@ async function runStage(root, name, ...args) {
     }
 }
 
-async function replay(outputArg, threeArg, playwrightArg) {
+const hostCommand = (command, ...args) => execFileSync(command, args, { encoding: 'utf8' }).trimEnd();
+const runFile = promisify(execFile);
+
+function fileIdentity(path) {
+    const resolved = realpathSync(path);
+    return { path: resolved, sha256: sha(readFileSync(resolved)) };
+}
+
+function runtimeIdentity(playwright) {
+    const require = createRequire(playwright);
+    const packageMeta = (name) => {
+        const path = require.resolve(name + '/package.json');
+        return { version: json(path).version, ...fileIdentity(path) };
+    };
+    const chromeBundle = resolve(dirname(chrome), '..');
+    const browserVersion = hostCommand('/usr/libexec/PlistBuddy', '-c', 'Print :CFBundleShortVersionString', join(chromeBundle, 'Info.plist')).trim();
+    return {
+        arch: process.arch, os: hostCommand('/usr/bin/sw_vers'), kernel: release(),
+        model: hostCommand('/usr/sbin/sysctl', '-n', 'hw.model').trim(),
+        memoryBytes: totalmem(), cpu: cpus().map(({ model, speed }) => ({ model, speed })),
+        node: { version: process.version, ...fileIdentity(process.execPath) },
+        chrome: { version: browserVersion, ...fileIdentity(chrome) },
+        playwright: { package: packageMeta('playwright'), entry: fileIdentity(playwright) },
+        playwrightCore: { package: packageMeta('playwright-core'), entry: fileIdentity(require.resolve('playwright-core')) },
+    };
+}
+
+function hostSample() {
+    const cpu = { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 };
+    for (const { times } of cpus()) for (const key of Object.keys(cpu)) cpu[key] += times[key];
+    return { utc: new Date().toISOString(), monotonicNs: process.hrtime.bigint().toString(), cpu, load: loadavg() };
+}
+
+async function processSnapshot(includeAll) {
+    const utc = new Date().toISOString();
+    const [processesResult, commandsResult, powerResult, settingsResult] = await Promise.all([
+        runFile('/bin/ps', ['-axo', 'pid=,ppid=,pcpu=,comm=']),
+        runFile('/bin/ps', ['-axww', '-o', 'pid=,command=']),
+        runFile('/usr/bin/pmset', ['-g', 'batt']),
+        runFile('/usr/bin/pmset', ['-g']),
+    ]);
+    const processes = processesResult.stdout.trimEnd().split('\n').map((line) => {
+        const [, pid, ppid, cpu, name] = line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/);
+        return { pid: Number(pid), ppid: Number(ppid), cpu: Number(cpu), name };
+    });
+    const commands = new Map(commandsResult.stdout.trimEnd().split('\n').map((line) => {
+        const [, pid, command] = line.match(/^\s*(\d+)\s+(.*)$/);
+        return [Number(pid), command];
+    }));
+    const parents = new Map(processes.map(({ pid, ppid }) => [pid, ppid]));
+    const competing = [];
+    for (const { pid, name, cpu } of processes) {
+        let ancestor = pid;
+        while (ancestor && ancestor !== process.pid) ancestor = parents.get(ancestor);
+        if (ancestor === process.pid) continue;
+        const command = commands.get(pid) ?? '';
+        const browser = name.endsWith('/Google Chrome') && /(?:^| )--headless(?:[ =]|$)/.test(command);
+        const script = /(?:^|\/)(?:node|bun|deno)$/.test(name) &&
+            /[ /](?:replay|run|benchmark|perf)\.[cm]?js(?:\s|$)|\/playwright\/(?:cli|test)/.test(command);
+        const nativeWorker = cpu >= 5 &&
+            /(?:^|\/)(?:Unity|UnityShaderCompiler|dotnet|MSBuild|testhost|xcodebuild|xctest|swift-test|ninja|clang|clang\+\+|rustc)$/i.test(name);
+        if (browser || script || nativeWorker) {
+            competing.push({ pid, name, cpu });
+        }
+    }
+    const power = powerResult.stdout.trimEnd();
+    const powerSource = power.match(/^Now drawing from '(AC Power|Battery Power)'$/m)?.[1] ?? null;
+    const lowPowerMode = settingsResult.stdout.match(/^[ \t]*lowpowermode[ \t]+([01])[ \t]*$/m)?.[1] ?? null;
+    return {
+        utc, competing, power, powerSource, lowPowerMode,
+        ...(includeAll ? { processes: processes.sort((a, b) => b.cpu - a.cpu) } : {}),
+    };
+}
+
+async function hostSnapshot() {
+    const sample = hostSample();
+    const { utc: processesUtc, ...snapshot } = await processSnapshot(true);
+    return {
+        ...sample, ...snapshot, processesUtc,
+        thermal: hostCommand('/usr/bin/pmset', '-g', 'therm'),
+        swap: hostCommand('/usr/sbin/sysctl', '-n', 'vm.swapusage').trim(),
+    };
+}
+
+function idlePercent({ before, after }) {
+    const delta = Object.keys(before.cpu).map((key) => after.cpu[key] - before.cpu[key]);
+    const total = delta.reduce((sum, value) => sum + value, 0);
+    if (delta.some((value) => !Number.isFinite(value) || value < 0) || total <= 0) return null;
+    return 100 * (after.cpu.idle - before.cpu.idle) / total;
+}
+
+function median(sorted) {
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function assessPerf(perf, host, threshold) {
+    const failures = [];
+    const require = (ok, message) => { if (!ok) failures.push(message); };
+    const { before, after } = host;
+    require(before.load[0] <= 10 && after.load[0] <= 10, 'Pre/post load1 exceeded 10');
+    const processSnapshots = [before, ...host.processSamples, after];
+    require(host.processSamples.length > 0, 'No in-block power/process sample');
+    require(before.powerSource !== null && processSnapshots.every(({ powerSource }) => powerSource === before.powerSource),
+        'Power source was unrecognized or changed between observations');
+    require(before.lowPowerMode !== null && processSnapshots.every(({ lowPowerMode }) => lowPowerMode === before.lowPowerMode),
+        'Low Power Mode was unrecognized or changed between observations');
+    require(before.thermal === after.thermal && ['thermal warning level', 'performance warning level', 'CPU power status'].every(
+        (status) => before.thermal.includes(`Note: No ${status} has been recorded`)), 'Stable unwarned thermal state was not observed');
+    require(before.swap.length > 0 && before.swap === after.swap, 'Swap usage changed');
+    require(host.processSamples.every(({ error }) => !error), 'In-block process sampling failed');
+    require(processSnapshots.every(({ competing }) => competing?.length === 0),
+        'Potential competing benchmark detected in process snapshots');
+    require(perf.runs.length === 10, 'Expected ten complete alternating runs');
+    const windows = perf.runs.map((run, i) => {
+        const { build, idx, job, wallSamples, heap, probe, errorMessages } = run;
+        const tag = `${build}/${idx}`;
+        require(build === (i % 2 ? 'cand' : 'base') && idx === Math.floor(i / 2), `${tag} is out of alternating order`);
+        require(job.build === build && job.rep === 'p' + idx && job.scen === 'S0' && job.N === 31 &&
+            job.seed === 101 && job.hz === 60 && job.vp === viewport && probe.ticks === 3600 &&
+            Number.isInteger(probe.k0) && probe.k0 >= 0, `${tag} job differs from the frozen case`);
+        const validSamples = wallSamples.length === 3600 && wallSamples.every((wall) => Number.isFinite(wall) && wall >= 0);
+        require(validSamples, `${tag} has invalid wall samples`);
+        if (validSamples) {
+            const sorted = [...wallSamples].sort((a, b) => a - b);
+            require(run.med === median(sorted) && run.p95 === sorted[Math.ceil(sorted.length * 0.95) - 1], `${tag} wall aggregates disagree with raw samples`);
+        }
+        require([run.med, run.p95, run.dHeap, heap.at5s, heap.atEnd].every(Number.isFinite) &&
+            heap.at5s >= 0 && heap.atEnd >= 0 && run.dHeap === heap.atEnd - heap.at5s, `${tag} has invalid heap or aggregate data`);
+        require(run.errors === 4 && errorMessages.length === run.errors && errorMessages.every((message) => message === knownOfflineError),
+            `${tag} differs from the four known offline console errors`);
+        const start = BigInt(run.host.before.monotonicNs);
+        const end = BigInt(run.host.after.monotonicNs);
+        const earlier = BigInt(i ? perf.runs[i - 1].host.after.monotonicNs : before.monotonicNs);
+        require(earlier <= start && start < end && end <= BigInt(after.monotonicNs), `${tag} window timestamps are out of block order`);
+        const idle = idlePercent(run.host);
+        require(idle !== null && idle >= 40, `${tag} host average idle fell below 40%`);
+        return { build, idx, averageIdlePercent: idle };
+    });
+    const pairs = [];
+    for (let i = 0; i + 1 < windows.length; i += 2) {
+        const baseIdle = windows[i].averageIdlePercent;
+        const candIdle = windows[i + 1].averageIdlePercent;
+        const gap = baseIdle === null || candIdle === null ? null : Math.abs(baseIdle - candIdle);
+        pairs.push({ idx: i / 2, idleGapPoints: gap });
+        require(gap !== null && gap <= 15, `Pair ${i / 2} average idle difference exceeded 15 percentage points`);
+        require(perf.runs[i].errors === perf.runs[i + 1].errors, `Pair ${i / 2} offline console error counts differ`);
+    }
+    for (const build of ['base', 'cand']) {
+        const group = perf.runs.filter((run) => run.build === build);
+        require(group.length === 5 && ['med', 'p95', 'dHeap'].every((key) => {
+            const sorted = group.map((run) => run[key]).sort((a, b) => a - b);
+            return Number.isFinite(perf[build][key]) && perf[build][key] === median(sorted);
+        }), `${build} block aggregates disagree with the five runs`);
+    }
+    const wallMedianRatio = perf.cand.med / perf.base.med;
+    const wallP95Ratio = perf.cand.p95 / perf.base.p95;
+    const heapIncreaseBytes = perf.cand.dHeap - perf.base.dHeap;
+    require([wallMedianRatio, wallP95Ratio, heapIncreaseBytes].every(Number.isFinite), 'Frozen H comparisons are not finite');
+    return {
+        mechanicalQualification: failures.length === 0, failures, windows, pairs,
+        powerControl: { source: before.powerSource, lowPowerMode: before.lowPowerMode,
+            inBlockSamples: host.processSamples.length, sampleIntervalMs: host.processSampleMs },
+        contentionReview: 'Review process snapshots and whole-block CPU samples for other workloads before using this block.',
+        frozenH: { wallMedianRatio, wallP95Ratio, heapIncreaseBytes, thresholds: threshold,
+            pass: wallMedianRatio <= threshold.thr_m && wallP95Ratio <= threshold.thr_p && heapIncreaseBytes <= threshold.thr_h_bytes },
+    };
+}
+
+async function controlledPerf(output, playwright, threshold) {
+    const out = join(output, 'out');
+    const host = {
+        runtime: runtimeIdentity(playwright), cpuSampleMs, processSampleMs,
+        samples: [], processSamples: [], before: await hostSnapshot(),
+    };
+    const timer = setInterval(() => host.samples.push(hostSample()), cpuSampleMs);
+    let pendingProcesses;
+    const processTimer = setInterval(() => {
+        const utc = new Date().toISOString();
+        if (pendingProcesses) {
+            host.processSamples.push({ utc, error: 'Previous power/process sample still pending' });
+            return;
+        }
+        pendingProcesses = processSnapshot(false)
+            .then((result) => host.processSamples.push(result))
+            .catch((error) => host.processSamples.push({ utc, error: error.message }))
+            .finally(() => { pendingProcesses = undefined; });
+    }, processSampleMs);
+    try {
+        await runStage(output, 'perf', 'perf');
+    } finally {
+        clearInterval(timer);
+        clearInterval(processTimer);
+        host.after = await hostSnapshot();
+        await pendingProcesses;
+        writeFileSync(join(out, 'perf-host.json'), JSON.stringify(host, null, 2) + '\n');
+    }
+    const assessment = assessPerf(json(join(out, 'perf.json')), host, threshold);
+    writeFileSync(join(out, 'perf-qualification.json'), JSON.stringify(assessment, null, 2) + '\n');
+    console.log(JSON.stringify(assessment.frozenH));
+    if (!assessment.mechanicalQualification) console.error('H block unqualified: ' + assessment.failures.join(', '));
+}
+
+async function replay(outputArg, threeArg, playwrightArg, perfOnly) {
     const originals = new Map(frozenFiles.map(([name, folder, hash]) => {
         const data = readFileSync(join(folder, name));
         check(sha(data) === hash, 'Frozen SHA-256 mismatch: ' + name);
@@ -199,7 +428,7 @@ async function replay(outputArg, threeArg, playwrightArg) {
     const output = resolve(outputArg);
     const out = join(output, 'out');
     const runtimeThree = join(output, 'three-r160.min.js');
-    const runtime = runtimeSource(originals.get('run.mjs').toString('utf8'), playwright, runtimeThree);
+    const runtime = runtimeSource(originals.get('run.mjs').toString('utf8'), playwright, runtimeThree, perfOnly);
     mkdirSync(output);
     mkdirSync(out);
     writeFileSync(join(output, 'run.mjs'), runtime);
@@ -211,9 +440,9 @@ async function replay(outputArg, threeArg, playwrightArg) {
         base: baseRef, cand1: cand1Ref, cand2: candRef, cand2CommitTime: commitTime,
         sourceSha256: Object.fromEntries(frozenFiles.map(([name, , hash]) => [name, hash])),
         runtimeSha256: sha(runtime), three: { path: three, stagedPath: runtimeThree, sha256: threeSha }, playwright, chrome,
-        node: process.version, concurrency: 2, rendererArgs: process.env.GLARGS ?? null,
+        node: process.version, concurrency: perfOnly ? 1 : 2, rendererArgs: process.env.GLARGS ?? null,
         performance: {
-            classification: 'diagnostic', host: 'shared', runs: 'fresh alternating BASE/CAND2 ×5',
+            classification: perfOnly ? 'controlled-H-only' : 'diagnostic', host: 'shared', runs: 'fresh alternating BASE/CAND2 ×5',
             threshold: 'historical frozen; not recalculated',
         },
         stages: {},
@@ -242,9 +471,26 @@ async function replay(outputArg, threeArg, playwrightArg) {
         const meta = json(metaPath);
         check(meta.base?.commit === baseRef && meta.cand?.commit === candRef && meta.diffScope?.ok === true &&
             meta.patchBodyEqual === true, 'Prepare metadata does not match pinned inputs');
+        if (perfOnly) {
+            const recorded = readFileSync(join(evidence, 'fresh-run-summary.json'));
+            const { source } = JSON.parse(recorded);
+            for (const build of ['base', 'cand']) {
+                const { commit, srcSha, servedSha } = source[build];
+                check(meta[build].commit === commit && meta[build].srcSha === srcSha &&
+                    meta[build].servedSha === servedSha &&
+                    sha(readFileSync(join(output, 'serve', build, 'index.html'))) === servedSha,
+                `Prepared ${build} source or served SHA differs from fresh-run-summary.json`);
+            }
+            meta.comparedSource = { name: 'fresh-run-summary.json', sha256: sha(recorded) };
+        }
         meta.frozenThresholds = { sha: sha(thresholdData), writtenAt: threshold.writtenAt };
         writeFileSync(metaPath, JSON.stringify(meta, null, 2) + '\n');
     });
+    if (perfOnly) {
+        await stage('perf', () => controlledPerf(output, playwright, threshold));
+        check(sha(readFileSync(join(out, 'frozen_thresholds.json'))) === sha(thresholdData), 'Frozen output threshold changed');
+        return;
+    }
     await stage('baseline', async () => {
         await runStage(output, 'runs-base', 'runs', 'base', '-', '2');
         manifest.firstTickWorlds = { base: verifyRuns(out, baseJobs, 'base') };
@@ -279,8 +525,13 @@ async function replay(outputArg, threeArg, playwrightArg) {
 
 try {
     const args = process.argv.slice(2);
-    check(args.length === 3, 'Usage: node tools/tail-replay/replay.mjs <new-output-dir> <local-three-r160.js> <playwright-index.mjs>');
-    await replay(...args);
+    const perfOnly = args[0] === '--perf-only';
+    if (perfOnly) {
+        args.shift();
+        delete process.env.GLARGS;
+    }
+    check(args.length === 3, 'Usage: node tools/tail-replay/replay.mjs [--perf-only] <new-output-dir> <local-three-r160.js> <playwright-index.mjs>');
+    await replay(...args, perfOnly);
 } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
