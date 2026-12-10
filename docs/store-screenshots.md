@@ -56,8 +56,7 @@ python3 tools/store_feature_graphic.py docs/store/frames docs/store/out
 **게임 UI 는 영어 전용이다**(i18n 은 출시 후 과제 — `LAUNCH.md`). 현지화는 캡션 오버레이로만
 한다. 앱 화면 자체를 조작하지 않으므로 App Store 심사 지침 2.3.3 을 위반하지 않는다.
 
-캡션에는 **앱 이름이 들어가지 않는다.** 이름이 아직 미정이라서다(`docs/app-store-listing.md`).
-이름이 정해져도 이 스크린샷은 그대로 쓸 수 있다.
+캡션에는 **앱 이름이 들어가지 않는다.** 확정 표기와 콘솔별 체크 항목은 [스토어 콘솔 제출 확인](STORE_SUBMISSION.md)에 있다.
 
 ## 프레임을 다시 찍어야 한다면
 
@@ -100,4 +99,4 @@ python3 tools/store_feature_graphic.py docs/store/frames docs/store/out
 
 - [ ] App Store Connect 에 4개 로케일 업로드 (`appstore-6.9/`)
 - [ ] Play Console 에 4개 로케일 업로드 (`play-phone/`) — 번체는 대만·홍콩 각각
-- [ ] 앱 이름 확정 후 스토어 설명문 작성 (`docs/app-store-listing.md`)
+- [ ] [4개 언어 설명문](store-listing.md)을 콘솔에 옮기고 [제출 설문](STORE_SUBMISSION.md)을 확인

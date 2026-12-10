@@ -1,3 +1,5 @@
+> 최신본: docs/PRELAUNCH-RUNBOOK.md (이 문서는 기록용)
+
 # Snakeball — 출시 전 최종 점검 (2026-07-28)
 
 `docs/PRELAUNCH-RUNBOOK.md` + `LAUNCH.md` 게이트를 코드/배포/스토어 요건과 1:1 대조.
