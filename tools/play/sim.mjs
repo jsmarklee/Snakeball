@@ -1,0 +1,28 @@
+// node tools/play/sim.mjs <index.html> <out.json> <N> <policy[:novice],...> [extraExpr] — 판마다 시드 고정
+import { launch, open } from './lib.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
+const [src, out, N = 40, pol = 'cheap,greedy,surplus,random', extra = '', valueFn = ''] = process.argv.slice(2);
+const here = new URL('.', import.meta.url).pathname;
+const b = await launch();
+const g = await open(b, src, { virtual: false, w: 390, h: 844, dpr: 1 , storage: { sb_hintSeen_v4: '1' }, init: readFileSync(here + 'fastclock.js', 'utf8') });
+await g.page.evaluate(() => window.__tick());
+await g.T('renderer.render = () => {}; renderer.shadowMap.enabled = false; 0');
+await g.T(readFileSync(here + 'bot.js', 'utf8') + ';0');
+if (extra) await g.page.evaluate((e) => { window.__extra = e; }, extra);
+if (valueFn) await g.T('window.__botValue = ' + valueFn + ';0');
+const rows = []; const t0 = Date.now();
+for (const p of pol.split(',')) {
+    const [name, skill] = p.split(':');
+    const opt = skill === 'novice' ? { look: 0.9, err: 0.12 } : {};
+    for (let s = 1; s <= +N; s += 5) rows.push(...(await g.page.evaluate(([n, s, e, o, l]) => { const r = []; for (let i = s; i < Math.min(e + 1, s + 5); i++) r.push({ ...window.__runBot(n, i, o), label: l }); return r; }, [name, s, +N, opt, p])));
+}
+const med = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[Math.floor(a.length / 2)].toFixed(1) : 0; };
+const avg = (a) => +(a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)).toFixed(1);
+for (const p of pol.split(',')) {
+    const r = rows.filter((x) => x.label === p), T = r.reduce((a, x) => a + x.t, 0);
+    const at = (i) => med(r.filter((x) => x.balls.length > i).map((x) => x.balls[i]));
+    const why = {}; for (const x of r) why[x.why.slice(0, 16)] = (why[x.why.slice(0, 16)] || 0) + 1;
+    console.log(p.padEnd(15), JSON.stringify({ n: r.length, medT: med(r.map((x) => x.t)), avgT: avg(r.map((x) => x.t)), p90: med(r.map((x) => x.t).sort((a, b) => a - b).slice(-Math.ceil(r.length / 5))), medScore: med(r.map((x) => x.score)), spS: +(r.reduce((a, x) => a + x.score, 0) / T).toFixed(2), coinS: +(r.reduce((a, x) => a + x.coins, 0) / T).toFixed(2), brkMin: +(r.reduce((a, x) => a + x.breaks, 0) / T * 60).toFixed(1), bigPct: +(100 * r.reduce((a, x) => a + x.big, 0) / r.reduce((a, x) => a + x.breaks, 0)).toFixed(0), fevMin: +(r.reduce((a, x) => a + x.fevers, 0) / T * 60).toFixed(2), flush: +(100 * r.reduce((a, x) => a + x.tFlush, 0) / T).toFixed(0), peak: med(r.map((x) => x.peak)), p40: +(100 * r.filter((x) => x.peak >= 40).length / r.length).toFixed(0), 'b@5,10,20,30,45,60,90': [0, 1, 3, 5, 8, 11, 17].map(at).join('/'), why }));
+}
+console.log('errors', g.errors.slice(0, 3), 'sec', (Date.now() - t0) / 1000);
+writeFileSync(out, JSON.stringify(rows)); await b.close();
