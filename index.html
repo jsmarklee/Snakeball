@@ -3554,6 +3554,7 @@ function updateSizeTier() {
     if (t === sizeTier) return;
     const rose = t > sizeTier;
     sizeTier = t;
+    if (!rose) tierNoteT = 0;   // 작아졌으면 방금 띄운 이름을 거둔다("BALLS: 9 GIANT!" 방지)
     // 축하는 이번 판에 처음 도달한 단계에서만 — 경계를 오르내려도 한 번.
     if (rose && t > sizeTierPeak) {
         sizeTierPeak = t;
@@ -3815,12 +3816,14 @@ function setChaseHUD(text) {
 }
 
 // 문 이름은 배너와 콤보 줄에 겹치지 않을 때만: 배너가 떠 있으면 끄고, 다가오며 콤보 줄까지 올라오기 전에 흐려진다.
+const stageBannerEl = document.getElementById('stage-banner');
 function updateArchLabel() {
     const s = archLabel.sprite;
-    _popV.set(0, s.position.y + s.scale.y / 2, stageGate.z).project(camera);
+    const lift = curveY * getCurveBend(stageGate.z - playerWorldZ);   // 오르막에서는 문도 도로와 함께 들린다(applyRoadCurve 와 같은 식)
+    _popV.set(0, s.position.y + s.scale.y / 2 + lift, stageGate.z).project(camera);
     const top = (-_popV.y * 0.5 + 0.5) * window.innerHeight;
     s.material.opacity = Math.max(0, Math.min(1, (top - stageGate.comboY - 8) / 40));
-    s.visible = s.material.opacity > 0 && _popV.z < 1 && !document.getElementById('stage-banner').classList.contains('show');
+    s.visible = s.material.opacity > 0 && _popV.z < 1 && !stageBannerEl.classList.contains('show');
 }
 
 // 매 프레임(플레이 중): 최대 거리 갱신 · 아치 세우기/통과 · 최장 거리 선 표시/통과.

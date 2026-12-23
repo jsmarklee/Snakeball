@@ -149,7 +149,8 @@ async function states(b) {
         Math.random = r0; let dead = 0; for (let i = 0; i < 300; i++) { const v = rowHPs(b, d); if (v.length !== 5 || !v.some((h) => h >= 0 && h < b)) dead++; } is('b' + b + ' no way out ' + dead, dead === 0); } } finally { Math.random = r0; gameTimer = g0; }`);
     await run('피버 득점: 도로 위 HIT 없이 점수 옆 한 자리', `S.start(20); S.fever(); S.row(4, [5, 5, 5, 5, 5]); let hit = 0, plain = 0; for (let i = 0; i < 60; i++) { S.tick(); for (const e of document.querySelectorAll('.score-popup')) { if (/HIT|^\\+5$/.test(e.textContent)) { if (e.classList.contains('plain')) plain++; else hit++; } } } is('hit', hit === 0); is('plain', plain > 10)`);
     await run('크기 이름: 공 수 옆에만, 숫자는 그대로', `for (const f of [false, true]) { S.start(26); S.tick(80); if (f) S.fever(); spawnFreeBall(playerWorldZ + 1.6, currentLane, 5); S.until(() => ballCount > 26); S.tick(2); is(f + ballCountDisplay.textContent, ballCountDisplay.textContent === 'BALLS: 31 GIANT!'); is(f + 'road', ![...document.querySelectorAll('.score-popup')].some((e) => e.textContent.endsWith('!'))); S.tick(80); is(f + 'back', ballCountDisplay.textContent === 'BALLS: 31'); }`);
-    await run('스테이지 문 이름: 배너·콤보 줄과 겹치지 않음', `const el = document.getElementById('stage-banner'), v = new THREE.Vector3(); for (const f of [false, true]) { S.start(20); hideBanner(); gameTimer = STAGE_SECONDS * (stageIndex + 1) - 2.95; S.one(2, 3); let shown = 0, bad1 = 0, high = 0; for (let i = 0; i < 200 && (stageGate.active || i < 5); i++) { if (f && i === 60) S.fever(), showBanner('FEVER!', 'x', '#fff'); S.tick(); if (!stageGate.active || !stageArch.visible || !archLabel.sprite.visible) continue; shown++; if (el.classList.contains('show')) bad1++; camera.updateMatrixWorld(); v.set(0, archLabel.sprite.position.y + 0.45, stageGate.z).project(camera); if (archLabel.sprite.material.opacity > 0.02 && (-v.y * 0.5 + 0.5) * innerHeight < comboDisplay().getBoundingClientRect().bottom) high++; } is(f + ' shown ' + shown, shown > 20); is(f + ' banner ' + bad1, bad1 === 0); is(f + ' combo ' + high, high === 0); is(f + ' passed', !stageGate.active); }`);
+    await run('피버 배너: 칸당 받는 공 수', `S.start(20); feverCharge = 11; S.one(2, 3); is('fired', S.until(() => megaBallTimer > 0)); is(document.querySelector('#stage-banner .s').textContent, document.querySelector('#stage-banner .t').textContent === 'FEVER!' && document.querySelector('#stage-banner .s').textContent === '+${EXPECT.per} BALLS PER CUBE')`);
+    await run('크기 이름: 바로 작아지면 거둠', `S.start(26); S.tick(80); spawnFreeBall(playerWorldZ + 1.6, currentLane, 5); S.until(() => ballCount > 26); S.tick(2); is('named', ballCountDisplay.textContent === 'BALLS: 31 GIANT!'); ballCount = 9; S.tick(2); is(ballCountDisplay.textContent, ballCountDisplay.textContent === 'BALLS: 9')`);
     await run('날아오는 공이 옆으로 튀지 않고 꼬리에 모임', `for (const lane of [0, 4]) { S.start(12); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.fever(); S.tick(30); S.row(4, [5, 5, 5, 5, 5]); S.until(() => flyersInFlight > 0); const last = new Map(); let jump = 0, end = 0; for (let i = 0; i < 40; i++) { S.tick(); for (const f of flyers) { if (!f.active) { last.delete(f); continue; } const x = f.mesh.position.x; if (last.has(f)) jump = Math.max(jump, Math.abs(x - last.get(f))); last.set(f, x); if (f.t / FLYER_TIME > 0.9) end = Math.max(end, Math.abs(x - mainBallGroup.position.x)); } } is(lane + ' jump ' + jump.toFixed(2), jump > 0 && jump < 0.5); is(lane + ' end ' + end.toFixed(2), end < 0.35); is(lane + ' settled', S.settled()); }`);
     await run('비행 중 바 침식: 정산 뒤 45%', `S.fly(20); feverCharge = 4; megaBallTimer = 0; megaBallMesh.visible = false; for (const c of cubes) { c.active = false; c.mesh.visible = false; } const n = ballCount; spawnBar(playerWorldZ + 1, BAR_HURDLE); S.until(() => ballCount !== n, 20); is('45', ballCount === n - Math.ceil(n * 0.45)); is('settled', S.settled()); is('charge', feverCharge === 4)`);
     await run('비행 중 일반 파괴·픽업', `S.fly(20); megaBallTimer = 0; megaBallMesh.visible = false; for (const c of cubes) { c.active = false; c.mesh.visible = false; } const n = ballCount, broke = cubesBrokenThisRun; is('flying', flyersInFlight > 0); S.one(0.9, 3); S.until(() => cubesBrokenThisRun > broke, 20); is('at once', cubesBrokenThisRun === broke + 1 && ballCount === n - 3 && S.settled()); spawnFreeBall(playerWorldZ + 3, currentLane, 4); S.tick(60); is('sum', ballCount === n - 3 + 4); is('settled', S.settled())`);
@@ -217,6 +218,25 @@ const BADGE = `(() => {
     }
     return R;
 })()`;
+// 스테이지 문 이름이 배너·콤보 줄과 겹치는지. 콤보 줄을 띄워 둔 채 평지·오르막·내리막 한계에서, 그려진 스프라이트의 실제 위치로 잰다(제품 식을 베끼지 않는다).
+const GATE = `(() => {
+    const S = window.__S, el = document.getElementById('stage-banner'), v = new THREE.Vector3(), R = [];
+    for (const fever of [false, true]) for (const k of [-1, 0, 1]) {
+        S.start(20); hideBanner(); gameTimer = STAGE_SECONDS * (stageIndex + 1) - 2.95;
+        curveY = curveTargetY = k * (0.002 + getDifficulty() * 0.0008) / 2; curveTimerY = 1e9; combo = 3; addCombo(); comboTimer = 1e9;
+        const o = { fever, k, shown: 0, banner: 0, combo: 0, worst: 0 };
+        for (let i = 0; i < 260 && (stageGate.active || i < 5); i++) {
+            if (fever && i === 60) { S.fever(); showBanner('FEVER!', 'x', '#fff'); }
+            S.tick(); const s = archLabel.sprite; if (!stageGate.active || !stageArch.visible || !s.visible || s.material.opacity <= 0.02) continue;
+            o.shown++; if (el.classList.contains('show')) o.banner++;
+            camera.updateMatrixWorld(); s.getWorldPosition(v); v.y += s.scale.y / 2; v.project(camera);
+            const c = comboDisplay().getBoundingClientRect(), over = c.bottom - (-v.y * 0.5 + 0.5) * innerHeight;
+            if (!(c.height > 10)) o.noCombo = 1; if (over > 0) { o.combo++; o.worst = Math.max(o.worst, Math.round(over)); }
+        }
+        o.passed = !stageGate.active; R.push(o);
+    }
+    return R;
+})()`;
 // 쌓인 칸의 맨 아래 숫자를 껐다 켜며 바뀐 픽셀 수를, 윗칸이 없을 때와 비교한다(가려지면 비율이 떨어진다).
 const TOWER = `(() => {
     const S = window.__S, gl = renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, out = [];
@@ -249,6 +269,8 @@ async function layout(b) {
             check(`V10 ${w}x${h} ${m} HUD 겹침·잘림 0`, r.hits.length === 0 && !r.clipped, { gauge: r.gauge, hits: r.hits });
             if (m === 'charge' || m === 'ready10') check(`V10 ${w}x${h} ${m} 도로 숫자와 게이지 겹침 0`, r.digits === 0, r.digits ? { count: r.digits, worst: r.worst } : '');
         }
+        const gate = await g.T(GATE);   // 작은 화면의 평지·오르막은 문이 처음부터 콤보 줄 높이라 이름이 거의 안 보인다(배너가 단계를 알린다) → 보임은 내리막에서만 요구
+        check(`V10 ${w}x${h} 스테이지 문 이름이 배너·콤보 줄과 겹치지 않음`, gate.every((o) => (o.k >= 0 || o.shown > 10) && !o.noCombo && o.banner === 0 && o.combo === 0 && o.passed), gate.map((o) => `${o.fever ? '피버' : '평소'} 오르막${o.k}: 보임 ${o.shown} 배너 ${o.banner} 콤보 ${o.combo}(${o.worst}px)${o.noCombo ? ' 콤보줄없음' : ''}`).join(' · '));
         const n = await g.T(BADGE);
         check(`V10 ${w}x${h} 내 공 수와 칸 숫자 간격 ≥ 10px`, n.seen > 5000 && n.gap >= 10, { gap: n.rows ? +n.gap.toFixed(1) : '높이가 겹친 적 없음', at: n.at, seen: n.seen, level: n.rows });
         check(`V7 ${w}x${h} 부딪힐 수 있는 칸의 숫자는 켜져 있음`, n.live > 5000 && n.dark === 0, { live: n.live, dark: n.dark });
@@ -264,7 +286,7 @@ async function layout(b) {
         const r = await g.T(BLINK);
         check(`V11 ${reduced ? '동작 줄이기' : '보통'}: 큰 공을 껐다 켜지 않고, 주 공 크기로 이어지며, 마지막 1초 경고색 고정`, r.megaFlips === 0 && r.over && r.last === 1 && r.jump <= 0.04 && r.badgeOff < 0.001, r);
         if (reduced) check('V11 동작 줄이기: 큰 공·무적 빛·스킨 색이 깜빡이지 않고, 끝나기 1초 전 색이 한 번 바뀜', r.megaFlips === 0 && r.megaColors === 2 && r.turnAt > 0.9 && r.turnAt <= 1 && r.warnFlips === 1 && r.glow === 1 && r.flick === 1 && r.rainbow === 1, r);
-        else check('V11 대조: 보통 설정에서는 게이지·무적 빛·스킨 색이 움직이고, 게이지 경고는 초당 3번 이하', r.megaColors > 5 && r.warnFlips > 3 && r.warnFlips <= 7 && r.glow === 2 && r.flick === 2 && r.rainbow > 10, r);
+        else check('V11 대조: 보통 설정에서는 게이지·무적 빛·스킨 색이 움직이고, 게이지 경고는 초당 3번 이하', r.megaColors > 5 && r.warnFlips > 3 && r.warnFlips <= 6 && r.glow === 2 && r.flick === 2 && r.rainbow > 10, r);
         await g.close();
     }
     const g = await openFast(b, src, { reduced: true });
