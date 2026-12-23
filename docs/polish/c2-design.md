@@ -600,7 +600,7 @@ HTML(압축 전 추정, 상한 90KB):
 | 줄 | 이전 | 이후 |
 |---|---|---|
 | 837 | `em:'🚀'` | `em:'<svg class="ic"><use href="#i-rocket"/></svg>'` |
-| 839 | `em:'🧲'` | `em:'<svg class="ic"><use href="#i-magnet"/></svg>'` |
+| 838 | `em:'🧲'` | `em:'<svg class="ic"><use href="#i-magnet"/></svg>'` |
 | 839 | `em:'🛡️'` | `em:'<svg class="ic"><use href="#i-shield"/></svg>'` |
 | 846, 847 | `em:'💎'` | `em:'<svg class="ic"><use href="#i-gem"/></svg>'` |
 | 1456 | `parts.push('💎 ' + r.gems)` | `parts.push('<svg class="ic"><use href="#i-gem"/></svg> ' + r.gems)` |
