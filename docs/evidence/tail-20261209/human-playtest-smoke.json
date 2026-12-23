@@ -1,0 +1,57 @@
+{
+  "node": "v22.23.1",
+  "browser": "158.0.8127.108",
+  "viewport": "390×844",
+  "input": "Chrome touch emulation",
+  "scope": "Launcher navigation and isolation; no physical hardware or performance measurement",
+  "results": [
+    {
+      "build": "a",
+      "revision": "73837f2acd9e819e9beb0bd291d4752df8bf784e",
+      "head": 200,
+      "post": 405,
+      "unknown": 404,
+      "foreignHost": 400,
+      "threeRevision": "160",
+      "startBalls": "BALLS: 8",
+      "flow": [
+        "title",
+        "play",
+        "pause",
+        "resume",
+        "quit-to-title"
+      ],
+      "pageErrors": [],
+      "externalResponses": [],
+      "inertSettingsLinks": [
+        "privacy",
+        "terms",
+        "support"
+      ]
+    },
+    {
+      "build": "b",
+      "revision": "3505200c1105decab574a97500319812444d0bf8",
+      "head": 200,
+      "post": 405,
+      "unknown": 404,
+      "foreignHost": 400,
+      "threeRevision": "160",
+      "startBalls": "BALLS: 8",
+      "flow": [
+        "title",
+        "play",
+        "pause",
+        "resume",
+        "quit-to-title"
+      ],
+      "pageErrors": [],
+      "externalResponses": [],
+      "inertSettingsLinks": [
+        "privacy",
+        "terms",
+        "support"
+      ]
+    }
+  ]
+}
