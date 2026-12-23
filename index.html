@@ -214,10 +214,13 @@ canvas { display: block; width: 100%; height: 100%; }
     display: flex; flex-direction: column; align-items: flex-end;
     line-height: 1; white-space: nowrap; text-shadow: 0 0 2px #000, 0 1px 2px #000; pointer-events: none;
 }
-.fg-name { color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-bottom: 3px; }
-.fg-sub { color: #ffd9a8; font-size: 14px; font-weight: 900; margin-bottom: 3px; }
+.fg-name, .fg-sub:not(:empty), .fg-count { background: rgba(8,8,24,0.78); border-radius: 3px; padding: 1px 3px; }   /* 스테이지 문이 뒤로 지나가도 읽힌다 */
+.fg-name { color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-bottom: 2px; }
+.fg-sub { color: #ffd9a8; font-size: 14px; font-weight: 900; margin-bottom: 3px; min-height: 16px; box-sizing: border-box; }   /* 비어도 칸이 움직이지 않게 자리를 지킨다 */
+.fg-count { color: #ffd9a8; font-size: 12px; font-weight: 900; margin-top: 3px; }
+#fever-gauge[data-mode="fever"] .fg-count, #fever-gauge[data-mode="mega"] .fg-count { visibility: hidden; }
 .fg-cells {
-    box-sizing: border-box; width: 26px; height: clamp(112px, 19vh, 200px); padding: 4px;
+    box-sizing: border-box; width: 26px; height: clamp(96px, calc(19vh - 16px), 184px); padding: 4px;
     display: flex; flex-direction: column-reverse; gap: 2px;
     background: rgba(8,8,24,0.78); border: 1px solid rgba(255,255,255,0.35); border-radius: 7px;
 }
@@ -227,12 +230,15 @@ canvas { display: block; width: 100%; height: 100%; }
 #fever-gauge[data-need="0"] { --need: #06ffb0; }
 #fever-gauge[data-need="1"] { --need: #ffd23f; }
 #fever-gauge[data-need="2"] { --need: #fe8a4c; }
-#fever-gauge[data-mode="ready"] .fg-sub { color: var(--need); }
-#fever-gauge[data-mode="ready"] .fg-sub::before {
+/* 보조 글: 충전량(plus) · 한 방 전 지시(ready) · 끝나기 1초 전(end) */
+#fever-gauge[data-sub="plus"] .fg-sub { color: var(--plus); }
+#fever-gauge[data-sub="end"] .fg-sub { color: #ff4444; }
+#fever-gauge[data-sub="ready"] .fg-sub { color: var(--need); }
+#fever-gauge[data-sub="ready"] .fg-sub::before {
     content: ''; display: inline-block; box-sizing: border-box; width: 10px; height: 10px; margin-right: 3px;
     vertical-align: -1px; background: var(--need); border-radius: 1px;
 }
-#fever-gauge[data-need="2"] .fg-sub::before { border: 2px solid #5a2c14; box-shadow: 0 0 0 1px var(--need); margin-right: 4px; }
+#fever-gauge[data-sub="ready"][data-need="2"] .fg-sub::before { border: 2px solid #5a2c14; box-shadow: 0 0 0 1px var(--need); margin-right: 4px; }
 #fever-gauge[data-mode="ready"] i:not(.on) { box-shadow: inset 0 0 0 2px var(--need); animation: gaugeReady 0.5s ease-in-out infinite alternate; }
 @keyframes gaugeReady { from { opacity: 0.45; } to { opacity: 1; } }
 #fever-gauge[data-mode="fever"] i.on { background: #ff5cf3; }
@@ -568,7 +574,7 @@ canvas { display: block; width: 100%; height: 100%; }
         <div id="combo-display"></div>
         <div id="stage-banner"><div class="t"></div><div class="s"></div></div>
         <div id="fever-fx"></div>
-        <div id="fever-gauge" data-mode="charge"><div class="fg-name">FEVER</div><div class="fg-sub"></div><div class="fg-cells"></div></div>
+        <div id="fever-gauge" data-mode="charge"><div class="fg-name">FEVER</div><div class="fg-sub"></div><div class="fg-cells"></div><div class="fg-count"></div></div>
         <div id="charge-pips"></div>
         <div id="best-chase"></div>
         <div id="score-popups"></div>
@@ -2877,9 +2883,9 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
-function playSound(type) {
+function playSound(type, delay = 0) {
     if (!soundEnabled || !audioCtx) return;
-    const now = audioCtx.currentTime;
+    const now = audioCtx.currentTime + delay;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.connect(gain);
@@ -2906,10 +2912,11 @@ function playSound(type) {
             osc.frequency.exponentialRampToValueAtTime(50, now+0.3);
             gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now+0.3);
             osc.start(now); osc.stop(now+0.3); break;
+        case 'coin':
         case 'getItem':
             osc.type = 'sine'; osc.frequency.setValueAtTime(500, now);
             osc.frequency.exponentialRampToValueAtTime(1000, now+0.15);
-            gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now+0.2);
+            gain.gain.setValueAtTime(type === 'coin' && megaBallTimer > 0 ? 0.05 : 0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now+0.2);
             osc.start(now); osc.stop(now+0.2); break;
         case 'getMega':
             osc.type = 'sine'; osc.frequency.setValueAtTime(400, now);
@@ -3606,9 +3613,9 @@ function applyBallScale() {
 }
 
 // ---- 짧은 합성음(연속 음표) ----
-function playNotes(freqs, step, type, vol) {
+function playNotes(freqs, step, type, vol, delay = 0) {
     if (!soundEnabled || !audioCtx) return;
-    const now = audioCtx.currentTime;
+    const now = audioCtx.currentTime + delay;
     freqs.forEach((f, i) => {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
         const t = now + i * step;
@@ -3663,15 +3670,17 @@ function updateShards(dt) {
 // ---- 공 옆 숫자: 낸 공(−N) · 얻은 공(+N) · 크기 단계 이름 ----
 const _popV = new THREE.Vector3();
 const worldPopups = { gain: null, cost: null };   // 얻은 공 / 낸 공. 종류마다 한 자리라 서로 겹치지 않는다
-let worldPopupSide = 1;   // 화면에서 1 = 공 오른쪽, -1 = 왼쪽
+// 두 숫자가 함께 쓰는 자리. side: 화면에서 1 = 공 오른쪽, -1 = 왼쪽. drop: 한 줄 아래. moved: 겹쳐서 한 번 옮겼다
+const popupSpot = { side: 1, drop: 0, moved: false };
+const POPUP_GAP = 6;   // 얻은 공과 낸 공 사이(px)
 const worldPopupSizes = new Map();   // 글자 → 크기(px). 글자 크기가 고정이라 같은 글자는 한 번만 잰다(재면 그 자리에서 레이아웃이 돈다)
 // 공 옆에 붙어 다니는 숫자. 도로 위(다음 줄 숫자 높이)로 띄우지 않는다.
 function showWorldPopup(text, color, kind) {
     const host = document.getElementById('score-popups');
     if (!host) return;
     Math.random();   // 예전 좌우 흔들림이 쓰던 난수 1회 — 같은 시드의 판이 유지되도록 소비만 한다
+    const alone = !worldPopups.gain && !worldPopups.cost;
     if (worldPopups[kind]) worldPopups[kind].el.remove();
-    else if (!worldPopups.gain && !worldPopups.cost) worldPopupSide = mainBallGroup.position.x > 0.1 ? -1 : 1;   // 가까운 길가 쪽(+x = 화면 왼쪽) — 옆 칸과 날아오는 공을 덜 덮는다
     const el = document.createElement('div');
     el.className = 'score-popup world';
     el.textContent = text;
@@ -3683,11 +3692,34 @@ function showWorldPopup(text, color, kind) {
         if (size.w > 0) worldPopupSizes.set(text, size);   // HUD 가 숨어 있을 때 잰 0 은 남기지 않는다
     }
     const p = worldPopups[kind] = { el, ...size };
-    placeWorldPopups();
+    popupSpot.moved = false;
+    placeWorldPopups(alone);
     setTimeout(() => { el.remove(); if (worldPopups[kind] === p) worldPopups[kind] = null; }, 700);
 }
-// 매 프레임, 카메라를 옮긴 뒤: 공 옆 같은 높이에 얻은 공, 그 아래 낸 공
-function placeWorldPopups() {
+// 가까이 있는 켜진 칸 숫자(탑 앞면 포함)와 내 공 수가 화면에서 차지하는 사각형
+function nearDigitRects() {
+    const H = window.innerHeight, W = window.innerWidth, rects = [];
+    const add = (x, y, z, w, h) => {   // w, h = 월드 크기의 절반
+        _popV.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+        const k = camera.projectionMatrix.elements[5] * H / 2 / -_popV.z;   // 이 깊이에서 1 유닛의 px
+        if (!(k > 0)) return;
+        const cx = W / 2 + _popV.x * k, cy = H / 2 - _popV.y * k;
+        rects.push([cx - w * k, cy - h * k, cx + w * k, cy + h * k]);
+    };
+    for (const c of cubes) {
+        const p = c.mesh.position;
+        if (!c.active || !c.mesh.visible || !c.sprite.visible || p.z > playerWorldZ + 8) continue;
+        const n = String(c.hp).length, font = n >= 3 ? 64 : 84;   // updateCubeText 와 같은 크기(글자 폭 0.556, 높이 0.72, 외곽선 14)
+        const w = c.type === IRON_CUBE_TYPE ? 92 : n * font * 0.556 + 14;
+        add(p.x, p.y + c.sprite.position.y, p.z + c.sprite.position.z, w / 256 * 0.72, (font * 0.72 + 14) / 256 * 0.72);
+    }
+    const g = mainBallGroup.position, b = ballCountSprite.position;
+    add(g.x + b.x, g.y + b.y, g.z + b.z, (String(shownBalls()).length * 26 + 9) / 256 * 1.1, 42 / 128 * 0.55);
+    return rects;
+}
+// 매 프레임, 카메라를 옮긴 뒤: 얻은 공 아래 낸 공. 자리 후보는 가까운 길가 쪽 옆 → 반대쪽 옆 → 길가 쪽 한 줄 아래.
+// 생길 때(fresh) 고르고 그대로 둔다. 도중에 숫자와 겹치면 한 번만 옮긴다.
+function placeWorldPopups(fresh = false) {
     if (!worldPopups.gain && !worldPopups.cost) return;
     camera.updateMatrixWorld();
     const x = mainBallGroup.position.x, y = mainBallGroup.position.y, z = mainBallGroup.position.z, W = window.innerWidth;
@@ -3695,11 +3727,26 @@ function placeWorldPopups() {
     const sx = (v) => (_popV.set(v, y, z).project(camera).x * 0.5 + 0.5) * W;
     const cx = sx(x), rpx = Math.abs(sx(x + r) - cx), cy = (-_popV.y * 0.5 + 0.5) * window.innerHeight;
     const list = [worldPopups.gain, worldPopups.cost], w = Math.max(...list.map((p) => p ? p.w : 0));
-    const at = (side) => cx + side * (rpx + 10 + w);
-    if (at(worldPopupSide) - w < 4 || at(worldPopupSide) + w > W - 4) worldPopupSide = -worldPopupSide;   // 꺾어서 화면 밖으로 나가면 반대쪽으로
+    const at = (side) => cx + side * (rpx + 10 + w), inside = (side) => at(side) - w >= 4 && at(side) + w <= W - 4;
+    const low = list[1] || list[0], step = low.h + POPUP_GAP, lowRow = list[1] ? 1 : 0;
+    const top = (row, drop) => Math.min(cy + (row + drop) * step, window.innerHeight - 4 - low.h / 2 - (lowRow - row) * step);   // 낮은 화면에서도 맨 아래 줄이 잘리지 않게
+    const near = x > 0.1 ? -1 : 1;   // 가까운 길가(+x = 화면 왼쪽) — 옆 칸과 날아오는 공을 덜 덮는다
+    if (!inside(popupSpot.side)) popupSpot.side = -popupSpot.side;   // 꺾어서 화면 밖으로 나가면 반대쪽으로
+    if (fresh || !popupSpot.moved) {
+        const digits = nearDigitRects();
+        const clear = (side, drop) => inside(side) && list.every((p, row) => {
+            if (!p) return true;
+            const px = at(side), py = top(row, drop);
+            return digits.every((d) => px + p.w <= d[0] || px - p.w >= d[2] || py + p.h / 2 <= d[1] || py - p.h / 2 >= d[3]);
+        });
+        if (fresh || !clear(popupSpot.side, popupSpot.drop)) {
+            const [side, drop] = [[near, 0], [-near, 0]].find((c) => clear(...c)) || [inside(near) ? near : -near, 1];
+            popupSpot.side = side; popupSpot.drop = drop; popupSpot.moved = !fresh;
+        }
+    }
     list.forEach((p, row) => {
         if (!p) return;
-        p.el.style.left = at(worldPopupSide).toFixed(1) + 'px'; p.el.style.top = (cy + row * p.h).toFixed(1) + 'px';
+        p.el.style.left = at(popupSpot.side).toFixed(1) + 'px'; p.el.style.top = top(row, popupSpot.drop).toFixed(1) + 'px';
     });
 }
 
@@ -3720,6 +3767,7 @@ function wipeRow(hit) {
     // 게이트 빔도 같이 날린다(0.1초 뒤 — 그 사이 점프 중인 공이 닿으면 기존대로 처리된다).
     for (const b of bars) if (b.active && b.rowId === hit.rowId && !(b.wipeT > 0)) b.wipeT = 0.1;
 }
+let wipeNoteRow = 0;   // 한 줄이 번질 때는 첫 칸만 소리를 낸다(칸마다 내면 1초에 20음이 넘는다)
 function popWipedCube(cube) {
     grantFeverBalls(cube);   // 피버가 그 사이 끝났어도 번지기 시작한 칸은 공이 된다
     spawnShards(cube.mesh.position, cube.mesh.material.color, 3);
@@ -3729,7 +3777,7 @@ function popWipedCube(cube) {
     // ghost 는 무적 상태의 공만 맞을 수 있고(비무적이면 통과), 평소처럼 뒤로 지나가면 despawn 된다.
     cube.ghost = true;
     cube.mesh.visible = false;
-    playNotes([260 * Math.pow(2, (cube.wipeN || 1) * 3 / 12)], 0.05, 'square', 0.05);
+    if (cube.rowId !== wipeNoteRow) { wipeNoteRow = cube.rowId; playNotes([260 * Math.pow(2, (cube.wipeN || 1) * 3 / 12)], 0.05, 'square', 0.05); }
     cameraShake = Math.min(cameraShake + 0.04, 0.3);
 }
 let feverWarnStep = 0;
@@ -3782,10 +3830,10 @@ function commitRecords() {
 // ---- 스테이지 아치: 스테이지 경계를 도로 위의 "지나갈 문"으로 만든다(충돌 없음) ----
 // 빔은 카메라(높이 4.5~5.3)보다 위에 둔다 → 하늘 쪽에 보이다가 머리 위로 지나가고, 도로 위 숫자를 가리지 않는다.
 const STAGE_GATE_LEAD = 3.0;   // 경계 3초 전에 세운다
-const stageGate = { active: false, z: 0, idx: 0, comboY: 0 };   // comboY = 콤보 줄 아래 끝(px)
-const archMat = new THREE.MeshStandardMaterial({ color: 0x63f8cf, emissive: 0x63f8cf, emissiveIntensity: 0.9, roughness: 0.3 });
+const stageGate = { active: false, z: 0, idx: 0, comboY: 0, gauge: null };   // comboY = 콤보 줄 아래 끝(px), gauge = 게이지 칸 상자
+const archMat = new THREE.MeshStandardMaterial({ color: 0x63f8cf, emissive: 0x63f8cf, emissiveIntensity: 0.9, roughness: 0.3, transparent: true });   // 기둥. 게이지 뒤에서 흐려진다(updateArchLabel)
 const stageArch = new THREE.Group();
-const archBeamMat = archMat.clone(); archBeamMat.transparent = true;   // 빔만 따로 흐려진다(updateArchLabel)
+const archBeamMat = archMat.clone();   // 빔은 콤보 줄 뒤에서도 흐려진다
 const ARCH_HALF_W = ROAD_WIDTH / 2 + 0.45;
 const ARCH_H = 6.0;
 {
@@ -3861,6 +3909,20 @@ function setChaseHUD(text) {
     el.style.display = text ? 'block' : 'none';
 }
 
+// 문의 상자(중심 x·y, 반폭·반높이·반깊이)를 화면에 그린 사각형과 게이지 칸 상자 사이의 거리(px). 겹치면 0.
+// 기둥은 위로 갈수록 카메라에 가까워 화면에서 넓어진다 — 꼭짓점을 다 투영해야 실제 그려진 폭과 맞는다.
+function gaugeGap(x, y, hw, hh, hd) {
+    const g = stageGate.gauge;
+    if (!g) return Infinity;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+        _popV.set(x + (i & 1 ? hw : -hw), y + (i & 2 ? hh : -hh), stageGate.z + (i & 4 ? hd : -hd)).project(camera);
+        if (_popV.z >= 1) return Infinity;   // 카메라 뒤
+        const px = (_popV.x * 0.5 + 0.5) * window.innerWidth, py = (-_popV.y * 0.5 + 0.5) * window.innerHeight;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    return Math.max(0, x0 - g.right, g.left - x1, y0 - g.bottom, g.top - y1);
+}
 // 문 이름과 빔은 HUD 에 양보한다. 이름은 배너와 콤보 줄에 겹치지 않을 때만: 배너가 떠 있으면 끄고, 다가오며 콤보 줄까지 올라오기 전에 흐려진다.
 const stageBannerEl = document.getElementById('stage-banner');
 function updateArchLabel() {
@@ -3870,7 +3932,12 @@ function updateArchLabel() {
     const front = _popV.z < 1, clear = () => ((-_popV.y * 0.5 + 0.5) * window.innerHeight - stageGate.comboY - 8) / 40;   // 콤보 줄까지 남은 거리(1 = 48px)
     s.material.opacity = Math.max(0, Math.min(1, clear()));
     _popV.set(0, ARCH_H + 0.18 + lift, stageGate.z).project(camera);
-    archBeamMat.opacity = Math.max(0.2, Math.min(1, clear()));   // 빔도 점수·공 수·콤보 줄 뒤에서는 흐리게
+    const beamClear = clear();
+    // 기둥과 빔은 게이지 칸 상자 8px 안에서 0.2, 24px 에 걸쳐 되돌아온다
+    const bendX = curveX * getCurveBend(stageGate.z - playerWorldZ);
+    const gap = Math.min(...[-1, 1].map((sx) => gaugeGap(bendX + sx * ARCH_HALF_W, ARCH_H / 2 + lift, 0.15, ARCH_H / 2, 0.15)), gaugeGap(bendX, ARCH_H + lift, ARCH_HALF_W + 0.15, 0.18, 0.15));
+    archMat.opacity = Math.max(0.2, Math.min(1, 0.2 + 0.8 * (gap - 8) / 24));
+    archBeamMat.opacity = Math.min(archMat.opacity, Math.max(0.2, Math.min(1, beamClear)));   // 빔은 점수·공 수·콤보 줄 뒤에서도 흐리게
     s.visible = s.material.opacity > 0 && front && !stageBannerEl.classList.contains('show');
 }
 
@@ -3892,7 +3959,7 @@ function updateRunMarkers() {
             stageArch.position.set(0, 0, stageGate.z);
             stageArch.visible = true;
             stageGate.comboY = ballCountDisplay.getBoundingClientRect().bottom + 42;   // 공 수 줄 아래 여백 10 + 콤보 줄 높이
-            updateArchLabel();
+            stageGate.gauge = gaugeEl ? gaugeEl.querySelector('.fg-cells').getBoundingClientRect() : null;
         }
     } else if (playerWorldZ >= stageGate.z) {
         stageGate.active = false;
@@ -3903,7 +3970,7 @@ function updateRunMarkers() {
         }
         cameraShake = Math.max(cameraShake, 0.15);
         advanceStage(stageGate.idx);
-    } else updateArchLabel();
+    }
 
     if (isPlaying && bestLine.active) {
         const d = bestLine.z - playerWorldZ;
@@ -4230,7 +4297,7 @@ function affordTier(hp, balls) {
     return r <= AFFORD_CHEAP_MAX ? 0 : r < AFFORD_FAIR_MAX ? 1 : 2;
 }
 // F4: 피버(메가·무적) 중에 공이 닿을 칸은 실제로 안전하다 — 그 칸을 빨강·줄무늬로 "피해라" 고 하지 않는다.
-// 피버가 끝난 뒤에 닿을 칸은 원래 색이라 끝나는 순간의 위험은 미리 보인다. (철큐브는 늘 철 표시 그대로)
+// 피버가 끝난 뒤에 닿을 칸은 원래 색이라 끝나는 순간의 위험은 미리 보인다. (피버 중 부서질 철 칸도 같다 — 빨간 X 는 끝난 뒤 닿아 죽는 철 칸에만 남는다)
 // 경계는 보수적으로: 피버가 끝나는 순간 공과 z 가 겹칠 칸(공 뒤 0.75 ~ 앞)은 안전으로 칠하지 않는다 —
 // 그때 공중이면 피버 중엔 그 위를 지나가다가 끝난 뒤 내려앉으며 보통 판정(0.4+0.35)으로 맞기 때문이다.
 const FEVER_END_BAND = 0.4 + 0.35;
@@ -4241,11 +4308,11 @@ let _feverPainted = false;
 function paintCube(cube) {
     const m = cube.mesh.material;
     const iron = cube.type === IRON_CUBE_TYPE;
-    const tier = iron ? 4 : feverSafe(cube) ? 0 : affordTier(cube.hp, ballCount);
+    const tier = feverSafe(cube) ? 0 : iron ? 4 : affordTier(cube.hp, ballCount);
     // F4: 줄무늬는 철큐브 분기보다 먼저 정한다 — 치명이던 풀 객체가 철큐브로 재사용돼도 무늬가 남지 않게.
     const tex = tier === 3 ? CUBE_HAZARD_TEX : tier === 2 ? CUBE_HEAVY_TEX : CUBE_PLAIN_TEX;
     if (m.map !== tex) { m.map = tex; m.emissiveMap = tex; }
-    if (iron) {
+    if (tier === 4) {
         m.color.copy(IRON_BODY_COLOR);
         m.emissive.set(0xff0000);
         cube.tier = 4;
@@ -4694,6 +4761,11 @@ function ensureRoadsAndPatterns() {
 // ============================================================
 // PARTICLES
 // ============================================================
+// 스매시 줄의 게이트 빔은 몸이 희다 — 흰 조각은 잃은 공처럼 보이므로 빛 색(분홍)으로 튄다.
+function barDebrisColor(bar) {
+    const m = bar.mesh.material;
+    return m.color.getHex() === 0xffffff ? m.emissive : m.color;
+}
 function spawnParticles(pos, color, count = 8) {
     for (let i = 0; i < count; i++) {
         for (const p of particles) {
@@ -4957,7 +5029,7 @@ function checkCollisions() {
         if (safe) {
             // Mega / grace: blow the bar away for a little score.
             score += WALL_SCORE; showScorePopup(WALL_SCORE);
-            spawnParticles(bar.mesh.position, bar.mesh.material.color, 10);
+            spawnParticles(bar.mesh.position, barDebrisColor(bar), 10);
             bar.active = false; bar.mesh.visible = false;
             playSound('hitWall');
             continue;
@@ -4997,7 +5069,7 @@ function checkCollisions() {
         playerWorldZ = mainBallGroup.position.z;
         cameraShake = 0.4;
         playSound('hitCube');
-        spawnParticles(ballPos.clone(), bar.mesh.material.color, 10);
+        spawnParticles(ballPos.clone(), barDebrisColor(bar), 10);
         if (window.SB) SB.vibrate('heavy');
         if (ballCount <= 0) { triggerDeath(); return; }
         updateUI();
@@ -5440,9 +5512,8 @@ function landFlyer(f) {
     else ballPunch = Math.max(ballPunch, 0.10);
     countFlashT = COUNT_FLASH_TIME;
     if (attachGap >= 0.4) attachStep = 0;
-    if (attachGap >= 0.07) {
-        const f0 = 620 * Math.pow(2, attachStep / 12);
-        playNotes([f0, f0 * 1.5], 0.03, 'square', 0.03);
+    if (attachGap >= 0.2) {
+        playNotes([620 * Math.pow(2, attachStep / 12)], 0.03, 'square', 0.03);
         attachStep = Math.min(7, attachStep + 1);
         attachGap = 0;
     }
@@ -5515,7 +5586,7 @@ function clearLoopFx() {
     for (const p of pips) { p.active = false; p.el.style.display = 'none'; }
     for (const fb of followingBalls) { fb.pulse = 0; fb.mesh.scale.setScalar(1); }
     gain.n = 0; gain.t = 0; gain.max = false;
-    gaugeFlash.t = 0;
+    gaugeFlash.t = 0; chargeNote.t = 0;
     countFlashT = 0; tierNoteT = 0;
     attachGap = 1; attachStep = 0;
 }
@@ -5523,6 +5594,7 @@ function clearLoopFx() {
 function updateLoopFx(dt) {
     attachGap += dt;
     if (gaugeFlash.t > 0) gaugeFlash.t -= dt;
+    if (chargeNote.t > 0) chargeNote.t -= dt;
     if (countFlashT > 0) countFlashT -= dt;
     if (tierNoteT > 0) tierNoteT -= dt;
     flyerLeft = megaBallTimer > 0 ? FLYER_FINISH : Math.max(0, flyerLeft - dt);
@@ -5979,6 +6051,7 @@ function resetGameState() {
     lastPatternWasBar = false;
     rowMercyCount = 0;
     feverCharge = 0; feversThisRun = 0; feverMegaActive = false;
+    coinSoundAt = -1; wipeNoteRow = 0;
     steerTarget = null; releaseSteeringGesture();
     newBestShown = false;
     hideBanner();
@@ -6333,7 +6406,7 @@ function updateBars(dt) {
             bar.wipeT -= dt;
             if (bar.wipeT <= 0) {
                 bar.wipeT = 0;
-                spawnParticles(bar.mesh.position, bar.mesh.material.color, 6);
+                spawnParticles(bar.mesh.position, barDebrisColor(bar), 6);
                 bar.active = false; bar.mesh.visible = false;
                 continue;
             }
@@ -6431,11 +6504,13 @@ function bumpRunCoins() {
     setTimeout(() => { target.style.transform = 'scale(1)'; }, 100);
 }
 
+let coinSoundAt = -1;   // 마지막 코인 소리의 게임 시각. 새 판에서 -1
 function collectCoin(n) {
     runCoins += n;
     if (document.getElementById('run-coins-amount'))
         document.getElementById('run-coins-amount').textContent = runCoins;
-    playSound('getItem');
+    // 코인은 한꺼번에 여러 개 닿는다 — 소리는 간격을 두고, 피버 중에는 더 드물고 작게(playSound).
+    if (coinSoundAt < 0 || gameTimer - coinSoundAt >= (megaBallTimer > 0 ? 0.2 : 0.09)) { coinSoundAt = gameTimer; playSound('coin'); }
 }
 
 // ============================================================
@@ -6506,8 +6581,10 @@ if (gaugeEl) {
 }
 const GAUGE_FLASH_TIME = 0.45;
 const gaugeFlash = { from: 0, to: 0, t: 0 };                                // 방금 찬 칸 [from, to) 을 희게
-const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false, need: -1 };   // 마지막으로 DOM 에 쓴 상태
-const READY_TEXT = ['ANY HIT!', 'MID+ HIT!', 'BIG HIT!'];   // 초록 · 노랑 · 주황 이상이면 가득. 앞의 견본 칸과 테두리가 칸 색을 보여 준다
+const CHARGE_NOTE_TIME = 0.6;
+const chargeNote = { text: '', color: '', t: 0 };                          // 방금 부순 칸의 충전량(+1 · +2 · +5)
+const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false, need: -1, sub: null };   // 마지막으로 DOM 에 쓴 상태
+const READY_TEXT = ['HIT ANY', 'HIT YELLOW+', 'HIT ORANGE'];   // 초록 · 노랑 · 주황 이상이면 가득. 앞의 견본 칸과 테두리가 칸 색을 보여 준다
 function enoughCharge(n) { return feverCharge + n >= FEVER_CHARGE; }
 function updateFeverHUD() {
     if (!gaugeEl) return;
@@ -6518,36 +6595,55 @@ function updateFeverHUD() {
     const lit = mega ? Math.min(FEVER_CHARGE, Math.ceil(megaBallTimer / MEGA_BALL_DURATION * FEVER_CHARGE)) : feverCharge;
     const from = gaugeFlash.t > 0 ? gaugeFlash.from : 0, to = gaugeFlash.t > 0 ? gaugeFlash.to : 0;
     const warn = mega && megaBallTimer <= 1 && (reducedMotion() || Math.floor(megaBallTimer * 6) % 2 === 0);   // 동작 줄이기면 깜빡이지 않고 경고색 고정
+    // 보조 글은 한 줄: 방금 찬 양 > 곧 끝남 > 상한(공이 더 늘지 않음) > SMASH! / 한 방 전 지시
+    const [subKind, sub] = chargeNote.t > 0 ? ['plus', chargeNote.text]
+        : mega && megaBallTimer <= 1 ? ['end', 'ENDING!']
+        : mega ? ['', FEVER_BALLS_PER_CUBE > 0 && ballCount >= FEVER_BALL_CAP ? 'BALLS FULL' : 'SMASH!']
+        : mode === 'ready' ? ['ready', READY_TEXT[need]] : ['', ''];
     const was = gaugeShown;
-    if (mode === was.mode && lit === was.lit && from === was.from && to === was.to && warn === was.warn && need === was.need) return;
-    was.mode = mode; was.lit = lit; was.from = from; was.to = to; was.warn = warn; was.need = need;
+    if (mode === was.mode && lit === was.lit && from === was.from && to === was.to && warn === was.warn && need === was.need && sub === was.sub) return;
+    was.mode = mode; was.lit = lit; was.from = from; was.to = to; was.warn = warn; was.need = need; was.sub = sub;
     gaugeEl.dataset.mode = mode;
     gaugeEl.dataset.need = need;
     gaugeEl.classList.toggle('warn', warn);
     gaugeEl.querySelector('.fg-name').textContent = mode === 'mega' ? 'MEGA' : 'FEVER';
-    gaugeEl.querySelector('.fg-sub').textContent = mega ? 'SMASH!' : mode === 'ready' ? READY_TEXT[need] : feverCharge + '/' + FEVER_CHARGE;
+    gaugeEl.dataset.sub = subKind;
+    if (subKind === 'plus') gaugeEl.style.setProperty('--plus', chargeNote.color);
+    gaugeEl.querySelector('.fg-sub').textContent = sub;
+    gaugeEl.querySelector('.fg-count').textContent = feverCharge + '/' + FEVER_CHARGE;
     for (let i = 0; i < gaugeCells.length; i++) {
         gaugeCells[i].classList.toggle('on', i < lit);
         gaugeCells[i].classList.toggle('flash', i >= from && i < to);
     }
 }
 let feverMegaActive = false;
+const FANFARE_DELAY = 0.18;   // 발동 팡파르는 등급 음 뒤에(초)
 // 충전의 유일한 입구. tier 는 공을 빼기 전 affordTier, n 은 그 등급의 충전량.
 function chargeFever(n, cube, tier) {
     if (megaBallTimer > 0) return;
     const from = feverCharge;
     feverCharge = Math.min(FEVER_CHARGE, from + n);
     gaugeFlash.from = from; gaugeFlash.to = feverCharge; gaugeFlash.t = GAUGE_FLASH_TIME;
+    if (LOOP_FX) { chargeNote.text = '+' + n; chargeNote.color = PIP_COLORS[tier]; chargeNote.t = CHARGE_NOTE_TIME; }
     launchPips(cube, tier, from, n);
+    if (LOOP_FX) {
+        // 음의 수 = 기본 충전 칸 수(1 · 2 · 5). 주황만 저음을 깐다. 발동시킨 타격도 제 등급 소리를 먼저 낸다.
+        if (tier === 0) playNotes([523], 0.06, 'sine', 0.05);
+        else if (tier === 1) playNotes([523, 698], 0.06, 'sine', 0.05);
+        else {
+            playNotes([392, 523, 659, 784, 1047], 0.05, 'triangle', 0.06);
+            playNotes([98], 0.12, 'sine', 0.14);
+        }
+    }
     if (feverCharge >= FEVER_CHARGE) {
         feverCharge = 0;
         feverMegaActive = true;
         feversThisRun++;
         activateMegaBall();
-        showBanner('FEVER!', FEVER_BALLS_PER_CUBE > 0 ? '+' + FEVER_BALLS_PER_CUBE + ' BALLS PER CUBE' : 'SMASH EVERYTHING', '#ff3df0');
-        playSound('getMega');
+        showBanner('FEVER!', FEVER_BALLS_PER_CUBE <= 0 ? 'SMASH EVERYTHING' : ballCount >= FEVER_BALL_CAP ? 'FULL · FREE SMASH' : '+' + FEVER_BALLS_PER_CUBE + ' BALLS PER CUBE', '#ff3df0');
+        playSound('getMega', LOOP_FX ? FANFARE_DELAY : 0);
         if (LOOP_FX) {
-            playNotes([262, 392, 523, 784], 0.07, 'sawtooth', 0.045);
+            playNotes([262, 392, 523, 784], 0.07, 'sawtooth', 0.045, FANFARE_DELAY);
             if (!reducedMotion()) {
                 spawnParticles(mainBallGroup.position, FEVER_COLOR, 16);
                 ballPunch = Math.max(ballPunch, 0.3);
@@ -6555,14 +6651,6 @@ function chargeFever(n, cube, tier) {
         }
         cameraShake = Math.max(cameraShake, 0.25);
         if (window.SB) SB.vibrate('heavy');
-    } else if (LOOP_FX) {
-        // 음의 수 = 기본 충전 칸 수(1 · 2 · 5). 주황만 저음을 깐다.
-        if (tier === 0) playNotes([523], 0.06, 'sine', 0.05);
-        else if (tier === 1) playNotes([523, 698], 0.06, 'sine', 0.05);
-        else {
-            playNotes([392, 523, 659, 784, 1047], 0.05, 'triangle', 0.06);
-            playNotes([98], 0.12, 'sine', 0.14);
-        }
     }
     updateFeverHUD();
 }
@@ -6751,6 +6839,7 @@ function applyActiveSkin() {
     fm.needsUpdate = true;
 }
 window.__applySkin = applyActiveSkin;
+applyActiveSkin();   // 무늬 스킨의 셰이더를 판의 첫 프레임이 아니라 메뉴에서 준비한다
 
 // Per-skin special effects — makes premium skins worth buying. Called every frame
 // while playing. Emissive writes are gated on flicker/invuln so damage/grace flashes
@@ -6944,7 +7033,9 @@ function update() {
         for (const cube of cubes) {
             if (!cube.active) continue;
             // 더는 부딪힐 수 없는 칸(지나쳤거나, 한 칸을 부숴 통과한 줄)의 숫자는 끈다 — 그 사이로 꺾으면 공에 붙은 내 공 수와 겹친다.
-            cube.sprite.visible = cube.mesh.position.z > playerWorldZ - 0.75 && !(cube.rowId && cube.rowId === passedRowId);
+            // 피버 중 부서질 철 칸(안전색)은 X 도 끈다.
+            cube.sprite.visible = cube.mesh.position.z > playerWorldZ - 0.75 && !(cube.rowId && cube.rowId === passedRowId)
+                && !(cube.type === IRON_CUBE_TYPE && cube.tier !== 4);
             if (cube.wipeT > 0) {   // F2: 피버 줄 전멸 — 지연이 끝나면 터진다
                 cube.wipeT -= dt;
                 if (cube.wipeT <= 0) { cube.wipeT = 0; popWipedCube(cube); continue; }
@@ -6960,7 +7051,8 @@ function update() {
                 }
             }
             // Iron cube: pulse red glow and scale
-            if (cube.type === IRON_CUBE_TYPE) {
+            if (cube.type === IRON_CUBE_TYPE && cube.tier !== 4) cube.mesh.scale.set(1, 1, 1);
+            else if (cube.type === IRON_CUBE_TYPE) {
                 const pulse = 0.4 + Math.sin(pulseTime) * 0.3;
                 cube.mesh.material.emissiveIntensity = pulse;
                 const s = 1.0 + Math.sin(pulseTime * 1.5) * 0.05;
@@ -7077,6 +7169,7 @@ function update() {
         camera.lookAt(mainBallGroup.position.x * 0.3, 0.5, playerWorldZ + 12);
         skyMesh.position.copy(camera.position);
         placeWorldPopups();
+        if (stageGate.active) { camera.updateMatrixWorld(); updateArchLabel(); }   // 이번 프레임의 카메라로 — 빠를 때 한 프레임 늦으면 게이지를 덮는다
 
         // Dynamic fog
         scene.fog.near = 30 + speedRatio * 20;
