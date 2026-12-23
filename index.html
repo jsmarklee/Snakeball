@@ -3286,14 +3286,41 @@ function updateBallCountSprite() {
 const followingBalls = [];
 const TAU = Math.PI * 2;
 const WORLD_X = new THREE.Vector3(1, 0, 0);   // real forward-roll axis, shared by all balls
+// 꼬리와 날아오는 공은 공마다 그리지 않고 한 번에 그린다(그리기·그림자 호출이 공 수만큼 늘지 않게).
+// 공 하나하나의 mesh 는 장면에 넣지 않는 자리표(위치·회전·크기·visible)이고, 렌더 직전에 drawBalls 가 옮겨 적는다.
+const tailMaterial = ballMaterial.clone();
+function makeBallBatch(n) {
+    const batch = new THREE.InstancedMesh(smallBallGeometry, tailMaterial, n);
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    batch.frustumCulled = false;   // 경계 구는 한 번만 계산돼 움직이는 공을 따라오지 않는다
+    batch.count = 0;               // 비어 있어도 visible 로 둔다 — 첫 렌더에서 셰이더가 미리 준비된다
+    scene.add(batch);
+    return batch;
+}
+const tailBatch = makeBallBatch(30);
+tailBatch.castShadow = true;
+// 그림자 재질을 따로 둔다. 공용 재질을 쓰면 낱개 메시와 번갈아 쓸 때마다 three 가 셰이더 변형을 다시 고른다.
+tailBatch.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+function drawBalls(batch, balls) {
+    const z0 = mainBallGroup.position.z, to = batch.instanceMatrix.array;
+    let n = 0;
+    for (const { mesh } of balls) {
+        if (!mesh.visible) continue;
+        mesh.updateMatrix();
+        mesh.matrix.toArray(to, n * 16);
+        to[n * 16 + 14] -= z0;     // 머리 기준 — 멀리 달려도 32비트 좌표가 거칠어지지 않게
+        n++;
+    }
+    batch.position.z = z0;
+    batch.count = n;
+    if (n > 0) batch.instanceMatrix.needsUpdate = true;
+}
 for (let i = 0; i < 30; i++) {
-    const mesh = new THREE.Mesh(smallBallGeometry, ballMaterial.clone());
-    mesh.castShadow = true;
+    const mesh = new THREE.Object3D();
     mesh.visible = false;
     // Random START orientation only — so each ball shows a different facet and the
     // trail isn't one aligned stripe. They all still roll forward (world X) below.
     mesh.rotation.set(Math.random() * TAU, Math.random() * TAU, Math.random() * TAU);
-    scene.add(mesh);
     followingBalls.push({ mesh, active: false, pulse: 0, rollSpeed: 3.4 + Math.random() * 1.2 });
 }
 
@@ -3637,6 +3664,7 @@ function updateShards(dt) {
 const _popV = new THREE.Vector3();
 const worldPopups = { gain: null, cost: null };   // 얻은 공 / 낸 공. 종류마다 한 자리라 서로 겹치지 않는다
 let worldPopupSide = 1;   // 화면에서 1 = 공 오른쪽, -1 = 왼쪽
+const worldPopupSizes = new Map();   // 글자 → 크기(px). 글자 크기가 고정이라 같은 글자는 한 번만 잰다(재면 그 자리에서 레이아웃이 돈다)
 // 공 옆에 붙어 다니는 숫자. 도로 위(다음 줄 숫자 높이)로 띄우지 않는다.
 function showWorldPopup(text, color, kind) {
     const host = document.getElementById('score-popups');
@@ -3649,7 +3677,12 @@ function showWorldPopup(text, color, kind) {
     el.textContent = text;
     el.style.color = color;
     host.appendChild(el);
-    const p = worldPopups[kind] = { el, w: el.offsetWidth / 2, h: el.offsetHeight };
+    let size = worldPopupSizes.get(text);
+    if (!size) {
+        size = { w: el.offsetWidth / 2, h: el.offsetHeight };
+        if (size.w > 0) worldPopupSizes.set(text, size);   // HUD 가 숨어 있을 때 잰 0 은 남기지 않는다
+    }
+    const p = worldPopups[kind] = { el, ...size };
     placeWorldPopups();
     setTimeout(() => { el.remove(); if (worldPopups[kind] === p) worldPopups[kind] = null; }, 700);
 }
@@ -5334,11 +5367,10 @@ const FLYER_TIME = 0.28;
 const FLYER_STAGGER = 0.03;        // 같은 칸의 두 번째 공이 늦게 나오는 시간
 const TAIL_LAST_ON_SCREEN = 21;    // 이보다 뒤쪽 꼬리는 화면 아래라 여기로 붙인다
 const flyers = [];
+const flyerBatch = makeBallBatch(24);   // 꼬리와 같은 재질 — 장착 스킨을 그대로 따른다. 그림자는 없다
 for (let i = 0; i < 24; i++) {
-    // 꼬리와 같은 재질 객체 — 장착 스킨을 그대로 따르고 셰이더가 늘지 않는다.
-    const mesh = new THREE.Mesh(smallBallGeometry, followingBalls[0].mesh.material);
+    const mesh = new THREE.Object3D();
     mesh.visible = false;
-    scene.add(mesh);
     // rz = 머리 기준 앞뒤 위치. 월드에 고정하면 피버 속도에서 화면 뒤로 사라진다.
     flyers.push({ mesh, active: false, landed: false, t: 0, grow: 0, x0: 0, y0: 0, rz0: 0, slot: 0, side: 1 });
 }
@@ -6709,16 +6741,14 @@ function applyActiveSkin() {
     m.roughness = s.rough;
     m.needsUpdate = true;
     // tint / texture the following balls too (shared cached texture)
-    for (const fb of followingBalls) {
-        const fm = fb.mesh.material;
-        fm.map = tex;
-        fm.color.setHex(s.color);
-        fm.emissive.setHex(s.emissive);
-        fm.emissiveIntensity = s.ei * 0.7;
-        fm.metalness = s.metal;
-        fm.roughness = s.rough;
-        fm.needsUpdate = true;
-    }
+    const fm = tailMaterial;
+    fm.map = tex;
+    fm.color.setHex(s.color);
+    fm.emissive.setHex(s.emissive);
+    fm.emissiveIntensity = s.ei * 0.7;
+    fm.metalness = s.metal;
+    fm.roughness = s.rough;
+    fm.needsUpdate = true;
 }
 window.__applySkin = applyActiveSkin;
 
@@ -7074,6 +7104,8 @@ function update() {
 
     updateShards(dt);
     updateParticles(dt);
+    drawBalls(tailBatch, followingBalls);
+    drawBalls(flyerBatch, flyers);
     const warmDraw = shaderWarm !== null && attachShaderWarm();
     try {
         renderer.render(scene, camera);
