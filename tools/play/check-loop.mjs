@@ -187,7 +187,7 @@ const LAYOUT = `((mode) => {
 })`;
 // 줄이 지나가는 동안 내 공 수(공에 붙은 스프라이트)와 칸 숫자를 화면에 투영해, 높이가 겹치는 순간의 가로 간격을 잰다. 팝업이 덮는지도 본다.
 const BADGE = `(() => {
-    const S = window.__S, v = new THREE.Vector3(), up = new THREE.Vector3(), R = { gap: 999, at: '', seen: 0, rows: 0, pops: 0, covered: 0, sample: '' };
+    const S = window.__S, v = new THREE.Vector3(), up = new THREE.Vector3(), R = { gap: 999, at: '', seen: 0, rows: 0, pops: 0, covered: 0, sample: '', live: 0, dark: 0 };
     // 스프라이트 글자 상자: 숫자 한 자 = 글자 크기 × 0.556, 높이 × 0.72, 외곽선 포함
     const rect = (sp, digits, font, line, cw, ch) => {
         sp.updateWorldMatrix(true, false); v.setFromMatrixPosition(sp.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
@@ -197,6 +197,8 @@ const BADGE = `(() => {
     };
     const look = (name) => {
         camera.updateMatrixWorld(); const me = rect(ballCountSprite, String(shownBalls()).length, 46, 9, 128, 64); if (!me) return;
+        // 아직 부딪힐 수 있는 칸의 숫자는 반드시 켜져 있다(지나친 칸 숨김이 과해지는 회귀를 잡는다)
+        for (const c of cubes) { const dz = c.mesh.position.z - playerWorldZ; if (c.active && c.mesh.visible && !c.ghost && dz > -0.7 && dz < 30 && !(c.rowId && c.rowId === passedRowId)) { R.live++; if (!c.sprite.visible) R.dark++; } }
         for (const c of cubes) if (c.active && c.mesh.visible && c.sprite.visible) { const q = rect(c.sprite, String(c.hp).length, 84, 14, 128, 128); if (!q || q[2] < 0 || q[0] > innerWidth || q[1] > innerHeight) continue; R.seen++; if (q[1] > me[3] || me[1] > q[3]) continue; R.rows++; const gap = Math.max(q[0] - me[2], me[0] - q[2]); if (gap < R.gap) { R.gap = gap; R.at = name + ' z' + (c.mesh.position.z - playerWorldZ).toFixed(1) + ' hp' + c.hp; } }
         for (const e of document.querySelectorAll('.score-popup.world, .score-popup.award')) { const q = e.getBoundingClientRect(); if (!q.width || +getComputedStyle(e).opacity < 0.05) continue; R.pops++; if (q.left < me[2] && me[0] < q.right && q.top < me[3] - 2 && me[1] + 2 < q.bottom) { R.covered++; R.sample = name + ' ' + e.textContent; } }
     };
@@ -237,6 +239,7 @@ async function layout(b) {
         }
         const n = await g.T(BADGE);
         check(`V10 ${w}x${h} 내 공 수와 칸 숫자 간격 ≥ 10px`, n.seen > 5000 && n.gap >= 10, { gap: n.rows ? +n.gap.toFixed(1) : '높이가 겹친 적 없음', at: n.at, seen: n.seen, level: n.rows });
+        check(`V7 ${w}x${h} 부딪힐 수 있는 칸의 숫자는 켜져 있음`, n.live > 5000 && n.dark === 0, { live: n.live, dark: n.dark });
         check(`V10 ${w}x${h} 내 공 수를 팝업이 덮지 않음`, n.pops > 100 && n.covered === 0, { popups: n.pops, covered: n.covered, sample: n.sample });
         check('V8 페이지 오류 0', g.errors.length === 0, g.errors.slice(0, 2)); await g.close();
         const r = await openFast(b, src, { w, h, render: true });
