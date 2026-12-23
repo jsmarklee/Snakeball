@@ -194,6 +194,33 @@ const LAYOUT = `((mode) => {
     camera.fov = keep.f; camera.position.copy(keep.p); camera.quaternion.copy(keep.q); camera.updateProjectionMatrix(); gameTimer = keep.t;
     return { hits, clipped, gauge: G.map(Math.round), digits: digits.length, worst: digits.sort((a, b) => a.px[1] - b.px[1]).slice(0, 3) };
 })`;
+// 진짜 봇 판의 피버에서: 날아오는 공과 팝업이 아직 닿지 않은 줄의 숫자를 가리는지, 길 안에 있는지, 피버가 끝난 뒤 얼마나 남는지.
+const FLIGHT = `(() => {
+    const v = new THREE.Vector3(), up = new THREE.Vector3(), W = innerWidth, H = innerHeight, R = { flyer: 0, digit: 0, badge: 0, road: 0, late: 0, pops: 0, popDigit: 0, popBadge: 0, popPop: 0, popOut: 0, both: 0, fevers: 0, sample: [] };
+    const P = (x, y, z) => { v.set(x, y, z).project(camera); return [(v.x * 0.5 + 0.5) * W, (-v.y * 0.5 + 0.5) * H]; };
+    const rect = (sp, digits, font, line, cw, ch) => { sp.updateWorldMatrix(true, false); up.setFromMatrixPosition(sp.matrixWorld); const px = Math.abs(P(up.x + 0.5, up.y, up.z)[0] - P(up.x - 0.5, up.y, up.z)[0]), c = P(up.x, up.y, up.z), hw = (digits * font * 0.556 + line) / cw / 2 * sp.scale.x * px, hh = (font * 0.72 + line) / ch / 2 * sp.scale.y * px; return [c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh]; };
+    const hit = (a, b, m = 0) => a[0] < b[2] - m && b[0] < a[2] - m && a[1] < b[3] - m && b[1] < a[3] - m;
+    const note = (k, o) => { if (R.sample.length < 5) R.sample.push(k + ' ' + o); };
+    for (const [policy, seeds] of [['greedy', 6], ['surplus', 4]]) for (let seed = 1; seed <= seeds; seed++) {
+        const g = window.__botGen(policy, seed, { maxT: 50 }); let after = 0;
+        for (let r = g.next(); !r.done; r = g.next()) {
+            window.__tick(); if (gameState !== 'playing') continue;
+            after = megaBallTimer > 0 ? 0 : after + 1 / 60;
+            const pops = [...document.querySelectorAll('.score-popup.world')]; if (!flyersInFlight && !pops.length) continue;
+            if (flyersInFlight && megaBallTimer <= 0) R.late = Math.max(R.late, after);
+            camera.updateMatrixWorld();
+            const z0 = playerWorldZ, digits = cubes.filter((c) => c.active && c.mesh.visible && c.sprite.visible && c.mesh.position.z > z0 + 0.75 && c.mesh.position.z < z0 + 30 && !(c.rowId && c.rowId === passedRowId)).map((c) => [rect(c.sprite, c.type === IRON_CUBE_TYPE ? 1 : String(c.hp).length, 84, 14, 128, 128), c]);
+            const me = rect(ballCountSprite, String(shownBalls()).length, 46, 9, 128, 64), at = policy + seed + ' ' + gameTimer.toFixed(2);
+            for (const f of flyers) { if (!f.active || !f.mesh.visible) continue; R.flyer++; const m = f.mesh.position, rad = 0.17 * f.mesh.scale.x, c = P(m.x, m.y, m.z), q = Math.abs(P(m.x + rad, m.y, m.z)[0] - c[0]), b = [c[0] - q, c[1] - q, c[0] + q, c[1] + q];
+                for (const [d, k] of digits) if (hit(b, d, 1)) { R.digit++; note('flyer', at + ' hp' + k.hp + ' dz' + (k.mesh.position.z - z0).toFixed(1) + ' f' + (m.z - z0).toFixed(1)); }
+                if (hit(b, me, 2)) R.badge++; if (Math.abs(m.x) > ROAD_WIDTH / 2) R.road++; }
+            const box = pops.map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom, e.textContent]; }); if (box.length > 1) R.both++;
+            box.forEach((b, i) => { R.pops++; for (const [d, k] of digits) if (hit(b, d, 1)) { R.popDigit++; note('pop', at + ' ' + b[4] + ' hp' + k.hp + ' dz' + (k.mesh.position.z - z0).toFixed(1)); } if (hit(b, me, 1)) { R.popBadge++; note('badge', at + ' ' + b[4]); } if (b[0] < 0 || b[2] > W) R.popOut++; for (const o of box.slice(i + 1)) if (hit(b, o, 1)) { R.popPop++; note('pops', at + ' ' + b[4] + o[4]); } });
+        }
+        R.fevers += feversThisRun;
+    }
+    return R;
+})()`;
 // 줄이 지나가는 동안 내 공 수(공에 붙은 스프라이트)와 칸 숫자를 화면에 투영해, 높이가 겹치는 순간의 가로 간격을 잰다. 팝업이 덮는지도 본다.
 const BADGE = `(() => {
     const S = window.__S, v = new THREE.Vector3(), up = new THREE.Vector3(), R = { gap: 999, at: '', seen: 0, rows: 0, pops: 0, covered: 0, sample: '', live: 0, dark: 0 };
@@ -246,6 +273,26 @@ const TOWER = `(() => {
         const px = seen(t[0]); for (const c of t.slice(1)) c.mesh.visible = false; const free = seen(t[0]); out.push({ dz, px, ratio: +(px / free).toFixed(2), tex: t[0].mesh.material.map === CUBE_HAZARD_TEX }); }
     return out;
 })()`;
+// 다음 줄 숫자의 흰 픽셀이 파편·입자를 켜고 껐을 때 바뀌는지 실제 렌더로 센다. under = 숫자를 끄면 그 자리에 파편·입자가 보이는 픽셀(검사가 비어 있지 않다는 근거).
+// 작은 입자는 이 장면들에서 다음 줄까지 가지 않으므로, 숫자와 카메라 사이에 직접 놓고 그리는 순서만 확인한다.
+const DEBRIS = `(() => {
+    const S = window.__S, gl = renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, R = {};
+    const shot = () => { renderer.render(scene, camera); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+    const far = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60;
+    const pools = { shards, particles }; for (const k in pools) R[k] = { under: 0, covered: 0 };
+    for (const lane of [0, 1, 2]) for (const gap of [2, 4, 8]) {
+        S.start(24); S.tick(70); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.fever(); S.tick(30); S.row(4, [5, 5, 5, 5, 5]); const next = S.row(4 + gap, [34, 21, 13, 2, 2]); S.until(() => flyersInFlight > 0);
+        for (let i = 0; i < 12; i++) {
+            S.tick(3); if (next.some((c) => !c.active || c.mesh.position.z < playerWorldZ + 0.75)) break;
+            next.forEach((c, n) => { const p = particles[n]; p.active = true; p.mesh.material.opacity = 1; p.mesh.scale.setScalar(1); c.sprite.getWorldPosition(p.mesh.position).lerp(camera.position, 0.3); });
+            const show = (k, digits) => { for (const n in pools) for (const o of pools[n]) o.mesh.visible = o.active && n === k; for (const c of next) c.sprite.visible = digits; return shot(); };
+            const on = show('', true), off = show('', false);
+            for (const k in pools) { const a = show(k, true), b = show(k, false); for (let j = 0; j < on.length; j += 4) if (Math.min(on[j], on[j + 1], on[j + 2]) > 235 && far(on, off, j) && far(b, off, j)) { R[k].under++; if (far(a, on, j)) R[k].covered++; } }
+            for (const n in pools) for (const o of pools[n]) o.mesh.visible = o.active; for (const c of next) c.sprite.visible = true;
+        }
+    }
+    return R;
+})()`;
 const BLINK = `(() => {
     const S = window.__S, flips = (a) => a.filter((x, i) => i && x !== a[i - 1]).length, uniq = (a) => new Set(a).size;
     // 보이는 머리 반지름을 피버가 끝난 뒤까지 재서, 꺼지는 순간 크기가 튀지 않는지 본다.
@@ -269,8 +316,13 @@ async function layout(b) {
             check(`V10 ${w}x${h} ${m} HUD 겹침·잘림 0`, r.hits.length === 0 && !r.clipped, { gauge: r.gauge, hits: r.hits });
             if (m === 'charge' || m === 'ready10') check(`V10 ${w}x${h} ${m} 도로 숫자와 게이지 겹침 0`, r.digits === 0, r.digits ? { count: r.digits, worst: r.worst } : '');
         }
-        const gate = await g.T(GATE);   // 작은 화면의 평지·오르막은 문이 처음부터 콤보 줄 높이라 이름이 거의 안 보인다(배너가 단계를 알린다) → 보임은 내리막에서만 요구
-        check(`V10 ${w}x${h} 스테이지 문 이름이 배너·콤보 줄과 겹치지 않음`, gate.every((o) => (o.k >= 0 || o.shown > 10) && !o.noCombo && o.banner === 0 && o.combo === 0 && o.passed), gate.map((o) => `${o.fever ? '피버' : '평소'} 오르막${o.k}: 보임 ${o.shown} 배너 ${o.banner} 콤보 ${o.combo}(${o.worst}px)${o.noCombo ? ' 콤보줄없음' : ''}`).join(' · '));
+        const f = await g.T(FLIGHT);
+        const why = { fevers: f.fevers, sample: f.sample };
+        check(`V10 ${w}x${h} 날아오는 공이 다음 줄 숫자를 가리지 않고 길 안에 있음`, f.flyer > 1000 && f.digit === 0 && f.road === 0, { flyerFrames: f.flyer, onDigit: f.digit, offRoad: f.road, onMyCount: (100 * f.badge / f.flyer).toFixed(1) + '%', ...why });
+        check(`V10 ${w}x${h} 피버가 끝나고 0.12초 안에 다 붙음`, f.fevers > 5 && f.late <= 0.12 + 1 / 60 + 1e-6, { late: +f.late.toFixed(3) });
+        check(`V10 ${w}x${h} +N·−N 이 다음 줄 숫자·서로·내 공 수와 겹치지 않음`, f.pops > 500 && f.popDigit + f.popBadge + f.popPop + f.popOut === 0, { popFrames: f.pops, both: f.both, digit: f.popDigit, myCount: f.popBadge, eachOther: f.popPop, offscreen: f.popOut, ...why });
+        const gate = await g.T(GATE);   // 320x568 에서 출발 직후 속도로 평지·오르막이면 문이 처음부터 콤보 줄 높이라 이름이 거의 안 보인다(배너가 단계를 알린다) → 그 화면만 내리막에서만 보임을 요구
+        check(`V10 ${w}x${h} 스테이지 문 이름이 배너·콤보 줄과 겹치지 않음`, gate.every((o) => (o.k > 0 || (o.k === 0 && w < 390) || o.shown > 10) && !o.noCombo && o.banner === 0 && o.combo === 0 && o.passed), gate.map((o) => `${o.fever ? '피버' : '평소'} 오르막${o.k}: 보임 ${o.shown} 배너 ${o.banner} 콤보 ${o.combo}(${o.worst}px)${o.noCombo ? ' 콤보줄없음' : ''}`).join(' · '));
         const n = await g.T(BADGE);
         check(`V10 ${w}x${h} 내 공 수와 칸 숫자 간격 ≥ 10px`, n.seen > 5000 && n.gap >= 10, { gap: n.rows ? +n.gap.toFixed(1) : '높이가 겹친 적 없음', at: n.at, seen: n.seen, level: n.rows });
         check(`V7 ${w}x${h} 부딪힐 수 있는 칸의 숫자는 켜져 있음`, n.live > 5000 && n.dark === 0, { live: n.live, dark: n.dark });
@@ -279,6 +331,8 @@ async function layout(b) {
         const r = await openFast(b, src, { w, h, render: true });
         const s = await r.T(TOWER);
         check(`V10 ${w}x${h} 쌓인 칸: 맨 아래 숫자가 가려지지 않음`, s.every((x) => x.ratio >= 0.9 && x.px >= 25), s);
+        const d = await r.T(DEBRIS);
+        check(`V10 ${w}x${h} 칸 파편·입자가 다음 줄 숫자를 덮지 않음`, d.shards.under > 50 && d.particles.under > 50 && d.shards.covered + d.particles.covered === 0, d);
         check('V8 페이지 오류 0', r.errors.length === 0, r.errors.slice(0, 2)); await r.close();
     }
     for (const reduced of [false, true]) {
