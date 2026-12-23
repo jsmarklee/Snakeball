@@ -220,8 +220,17 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .fg-cells i { flex: 1; border-radius: 3px; background: rgba(255,255,255,0.13); }
 .fg-cells i.on { background: var(--c); }
-#fever-gauge[data-mode="ready"] .fg-sub { color: #fe8a4c; }
-#fever-gauge[data-mode="ready"] i:not(.on) { box-shadow: inset 0 0 0 2px #fe8a4c; animation: gaugeReady 0.5s ease-in-out infinite alternate; }
+/* 한 방이면 가득: 필요한 가장 싼 칸의 색을 견본(주황은 칸처럼 테두리)과 빈 칸 테두리로 */
+#fever-gauge[data-need="0"] { --need: #06ffb0; }
+#fever-gauge[data-need="1"] { --need: #ffd23f; }
+#fever-gauge[data-need="2"] { --need: #fe8a4c; }
+#fever-gauge[data-mode="ready"] .fg-sub { color: var(--need); }
+#fever-gauge[data-mode="ready"] .fg-sub::before {
+    content: ''; display: inline-block; box-sizing: border-box; width: 10px; height: 10px; margin-right: 3px;
+    vertical-align: -1px; background: var(--need); border-radius: 1px;
+}
+#fever-gauge[data-need="2"] .fg-sub::before { border: 2px solid #5a2c14; box-shadow: 0 0 0 1px var(--need); margin-right: 4px; }
+#fever-gauge[data-mode="ready"] i:not(.on) { box-shadow: inset 0 0 0 2px var(--need); animation: gaugeReady 0.5s ease-in-out infinite alternate; }
 @keyframes gaugeReady { from { opacity: 0.45; } to { opacity: 1; } }
 #fever-gauge[data-mode="fever"] i.on { background: #ff5cf3; }
 #fever-gauge[data-mode="mega"] i.on { background: #ffd23f; }
@@ -236,11 +245,11 @@ canvas { display: block; width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { #fever-gauge[data-mode="ready"] i:not(.on) { animation: none; } }
 /* F1: 스테이지/피버/신기록 배너 */
 #stage-banner {
-    position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0;
+    position: absolute; top: max(31%, calc(182px + env(safe-area-inset-top, 0px))); left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0;
     text-align: center; pointer-events: none; white-space: nowrap; transition: opacity 0.18s, transform 0.18s;
 }
 #stage-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-#stage-banner .t { font-size: min(44px, 9.6vw); font-weight: 900; color: #fff; letter-spacing: 2px;
+#stage-banner .t { font-size: min(44px, 9.6vw, 9vh); font-weight: 900; color: #fff; letter-spacing: 2px;
     text-shadow: 0 0 18px var(--banner-glow, #63f8cf), 0 4px 0 rgba(0,0,0,0.5); }
 #stage-banner .s { font-size: min(16px, 4vw); font-weight: 800; letter-spacing: 0.2em; color: var(--banner-glow, #63f8cf); margin-top: 4px; }
 /* F2: 피버 화면 가장자리 — box-shadow 는 고정, opacity 만 애니메이션(리페인트 최소화) */
@@ -3269,8 +3278,8 @@ ballCountTexture.generateMipmaps = false;
 ballCountTexture.minFilter = THREE.LinearFilter;
 const ballCountSpriteMat = new THREE.SpriteMaterial({ map: ballCountTexture, transparent: true, depthTest: false });
 const ballCountSprite = new THREE.Sprite(ballCountSpriteMat);
-ballCountSprite.scale.set(1.2, 0.6, 1);
-ballCountSprite.position.set(0.6, 0.6, 0);
+ballCountSprite.scale.set(1.1, 0.55, 1);
+ballCountSprite.renderOrder = 10;   // 파편·입자에 덮이지 않게
 mainBallGroup.add(ballCountSprite);
 
 let _lastSpriteBallCount = -1;
@@ -3284,12 +3293,12 @@ function updateBallCountSprite() {
     _lastSpriteBallCount = shown;
     const ctx = ballCountCtx;
     ctx.clearRect(0, 0, 128, 64);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 40px Arial';
+    ctx.fillStyle = '#63f8cf';   // HUD 의 BALLS 와 같은 색 — 흰 칸 숫자와 나란히 와도 내 공 수로 읽힌다
+    ctx.font = '900 46px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 9; ctx.lineJoin = 'round';
     const text = '' + shown;
     ctx.strokeText(text, 64, 32);
     ctx.fillText(text, 64, 32);
@@ -3581,7 +3590,7 @@ function applyBallScale() {
     const ms = 1 + (ballScaleCur - 1) * 0.5;               // 메가 오버레이(반경 0.55)는 절반만 키운다
     megaBallMesh.scale.setScalar(ms);
     megaBallMesh.position.y = (ms - 1) * 0.55;
-    ballCountSprite.position.set(0.6 * ballScaleCur, 0.6 + (ballScaleCur - 1) * 0.7, 0);
+    ballCountSprite.position.set(0, mainBallMesh.position.y, -BALL_RADIUS * s);
 }
 
 // ---- 짧은 합성음(연속 음표) ----
@@ -4228,6 +4237,8 @@ function spawnCube(z, lane, cubeType, level, yLevel) {
     cube.ghost = false;
     cube.fed = false;
     cube.mesh.scale.set(1, 1, 1);
+    // 쌓인 칸은 숫자를 자기 앞면에 단다 — 칸 위에 달면 윗칸에 묻혀, 공이 실제로 칠 아랫칸 숫자가 안 보인다.
+    if (yLevel === undefined) cube.sprite.position.set(0, 0.66, 0); else cube.sprite.position.set(0, 0, -0.52);
 
     if (type === IRON_CUBE_TYPE) {
         cube.hp = 0;
@@ -6442,22 +6453,26 @@ if (gaugeEl) {
 }
 const GAUGE_FLASH_TIME = 0.45;
 const gaugeFlash = { from: 0, to: 0, t: 0 };                                // 방금 찬 칸 [from, to) 을 희게
-const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false };   // 마지막으로 DOM 에 쓴 상태
+const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false, need: -1 };   // 마지막으로 DOM 에 쓴 상태
+const READY_TEXT = ['ANY HIT!', 'MID+ HIT!', 'BIG HIT!'];   // 초록 · 노랑 · 주황 이상이면 가득. 앞의 견본 칸과 테두리가 칸 색을 보여 준다
+function enoughCharge(n) { return feverCharge + n >= FEVER_CHARGE; }
 function updateFeverHUD() {
     if (!gaugeEl) return;
     const mega = megaBallTimer > 0;
-    const mode = mega ? (feverMegaActive ? 'fever' : 'mega')
-        : FEVER_CHARGE - feverCharge <= FEVER_TIER_CHARGE[2] ? 'ready' : 'charge';   // ready = 주황 한 방이면 가득
+    // 한 방이면 가득 차는 가장 싼 등급(-1 = 아직 없음). 필요 이상으로 비싼 칸을 부수라고 하지 않는다.
+    const need = mega ? -1 : FEVER_TIER_CHARGE.findIndex(enoughCharge);
+    const mode = mega ? (feverMegaActive ? 'fever' : 'mega') : need >= 0 ? 'ready' : 'charge';
     const lit = mega ? Math.min(FEVER_CHARGE, Math.ceil(megaBallTimer / MEGA_BALL_DURATION * FEVER_CHARGE)) : feverCharge;
     const from = gaugeFlash.t > 0 ? gaugeFlash.from : 0, to = gaugeFlash.t > 0 ? gaugeFlash.to : 0;
-    const warn = mega && megaBallTimer <= 1 && !reducedMotion() && Math.floor(megaBallTimer * 8) % 2 === 0;
+    const warn = mega && megaBallTimer <= 1 && (reducedMotion() || Math.floor(megaBallTimer * 8) % 2 === 0);   // 동작 줄이기면 깜빡이지 않고 경고색 고정
     const was = gaugeShown;
-    if (mode === was.mode && lit === was.lit && from === was.from && to === was.to && warn === was.warn) return;
-    was.mode = mode; was.lit = lit; was.from = from; was.to = to; was.warn = warn;
+    if (mode === was.mode && lit === was.lit && from === was.from && to === was.to && warn === was.warn && need === was.need) return;
+    was.mode = mode; was.lit = lit; was.from = from; was.to = to; was.warn = warn; was.need = need;
     gaugeEl.dataset.mode = mode;
+    gaugeEl.dataset.need = need;
     gaugeEl.classList.toggle('warn', warn);
     gaugeEl.querySelector('.fg-name').textContent = mode === 'mega' ? 'MEGA' : 'FEVER';
-    gaugeEl.querySelector('.fg-sub').textContent = mega ? 'SMASH!' : mode === 'ready' ? 'BIG HIT!' : feverCharge + '/' + FEVER_CHARGE;
+    gaugeEl.querySelector('.fg-sub').textContent = mega ? 'SMASH!' : mode === 'ready' ? READY_TEXT[need] : feverCharge + '/' + FEVER_CHARGE;
     for (let i = 0; i < gaugeCells.length; i++) {
         gaugeCells[i].classList.toggle('on', i < lit);
         gaugeCells[i].classList.toggle('flash', i >= from && i < to);
@@ -6692,7 +6707,8 @@ window.__applySkin = applyActiveSkin;
 let discoBeatTimer = 0;
 function updateSkinFx(dt) {
     if (skinFx === 'disco') {
-        const hue = (Date.now() % 800) / 800;
+        const still = reducedMotion();   // 동작 줄이기면 색 순환·번쩍임 없이 한 색으로
+        const hue = still ? 0.55 : (Date.now() % 800) / 800;
         // colored light hovering over the ball, lighting up the road
         discoLight.color.setHSL((hue + 0.33) % 1, 1, 0.55);
         discoLight.intensity = 5;
@@ -6700,7 +6716,7 @@ function updateSkinFx(dt) {
         discoLight.position.y += 1.6;
         if (flickerTimer <= 0 && invulnTimer <= 0) {
             mainBallMesh.material.emissive.setHSL(hue, 1, 0.5);
-            mainBallMesh.material.emissiveIntensity = 0.35 + 0.3 * Math.sin(Date.now() * 0.02);
+            mainBallMesh.material.emissiveIntensity = still ? 0.35 : 0.35 + 0.3 * Math.sin(Date.now() * 0.02);
         }
         // four-on-the-floor kick (~130 BPM), low volume, respects sound setting
         if (gameState === 'playing' && soundEnabled && audioCtx) {
@@ -6837,6 +6853,10 @@ function update() {
                 if (LOOP_FX) playNotes([523, 392, 262], 0.07, 'triangle', 0.05);
                 updateFeverHUD();
                 updateUI();
+            } else if (reducedMotion()) {
+                // 깜빡임·색 순환 없이: 금색으로 있다가 마지막 1초는 경고색 고정(게이지와 같은 때)
+                megaBallMesh.visible = true;
+                megaBallMesh.material.emissive.setHex(megaBallTimer <= 1 ? 0xff2222 : 0xffaa00);
             } else if (megaBallTimer < 2) {
                 // Fast flicker near end
                 if (megaFlickerTimer <= 0) {
@@ -6865,7 +6885,7 @@ function update() {
             // (0x63f8cf/0x4ad585)로 갔는데, 그 둘은 월드의 장애물·픽업 색이라
             // 픽업할 때마다 플레이어 공이 잠깐 장애물색이 됐다.
             const skinColor = (window.SB && SB.activeSkin) ? SB.activeSkin().color : 0xffffff;
-            mainBallMesh.material.color.set(flick === 0 ? 0xffffff : skinColor);
+            mainBallMesh.material.color.set(flick === 0 && !reducedMotion() ? 0xffffff : skinColor);
             if (flickerTimer <= 0) {
                 // 끝나면 반드시 장착 스킨으로 복원한다. 흰색을 하드코딩하면
                 // 유료 스킨(Ruby 2800코인 / Galaxy 30젬)이 첫 픽업 순간 사라져
@@ -6878,6 +6898,8 @@ function update() {
         const pulseTime = Date.now() * 0.005;
         for (const cube of cubes) {
             if (!cube.active) continue;
+            // 더는 부딪힐 수 없는 칸(지나쳤거나, 한 칸을 부숴 통과한 줄)의 숫자는 끈다 — 그 사이로 꺾으면 공에 붙은 내 공 수와 겹친다.
+            cube.sprite.visible = cube.mesh.position.z > playerWorldZ - 0.75 && !(cube.rowId && cube.rowId === passedRowId);
             if (cube.wipeT > 0) {   // F2: 피버 줄 전멸 — 지연이 끝나면 터진다
                 cube.wipeT -= dt;
                 if (cube.wipeT <= 0) { cube.wipeT = 0; popWipedCube(cube); continue; }
@@ -6931,7 +6953,7 @@ function update() {
             const baseEi = window.SB ? SB.activeSkin().ei : 0.2;
             if (invulnTimer > 0) {
                 // pulse the ball while invulnerable
-                const f = Math.floor(invulnTimer * 12) % 2;
+                const f = reducedMotion() || Math.floor(invulnTimer * 12) % 2;   // 동작 줄이기면 밝은 채로 고정
                 mainBallMesh.material.emissiveIntensity = f ? 0.9 : baseEi;
             } else {
                 // restore base glow when the grace window ends
@@ -6944,7 +6966,7 @@ function update() {
         }
 
         // Rainbow skin hue cycle (skip while flickering / invulnerable so those effects win)
-        if (skinIsRainbow && flickerTimer <= 0 && invulnTimer <= 0) {
+        if (skinIsRainbow && !reducedMotion() && flickerTimer <= 0 && invulnTimer <= 0) {
             const t = (Date.now() % 2000) / 2000;
             mainBallMesh.material.color.setHSL(t, 0.9, 0.55);
             mainBallMesh.material.emissive.setHSL(t, 0.9, 0.4);
