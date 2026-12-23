@@ -108,7 +108,7 @@
 
 - **에이전트 입력과 화면.** QA `2026112701` 앱의 `Web.bundle/index.html`을 격리 Chrome 430×830에서 열었다. 타이틀 → **TAP TO PLAY** → 종료 → **PLAY AGAIN**. 재시도에서 오른쪽 드래그와 상향 플릭 뒤 공 8→4. 왼쪽 +6을 보고 좌향 드래그해 4→10, 이후 추가 횡입력 없이 코인 줄과 충돌을 지나 공 3이 남았다. [입력 로그](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/slotbound-existing-play-20261129/action/input-log.json>) · [기존 플레이 기록](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/slotbound-existing-play-20261129/action/README.md>)
 - **비교할 장면.** 중앙으로 돌아온 뒤 우향 드래그로 오른쪽 두 번째 차선의 +6을 주웠다. 공 3→9, 코인 6 유지, 앞 HP3의 치명 줄무늬가 풀렸고 같은 차선에 코인 열이 보였다. 다음 재개 후 약 1초에 횡입력 없이 상향 플릭을 했고 후속 화면은 공 5·코인 11이었다. 이후 중앙 쪽으로 이동했으나 다른 줄이었다. 보급을 보고 좌우로 조향한 행동은 확인했다. 공 차감의 세부 원인, 획득부터 충돌까지의 시간, 보급 뒤 옆길을 택할 의도는 미확인이다. [획득 직전](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/slotbound-existing-play-20261129/action/ball-08-second-jump.png>) · [획득 직후](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/slotbound-existing-play-20261129/action/ball-09-pickup-vs-red.png>) · [플릭 뒤](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/slotbound-existing-play-20261129/action/ball-10-barrier.png>)
-- **사용자 직접 피드백.** 이전 iPad 빌드에서 낮은 노란 막대는 보고 바로 뛰었다. 일반 공 획득과 블록 파괴 때 짧은 끊김을 느꼈고, 꼬리는 한 줄이 자연스러웠다. 이 +6 장면에 대한 직접 피드백은 없다. 11월 27일 브라우저 비교에서 일반 공 획득은 전후 모두 다음 프레임에 제출됐다. 실기기에서 느낀 획득 끊김의 원인은 미확인이다. [실기기 피드백](</Users/mark/repos/Game/GameIdea/PLAYTEST-2026-11-24.md#11월-27일-실기기-피드백>) · [기존 브라우저 계측](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/mobile-feedback-20261127/README.md#balldozer>)
+- **사용자 직접 피드백.** 이전 iPad 빌드에서 낮은 노란 막대는 보고 바로 뛰었다. 일반 공 획득과 블록 파괴 때 짧은 끊김을 느꼈고, 꼬리는 한 줄이 자연스러웠다. 이 +6 장면에 대한 직접 피드백은 없다. 11월 27일 브라우저 비교에서 일반 공 획득은 전후 모두 다음 프레임에 제출됐다. 실기기에서 느낀 획득 끊김의 원인은 미확인이다. [실기기 피드백](<../../Playtesting/PLAYTEST-2026-11-24.md#11월-27일-실기기-피드백>) · [기존 브라우저 계측](</Users/mark/.codex/visualizations/2026/11/23/01a207fc-b708-7632-9010-ae54b49ac1d1/mobile-feedback-20261127/README.md#balldozer>)
 
 ## 실행을 마친 실험 계획 (11월 30일 작성, 12월 1일 실행)
 
@@ -124,7 +124,7 @@
 
 GPT-6.2 Astra와 Claude Fable 5.2(`claude-fable-5-2`)는 독립 제안 후 서로의 안과 기존 A/B를 검토했다. Astra는 기존 A/B를 수정, Fable은 기존 실험을 보류하자고 했고, 두 모델 모두 **+6의 횡좌표만 옮기는 비교를 먼저** 제안했다. Astra는 공 여유에 따라 실제 사람의 다음 조향과 이유가 갈리는지를 판정 기준으로 뒀다. Fable은 공 차이로 다음 줄의 생존 가능 칸이 달라지는지를 먼저 보며, 중앙 HP2로 옮기면 기존 보급 조향까지 사라질 수 있어 바깥 HP2를 제안했다. 가장 강한 반대 근거는 HP 차이 1의 대가로 코인을 얻는 길이 공 여유와 무관하게 유리할 가능성이다. 일반 공 획득 끊김도 도달성 비교를 흐릴 수 있다.
 
-로컬에서 확인한 원격 기준 `e2fcce9`에는 공 수에 따른 줄무늬 갱신, 획득 효과음과 +N, 큐브·비치명 빔의 위치별 −N, 별도 두 스매시 줄의 바깥 점프길이 이미 있다. Fable은 위치별 차감 표시 추가안을 철회했다. 이번에는 기존 증거와 소스만 검토했다. 새 플레이와 구현, A/B 결과, 실기기 성능과 오디오, 사람의 이해도와 재미는 미확인이다. [프로젝트 변경 기록](../POLISH_LOG.md) · [슬롯바운드 플레이북](../../GameIdea/SLOTBOUND-FUN-PLAYBOOK.md) · [공통 설계·검증 합의](../../GameIdea/output.md)
+로컬에서 확인한 원격 기준 `e2fcce9`에는 공 수에 따른 줄무늬 갱신, 획득 효과음과 +N, 큐브·비치명 빔의 위치별 −N, 별도 두 스매시 줄의 바깥 점프길이 이미 있다. Fable은 위치별 차감 표시 추가안을 철회했다. 이번에는 기존 증거와 소스만 검토했다. 새 플레이와 구현, A/B 결과, 실기기 성능과 오디오, 사람의 이해도와 재미는 미확인이다. [프로젝트 변경 기록](../POLISH_LOG.md) · [슬롯바운드 플레이북](../../Playtesting/SLOTBOUND-FUN-PLAYBOOK.md) · [공통 설계·검증 합의](../../Playtesting/output.md)
 
 ## 영상에서 가져온 확인점
 
