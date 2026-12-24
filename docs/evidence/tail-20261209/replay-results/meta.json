@@ -1,0 +1,50 @@
+{
+  "base": {
+    "commit": "73837f2acd9e819e9beb0bd291d4752df8bf784e",
+    "srcSha": "bf932c45a16dbdf5ffb80285e33e16f0c53d0c1d1e1896d42060bdeb722e5a2c",
+    "servedSha": "0896b839f2a5a9da20b1d8f9e52be1c9654c60531f177fff6c83326d0837493b",
+    "patchBodySha": "a566778eac2ad8b3d5c0fc0cb37c1b012c9dc81ed80232e0851dc0a45a04b660"
+  },
+  "cand": {
+    "commit": "3505200c1105decab574a97500319812444d0bf8",
+    "srcSha": "5e0af7e3a6972a6605c890f19a37b054a0cf5638c1217f9517338f0b54dc7b05",
+    "sameAsBase": false,
+    "servedSha": "8f6d3396acd976eab8402886356c5b38e3ec30005411e2f2c87d3873810678d4",
+    "patchBodySha": "a566778eac2ad8b3d5c0fc0cb37c1b012c9dc81ed80232e0851dc0a45a04b660"
+  },
+  "patchBodyEqual": true,
+  "probeSha": "2100e4d168696795a157a238b2286cc74a9512a7c84f0c2e1b435358a1363743",
+  "h0Sha": "60d82e8ed89c688ab552499864f42e98fe77ebdfabee8c0a485363ec50c483c7",
+  "harnessSha": "5930385c649df1f78f8d0324ea159625de6421b478e5cb3d68f31aa6c45e92df",
+  "preparedAt": "2026-12-09T03:10:53.495Z",
+  "diffScope": {
+    "ok": true,
+    "why": [],
+    "names": [
+      "index.html"
+    ],
+    "hunks": [
+      "@@ -5174,2 +5173,0 @@ function updateFollowingBalls() {",
+      "@@ -5181,6 +5179,12 @@ function updateFollowingBalls() {",
+      "@@ -5188,2 +5192 @@ let posHistoryIndex = 0;",
+      "@@ -5192,8 +5195,28 @@ function moveFollowingBalls(dt) {",
+      "@@ -5202,8 +5225,3 @@ function moveFollowingBalls(dt) {",
+      "@@ -5215,15 +5233,18 @@ function moveFollowingBalls(dt) {",
+      "@@ -5231,0 +5253,2 @@ function moveFollowingBalls(dt) {"
+    ],
+    "mathRandom": {
+      "base": 82,
+      "cand": 82
+    },
+    "legacyIdents": 0,
+    "lines": {
+      "base": 6874,
+      "cand": 6897
+    }
+  },
+  "candCommitTime": "2026-12-08T18:19:24+09:00",
+  "frozenThresholds": {
+    "sha": "09c47ea1dccbc343e838d63053370286fbcf8e2ec2bdf2a334f85471374ca74c",
+    "writtenAt": "2026-12-08T08:58:56.068Z"
+  }
+}

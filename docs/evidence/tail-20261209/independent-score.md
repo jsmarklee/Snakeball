@@ -31,4 +31,4 @@ H에서 CAND/BASE 중앙값은 0.180/0.185 ms(0.973배), p95는 0.600/0.620 ms(0
 
 정량 자료와 매핑 키를 보기 전에 원본 24장을 판독했다. 두 화면 크기에서 후보는 순간 1·6에 머리로 이어지는 곡선, 순간 2·3에 몸통의 연결, 순간 4에 점프 중 윤곽의 연속성이 더 또렷했다. 순간 5는 육안 동률이었다. 순간 3의 기준선은 옆으로 크게 휜 형태와 개별 공이 더 잘 보였으며, 후보의 촘촘한 하이라이트는 구슬을 관처럼 보이게 할 때가 있었다. 꼬리 끝은 화면 밖으로 이어진다. 정지 프레임과 고정 입력 재생으로 움직임에 대한 사람의 선호, 실제 터치 조작감, 실기기 성능을 확인할 수 없다.
 
-근거는 [동결 루브릭](design.frozen.md#4-동결-루브릭-100점), [정량 결과](local-replay/out/metrics.json), [스크린샷 수치](local-replay/out/shots_metrics.json), [S6 입력 첫 틱](s6-first-tick.json), [성능 원시 집계](local-replay/out/perf.json), [동결 성능 문턱](frozen_thresholds.json), [재생 메타데이터](local-replay/out/meta.json), [시드 월드 해시](seed-worlds.json)에 기록되어 있다.
+근거는 [동결 루브릭](design.frozen.md#4-동결-루브릭-100점), [정량 결과](replay-results/metrics.json), [스크린샷 수치](replay-results/shots_metrics.json), [S6 입력 첫 틱](s6-first-tick.json), [성능 원시 집계](replay-results/perf.json), [동결 성능 문턱](frozen_thresholds.json), [재생 메타데이터](replay-results/meta.json), [시드 월드 해시](seed-worlds.json)에 기록되어 있다.
