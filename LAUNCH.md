@@ -134,6 +134,7 @@ iOS `Info.plist` 2곳 + `WebView.swift`, Android `strings.xml`, `static/{terms,p
 남은 순서: **iOS 출시 → 등급 심사 → mTLS 발급 → Firebase functions 배포(C 시크릿) → `ait deploy`**.
 
 - 콘솔에서 받을 **광고 ad group id** → 주면 내가 `index.html` `TOSS_AD_GROUP_ID` 에 넣는다 (아직 미입력)
+- **2026-12-26~ Toss 광고는 누적 유입 500명 이상 미니앱만 노출.** 광고가 안 채워지면 ▶ 버튼을 숨기고 젬 부활/결과로 넘어가도록 대응 완료(2026-12-08) — 결정·검증은 [docs/toss-ads-nofill.md](docs/toss-ads-nofill.md)
 
 ### I. 빌드 & 제출 (콘솔 작업 다 끝난 뒤)
 - **iOS**: `cd Mobile/iOS && xcodegen generate && open Snakeball.xcodeproj` → Archive → App Store Connect → TestFlight → 심사 제출
