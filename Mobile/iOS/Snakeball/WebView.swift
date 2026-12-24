@@ -59,6 +59,9 @@ struct WebView: UIViewRepresentable {
         // Game feel: no bounce, no scrolling, no swipe-back.
         webView.scrollView.bounces = false
         webView.scrollView.isScrollEnabled = false
+        // The page is viewport-fit=cover and pads with env(safe-area-inset-*) itself. Without
+        // this, the first innerHeight excludes the safe areas and the 3D canvas starts short.
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.allowsBackForwardNavigationGestures = false
 
         context.coordinator.webView = webView

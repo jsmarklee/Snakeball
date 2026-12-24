@@ -3338,7 +3338,8 @@ camera.position.set(0, 4.5, -6);
 camera.lookAt(0, 0.5, 10);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
+let viewW = window.innerWidth, viewH = window.innerHeight;   // 지금 캔버스가 맞춰진 크기
+renderer.setSize(viewW, viewH);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -7293,6 +7294,10 @@ const clock = new THREE.Clock();
 function update() {
     requestAnimationFrame(update);
 
+    // iOS WebView 는 처음에 안전 영역을 뺀 높이를 주고 곧 전체 높이로 바꾼다. 그 resize 가 이 모듈이
+    // 끝나기 전에 지나가면 캔버스가 짧은 채로 남아 화면 아래가 비므로, 이벤트에만 기대지 않는다.
+    if (viewW !== window.innerWidth || viewH !== window.innerHeight) fitViewport();
+
     const dt = Math.min(clock.getDelta(), 0.05);
 
     // 예전엔 일반 격파·메가 획득·피버 발동마다 루프 전체를 30~70ms(실기 iPad 프레임 기준 66~100ms) 건너뛰는 hit-stop 이 있었다.
@@ -7653,12 +7658,14 @@ function moveBall(dt, tutorialMode) {
 // ============================================================
 // WINDOW RESIZE
 // ============================================================
-window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+function fitViewport() {
+    viewW = window.innerWidth; viewH = window.innerHeight;
+    camera.aspect = viewW / viewH;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(viewW, viewH);
     gaugeGeo = coinGeo = null;
-});
+}
+window.addEventListener('resize', fitViewport);
 
 // ============================================================
 // FIRST-IMPACT SHADER PREWARM (menu only)
