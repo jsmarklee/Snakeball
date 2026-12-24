@@ -59,9 +59,11 @@
 - **위험 내용**: `functions/iapVerification.js`는 App Store Private Key 및 Google Play 서비스 계정 시크릿을 참조함. 시크릿 미등록 상태에서 라이브 인앱 결제 시 서버 보상 지급 단계에서 500/권한 에러 발생.
 - **조치**: `firebase functions:secrets:set`으로 8개 시크릿 주입 후 functions 재배포 필요.
 
-#### ⚠️ 4. [MEDIUM] AdMob 테스트 ID 및 `ADS_ENABLED=false` 상태
-- **위험 내용**: 현재 상태로 출시하면 광고 수익이 0원이며, 테스트 ID 상태로 실서버에서 광고를 켤 경우 계정 정지 위험이 있음.
-- **조치**: AdMob 콘솔에서 실 ID 발급 후 교체하고, 실기기 테스트 완료 후 `ADS_ENABLED=true`로 전환.
+#### ✅ 4. [RESOLVED FOR V1] AdMob 출시 비활성화
+- **현재 상태**: 광고 수익을 의도적으로 제외한 v1. 웹 `ADS_ENABLED=false` 뿐 아니라
+  iOS/Android 네이티브 플래그도 false라 SDK 초기화·선로드·광고 요청이 없음.
+- **나중 활성화**: 테스트 기기 등록·동의/개인정보 검증·부활/더블코인 E2E 후 웹·iOS·Android
+  3개 플래그를 함께 켜고 새 네이티브 빌드를 배포.
 
 #### ⚠️ 5. [MEDIUM] 최종 앱 명칭(Title) 확정 동기화
 - **위험 내용**: 현재 코드는 `Snakeball`을 기본으로 유지하고 있으나, 스토어 기획상 `Cubeball` 또는 `Balldozer` 등 후보가 검토된 바 있음.

@@ -30,8 +30,10 @@ Mobile/Android/
 # CLI debug build:
 cd Mobile/Android
 ./gradlew assembleDebug                 # APK → app/build/outputs/apk/debug/
-# Release bundle (needs keystore.properties — see below):
+# Uploadable release bundle (fails closed unless keystore.properties exists):
 ./gradlew bundleRelease                 # AAB → app/build/outputs/bundle/release/
+# R8/release validation only; this output is debug-signed and must not be uploaded:
+./gradlew bundleRelease -PallowDebugReleaseSigning=true
 ```
 Requires a local Android SDK (set `sdk.dir` in `local.properties`, or open in
 Android Studio which writes it for you). The Gradle wrapper (`gradlew`) pins the
@@ -46,7 +48,7 @@ replies via `window.__bridgeCallbacks(name, data)` on the UI thread.
 | `AndroidBridge.vibrate` | `{type, pattern}` (type ∈ light/medium/heavy/success/error) | — |
 | `AndroidBridge.showRewardedAd` | `{customData}` | `__bridgeCallbacks('adReward', {success, type:'reward', amount:1})` / `{success:false}` |
 | `AndroidBridge.purchase` | `{productId}` | `__bridgeCallbacks('iapPurchase', {success})` |
-| `AndroidBridge.getDeviceId` | — | `__bridgeCallbacks('deviceId', {id})` (`Settings.Secure.ANDROID_ID`) |
+| `AndroidBridge.getRecoveryCredential` | — | `__bridgeCallbacks('recoveryCredential', {credential, kind, credentialVersion})` (random Auto Backup secret) |
 
 `showInterstitial` and `restorePurchases` are intentionally **not** implemented —
 the Snakeball web layer no longer calls them.
@@ -83,6 +85,9 @@ the Snakeball web layer no longer calls them.
 - Hardware back navigates WebView history if possible, else sends the task to the
   background (does not kill the activity / lose game state).
 - WebView JS timers + media pause/resume on `onPause`/`onResume`.
-- Debug builds serve Google's TEST ad unit; release builds use the real unit. Register
-  your device under AdMob test devices (`testDeviceIds` in `MainActivity`) before
-  tapping ads on signed internal-test tracks.
+- Ads are launch-disabled with `NATIVE_ADS_ENABLED=false`. The manifest also removes
+  AdMob's automatic init provider, ad-ID/Privacy Sandbox permissions, and ad-services
+  config, so no build initializes or preloads the SDK. Before a later rewarded-ad
+  release, register devices in `testDeviceIds`, enable the web/iOS/Android flags
+  together, and test signed internal builds; debug then uses Google's test unit and
+  Play-installed release builds use the real unit.

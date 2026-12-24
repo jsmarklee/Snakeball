@@ -61,6 +61,10 @@ function toMillis(ts) {
  *   crosspromo      — index.js CROSSPROMO_REWARDS {mineta:3, pow2:3}
  */
 const DEFAULT_ECONOMY = {
+  // 신규 계정은 첫 부팅에 부활 1회를 체험할 수 있는 정확히 5젬만 받는다.
+  // 이미 economy_initialized 된 계정에는 소급하지 않는다.
+  starting_gems: 5,
+
   // ── 스킨 가격 (id → {coins?, gems?}) ──
   skin_costs: {
     white: {},
@@ -132,6 +136,24 @@ const DEFAULT_ECONOMY = {
   // IAP 지급 상한(방어).
   iap_max: 99999,
 };
+
+// Toss 로그인은 economy 부팅 전에 구매 검증용 userKey 문서를 먼저 만든다.
+// 그 문서는 게임 데이터가 아닌 신규 계정 shell이므로, 문서가 없는 일반 신규
+// 계정과 동일하게 처리한다. 빈 문서나 coins/name 등 다른 필드가 하나라도 있는
+// 문서는 기존 계정으로 보아 시작 젬을 소급하지 않는다.
+const TOSS_BOOTSTRAP_FIELDS = new Set(["tossUserKey", "tossLoginLinkedAt"]);
+
+function initialGemsForEconomy(documentExists, userData = {}, cfg = DEFAULT_ECONOMY) {
+  const keys = Object.keys(userData || {});
+  const tossBootstrapOnly = documentExists &&
+    keys.length > 0 &&
+    keys.includes("tossUserKey") &&
+    keys.every((key) => TOSS_BOOTSTRAP_FIELDS.has(key));
+  if (documentExists && !tossBootstrapOnly) return Number(userData.gems) || 0;
+
+  const configured = Number(cfg.starting_gems);
+  return Number.isFinite(configured) ? Math.max(0, Math.floor(configured)) : 0;
+}
 
 // ─── Remote config (60s TTL cache) ────────────────────────
 const CONFIG_TTL_MS = 60 * 1000;
@@ -258,7 +280,12 @@ async function applyBalanceDelta(tx, userRef, data, delta = {}, opts = {}) {
 
 /** ACCOUNT_MIGRATED tombstone 가드 (coinSystem 내부용 — index.js 가 HttpsError 로 매핑). */
 function assertNotMigrated(data) {
-  if (data && data.migrated_to) throw new Error("ACCOUNT_MIGRATED");
+  if (data && (
+    data.migrated_to || data.superseded_by ||
+    data.account_status === "migrated" || data.account_status === "deleting"
+  )) {
+    throw new Error("ACCOUNT_MIGRATED");
+  }
 }
 
 const DEFAULT_OWNED = ["white"];
@@ -317,7 +344,8 @@ function buildStatusResponse(merged, cfg) {
  *
  * 임포트 게이트: users/{uid} doc 이 마이그레이션 이전부터 존재(createdAt/bestScore/
  * recoveryCode 중 하나 보유)할 때만 클라 localStorage 잔액을 min(client, cap) 로 임포트.
- * 신규 doc 은 0/0 — 절대 클라 잔액을 임포트하지 않는다(신규 uid seed 파세트 차단).
+ * 신규 doc 은 0 coins / starting_gems(기본 5) — 절대 클라 잔액을 임포트하지
+ * 않는다(신규 uid seed 파세트 차단). 기존 doc 은 미초기화 상태여도 시작 젬을 소급하지 않는다.
  * server IAP total 과 max() 하지 않는다(그 값은 lifetime-grant total 이라 이미-소비분을 재발행).
  *
  * @param {string} uid
@@ -372,7 +400,9 @@ async function getEconomyStatus(uid, clientImport = {}) {
       } else {
         // 컷오프 이후 생성 / createdAt 없음 → 클라 잔액 미신뢰, 기존 서버 잔액만 보존.
         updates.coins = existingCoins;
-        updates.gems = existingGems;
+        // 문서가 없는 진짜 신규 계정(또는 Toss 로그인 shell)만 기본 5젬.
+        // 기존/IAP/복구 문서는 existingGems를 그대로 보존해 중복 지급을 막는다.
+        updates.gems = initialGemsForEconomy(doc.exists, data, cfg);
         updates.owned_skins = data.owned_skins || [...DEFAULT_OWNED];
       }
       updates.powerups = data.powerups || { ...DEFAULT_POWERUPS };
@@ -683,6 +713,7 @@ async function grantRunCoins(uid, validScore, clientPickupCoins, elapsedSeconds)
 
 module.exports = {
   DEFAULT_ECONOMY,
+  initialGemsForEconomy,
   KST_OFFSET_MS,
   getEconomyConfig,
   kstDateKey,

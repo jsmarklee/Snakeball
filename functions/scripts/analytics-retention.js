@@ -41,7 +41,8 @@
 
 "use strict";
 
-const admin = require("firebase-admin");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore, FieldPath } = require("firebase-admin/firestore");
 
 // ── 설정 ────────────────────────────────────────────────
 const EXPECTED_PROJECT = "snakeball-game";
@@ -149,7 +150,7 @@ function resolveProjectId() {
     process.env.GOOGLE_CLOUD_PROJECT ||
     process.env.GCLOUD_PROJECT ||
     process.env.GCP_PROJECT ||
-    (() => { try { return admin.app().options.projectId; } catch (e) { return null; } })()
+    null
   );
 }
 
@@ -243,8 +244,8 @@ function runSelfTest() {
   });
 
   check("읽기전용 락: 쓰기 API 가 전부 throw 한다", () => {
-    admin.initializeApp({ projectId: EXPECTED_PROJECT });
-    const db = admin.firestore();
+    const app = initializeApp({ projectId: EXPECTED_PROJECT });
+    const db = getFirestore(app);
     lockWrites(db);
     const ref = db.collection(COLLECTION).doc("selftest");
     for (const m of ["set", "update", "delete", "create"]) {
@@ -255,7 +256,7 @@ function runSelfTest() {
     assert.throws(() => db.runTransaction(async () => {}), /READ-ONLY script/);
     // 읽기 쿼리는 그대로 만들어져야 한다(락이 읽기 경로를 부수지 않았는지).
     const q = db.collection(COLLECTION)
-      .orderBy(admin.firestore.FieldPath.documentId()).limit(10)
+      .orderBy(FieldPath.documentId()).limit(10)
       .select("uid", "startedAt", "endedAt", "used", "reviveCount");
     assert.ok(q && typeof q.get === "function");
     assert.ok(typeof db.collection(COLLECTION).count === "function");
@@ -312,16 +313,16 @@ async function main() {
   }
 
   const projectId = resolveProjectId() || EXPECTED_PROJECT;
-  admin.initializeApp({ projectId });
+  const app = initializeApp({ projectId });
 
-  const actualProject = admin.app().options.projectId || projectId;
+  const actualProject = app.options.projectId || projectId;
   if (actualProject !== EXPECTED_PROJECT) {
     console.error(`✋ ABORT: projectId='${actualProject}' (expected '${EXPECTED_PROJECT}').`);
     console.error("   잘못된 프로젝트를 읽는 사고 방지. GOOGLE_CLOUD_PROJECT / ADC 를 확인하세요.");
     process.exit(1);
   }
 
-  const db = admin.firestore();
+  const db = getFirestore(app);
   lockWrites(db);              // 이 줄 아래로는 어떤 쓰기도 런타임에서 막힌다.
   const col = db.collection(COLLECTION);
 
@@ -369,7 +370,7 @@ async function main() {
   let last = null;
   for (;;) {
     let q = col
-      .orderBy(admin.firestore.FieldPath.documentId())
+      .orderBy(FieldPath.documentId())
       .limit(PAGE)
       .select("uid", "startedAt", "endedAt", "used", "reviveCount");
     if (last) q = q.startAfter(last);

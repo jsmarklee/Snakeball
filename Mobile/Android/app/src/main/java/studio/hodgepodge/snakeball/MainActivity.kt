@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
 import com.google.ads.mediation.admob.AdMobAdapter
 import android.view.View
 import android.view.WindowManager
@@ -37,6 +36,10 @@ import org.json.JSONObject
 // white flash before the WebView paints its first frame.
 private const val GAME_BG = "#0a0a1a"
 
+// Must stay false while index.html ADS_ENABLED is false. The dependency remains linked
+// for a later rollout, but launch builds must not initialize or preload the AdMob SDK.
+private const val NATIVE_ADS_ENABLED = false
+
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var rootContainer: FrameLayout? = null
@@ -54,26 +57,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Initialize the Mobile Ads SDK.
-        // Defense-in-depth against AdMob "invalid activity" suspensions: register our own
-        // devices as test devices so they ALWAYS get test ads — even on release/internal-test
-        // builds where BuildConfig.DEBUG is false and the real ad unit would otherwise serve.
-        // Paste the hash logged by the SDK ("Use RequestConfiguration.Builder.setTestDeviceIds
-        // (Arrays.asList(\"<HASH>\")) to get test ads on this device.") into the list below.
-        val testDeviceIds = listOf<String>(
-            // "PASTE_HASH_FROM_LOGCAT_HERE",
-        )
-        // setRequestConfiguration is applied UNCONDITIONALLY — it used to run only when
-        // testDeviceIds was non-empty, which meant the content-rating cap silently never
-        // applied in a shipping build.
-        MobileAds.setRequestConfiguration(
-            RequestConfiguration.Builder()
-                .setTestDeviceIds(testDeviceIds)
-                .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
-                .build()
-        )
-        MobileAds.initialize(this) {}
-        loadRewardedAd()
+        if (NATIVE_ADS_ENABLED) {
+            // Defense-in-depth against AdMob "invalid activity" suspensions: register our own
+            // devices as test devices so they ALWAYS get test ads — even on release/internal-test
+            // builds where BuildConfig.DEBUG is false and the real ad unit would otherwise serve.
+            val testDeviceIds = listOf<String>(
+                // "PASTE_HASH_FROM_LOGCAT_HERE",
+            )
+            MobileAds.setRequestConfiguration(
+                RequestConfiguration.Builder()
+                    .setTestDeviceIds(testDeviceIds)
+                    .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
+                    .build()
+            )
+            MobileAds.initialize(this) {}
+            loadRewardedAd()
+        }
 
         // Initialize Billing Manager for IAP. All Snakeball products are consumables.
         // On a successful purchase we surface the token to the web layer and do NOT
@@ -299,10 +298,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadRewardedAd() {
-        // Force non-personalized ads. static/privacy.html tells players ads are
-        // non-personalized, and iOS delivers that for free (no ATT prompt, so no IDFA) —
-        // but Android declares AD_ID in the manifest, so a bare AdRequest would serve
-        // personalized ads the moment ADS_ENABLED flips on, contradicting the policy.
+        if (!NATIVE_ADS_ENABLED) return
+
+        // Force non-personalized ads. The ad-free manifest strips AD_ID/AdServices
+        // permissions too; keep this request-level defense for a future ad-enabled build
+        // so changing a manifest permission cannot silently contradict the privacy policy.
         // (EEA consent via UMP/CMP is a separate, console-side task — see LAUNCH-AUDIT.)
         val npaExtras = Bundle().apply { putString("npa", "1") }
         val adRequest = AdRequest.Builder()
@@ -341,6 +341,11 @@ class MainActivity : ComponentActivity() {
     }
 
     fun showRewardedAd() {
+        if (!NATIVE_ADS_ENABLED) {
+            android.util.Log.d(TAG, "Rewarded ads are disabled for this release.")
+            signalRewardFailure()
+            return
+        }
         if (rewardedAd != null) {
             pendingRewardEarned = false
             rewardCallbackFired = false
@@ -375,8 +380,7 @@ class MainActivity : ComponentActivity() {
 
                     if (!rewardCallbackFired) {
                         rewardCallbackFired = true
-                        val js = "window.__bridgeCallbacks('adReward', { success: false });"
-                        webView.post { webView.evaluateJavascript(js, null) }
+                        signalRewardFailure()
                     }
                 }
                 override fun onAdImpression() {
@@ -400,12 +404,14 @@ class MainActivity : ComponentActivity() {
                 showAdErrorAlert("The rewarded ad wasn't ready yet.")
             }
 
-            // Signal failure back to WebView
-            val js = "window.__bridgeCallbacks('adReward', { success: false });"
-            webView.post {
-                webView.evaluateJavascript(js, null)
-            }
+            signalRewardFailure()
         }
+    }
+
+    private fun signalRewardFailure() {
+        if (!::webView.isInitialized) return
+        val js = "window.__bridgeCallbacks('adReward', { success: false });"
+        webView.post { webView.evaluateJavascript(js, null) }
     }
 
     override fun onPause() {
@@ -589,18 +595,25 @@ class AndroidBridge(private val webView: WebView, private val context: Context, 
     // ─── Device ID ──────────────────────────────────────
 
     @JavascriptInterface
+    fun getRecoveryCredential(json: String? = null) {
+        val credential = try { RecoveryCredentialStore(context).getOrCreate() } catch (_: Exception) { null }
+        val payload = JSONObject()
+        if (credential != null) {
+            payload.put("credential", credential)
+            payload.put("kind", "android_backup_v2")
+            payload.put("credentialVersion", 2)
+        } else {
+            payload.put("error", "RECOVERY_CREDENTIAL_UNAVAILABLE")
+        }
+        val js = "window.__bridgeCallbacks('recoveryCredential', $payload);"
+        webView.post { webView.evaluateJavascript(js, null) }
+    }
+
+    @JavascriptInterface
     fun getDeviceId(json: String? = null) {
-        val androidId = try {
-            Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: ""
-        } catch (e: Exception) {
-            ""
-        }
-        // Escape for JS safety
-        val safeId = androidId.replace("'", "\\'")
-        val js = "window.__bridgeCallbacks('deviceId', { id: '$safeId' });"
-        webView.post {
-            webView.evaluateJavascript(js, null)
-        }
+        // Older cached web builds may still ask for this; never expose ANDROID_ID.
+        val js = "window.__bridgeCallbacks('deviceId', { id: '' });"
+        webView.post { webView.evaluateJavascript(js, null) }
     }
 
     // ─── Cross-promo install detection ────────────────────

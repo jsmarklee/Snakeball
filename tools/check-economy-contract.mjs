@@ -149,9 +149,49 @@ if (!pkg.scripts?.['check:economy'])
   }
 }
 
+// ── [5] 웹이 광고 OFF이면 네이티브도 SDK 초기화/선로드를 하지 않는가 ───────
+// 표시 버튼만 숨겨도 native onCreate/App.init이 광고를 선로드하면 광고 없는
+// 출시라는 계약과 다르고, QA 기기에서 실광고 요청 위험도 남는다.
+{
+  const iosApp = readFileSync(new URL('../Mobile/iOS/Snakeball/SnakeballApp.swift', import.meta.url), 'utf8');
+  const iosWebView = readFileSync(new URL('../Mobile/iOS/Snakeball/WebView.swift', import.meta.url), 'utf8');
+  const android = readFileSync(
+    new URL('../Mobile/Android/app/src/main/java/studio/hodgepodge/snakeball/MainActivity.kt', import.meta.url),
+    'utf8',
+  );
+  const androidManifest = readFileSync(
+    new URL('../Mobile/Android/app/src/main/AndroidManifest.xml', import.meta.url),
+    'utf8',
+  );
+  if (/const ADS_ENABLED = false;/.test(html)) {
+    if (!/let nativeAdsEnabled = false/.test(iosApp) || !/if nativeAdsEnabled \{/.test(iosApp))
+      fails.push('[5] 웹 광고는 OFF인데 iOS MobileAds 초기화 가드가 없다');
+    if (!/guard nativeAdsEnabled else \{/.test(iosWebView))
+      fails.push('[5] iOS 광고 브리지가 OFF 상태에서 즉시 실패로 응답하지 않는다');
+    if (!/const val NATIVE_ADS_ENABLED = false/.test(android) || !/if \(NATIVE_ADS_ENABLED\) \{/.test(android))
+      fails.push('[5] 웹 광고는 OFF인데 Android MobileAds 초기화 가드가 없다');
+    if (!/private fun loadRewardedAd\(\) \{\s*if \(!NATIVE_ADS_ENABLED\) return/.test(android))
+      fails.push('[5] Android 광고 선로드가 OFF 상태에서 fail-closed 되지 않는다');
+    if (!/android:name="com\.google\.android\.gms\.ads\.MobileAdsInitProvider"\s+tools:node="remove"/.test(androidManifest))
+      fails.push('[5] Android MobileAdsInitProvider가 제거되지 않아 앱 프로세스 시작 시 자동 초기화될 수 있다');
+    if (!/android:name="android\.adservices\.AD_SERVICES_CONFIG"\s+tools:node="remove"/.test(androidManifest))
+      fails.push('[5] 광고 OFF Android 매니페스트가 AdServices 설정을 제거하지 않는다');
+    for (const permission of [
+      'com.google.android.gms.permission.AD_ID',
+      'android.permission.ACCESS_ADSERVICES_AD_ID',
+      'android.permission.ACCESS_ADSERVICES_ATTRIBUTION',
+      'android.permission.ACCESS_ADSERVICES_TOPICS',
+    ]) {
+      const escaped = permission.replaceAll('.', '\\.');
+      if (!(new RegExp(`android:name="${escaped}"\\s+tools:node="remove"`)).test(androidManifest))
+        fails.push(`[5] 광고 OFF Android 매니페스트가 ${permission} 권한을 제거하지 않는다`);
+    }
+  }
+}
+
 console.log(
   `check:economy — 서버 공식 요소 ${Object.values(serverUses).filter(Boolean).length}개 대조 · ` +
-  `실드 소비 ${consumeSites.length}곳 · 배포 훅 4개`,
+  `실드 소비 ${consumeSites.length}곳 · 배포 훅 4개 · 광고 OFF native 가드`,
 );
 if (fails.length) {
   console.error('\n' + fails.join('\n'));

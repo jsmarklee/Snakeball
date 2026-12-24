@@ -46,7 +46,16 @@ for (const f of sources) {
 
 // --- [2] 단위 테스트
 try {
-  execFileSync(process.execPath, ['--test', join(HERE, 'test')], { stdio: 'pipe' });
+  // Node 22 no longer treats a directory argument as a discoverable test target.
+  // Pass the concrete files so this gate behaves the same on local Node 22 and
+  // the deployed Node 20 runtime.
+  const testDir = join(HERE, 'test');
+  const tests = readdirSync(testDir)
+    .filter((name) => name.endsWith('.test.js'))
+    .sort()
+    .map((name) => join(testDir, name));
+  if (!tests.length) die('test/*.test.js 를 못 찾았다');
+  execFileSync(process.execPath, ['--test', ...tests], { stdio: 'pipe' });
 } catch (e) {
   const out = String(e.stdout || '') + String(e.stderr || '');
   const failing = out.split('\n').filter((l) => /^not ok /.test(l)).slice(0, 5);
@@ -61,6 +70,8 @@ const GATES = [
     'MIGRATION_CUTOFF_MS — 올리면 신규 계정이 무료 코인 임포트 대상이 된다(마이그레이션은 이미 끝났다)'],
   ['coinSystem.js', /const MISSIONS_PER_DAY = 3;/,
     'MISSIONS_PER_DAY — 클라가 뽑는 데일리 미션 수와 짝이라, 어긋나면 정상 유저가 미션을 못 받는다'],
+  ['coinSystem.js', /starting_gems: 5,/,
+    'starting_gems — 신규 계정에 부활 1회만 체험시키는 출시 밸런스 값'],
   ['index.js', /const MAX_SCORE_PER_SEC = 300;/, 'MAX_SCORE_PER_SEC — 리더보드 안티치트 상한'],
   ['index.js', /const BASE_BUFFER = 200;/,
     'BASE_BUFFER — 0초 세션 허용치. 2000 이던 시절 플레이 없이 리더보드 1위가 가능했다'],

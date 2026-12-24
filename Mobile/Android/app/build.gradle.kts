@@ -6,14 +6,15 @@ plugins {
 }
 
 // Load release signing credentials from ../keystore.properties (gitignored).
-// Falls back to debug signing if the file is absent — CI/devs without the keystore
-// can still build release without errors. See keystore.properties.example.
+// Uploadable bundles fail closed when it is absent. CI/devs may opt into a clearly
+// non-uploadable R8 validation build with -PallowDebugReleaseSigning=true.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         load(FileInputStream(keystorePropertiesFile))
     }
 }
+val allowDebugReleaseSigning = providers.gradleProperty("allowDebugReleaseSigning").orNull == "true"
 
 android {
     namespace = "studio.hodgepodge.snakeball"
@@ -60,8 +61,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Only sign with the release keystore when keystore.properties exists; otherwise
-            // fall back to debug signing so local builds don't fail without the keystore.
+            // The task gate below prevents a normal bundleRelease from using this debug
+            // fallback. It exists only for explicit local R8 validation builds.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
@@ -76,6 +77,19 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+}
+
+// Never produce an upload-looking AAB with the debug key by accident. Local release/R8
+// validation can opt in explicitly with -PallowDebugReleaseSigning=true.
+tasks.matching { it.name == "bundleRelease" }.configureEach {
+    doFirst {
+        if (!keystorePropertiesFile.exists() && !allowDebugReleaseSigning) {
+            throw GradleException(
+                "Release signing is not configured. Create Mobile/Android/keystore.properties " +
+                    "or pass -PallowDebugReleaseSigning=true for a non-uploadable validation build."
+            )
+        }
     }
 }
 

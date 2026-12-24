@@ -49,17 +49,17 @@ const PRODUCTS = {
 };
 
 // Toss 콘솔 자동생성 SKU(ait.xxx) → 내부 상품 id(PRODUCTS 키) 역참조 맵.
-// ⚠️ Toss 미출시 — 콘솔에서 SKU 발급 후 채운다(credential/config). 비어 있으면 그 상품은
+// Toss 콘솔에서 발급된 SKU. 비어 있거나 누락되면 그 상품은
 //    지급 불가(fail-closed: verifyAndFulfill 이 INVALID_PRODUCT throw). 클라 index.html 의
 //    TOSS_SKU_BY_ID(내부→sku)와 **같은 커밋에서 함께** 채워야 드리프트(결제됨/미지급)가 없다.
 // 보안: 지급 tier 는 클라가 주장한 productId 가 아니라 Toss 가 검증해준 실제 sku 로만 도출한다
 //       (LL40 rule7 "derive tier from the order"). → "싼 결제로 비싼 상품" 원천 차단 +
 //       앱이 죽어 getPendingOrders 가 orderId/sku 만 줘도 복구 가능.
 const TOSS_SKU_TO_INTERNAL = {
-  // 'ait.xxxxxxxx': 'coins.5000',
-  // 'ait.xxxxxxxx': 'coins.30000',
-  // 'ait.xxxxxxxx': 'gems.small',
-  // 'ait.xxxxxxxx': 'gems.big',
+  'ait.0000071055.783d7b34.e54a61b13a.8127368372': 'coins.5000',
+  'ait.0000071055.bcafd4eb.478eb30331.8127462034': 'coins.30000',
+  'ait.0000071055.feea461e.1fc4c74ffa.8127488326': 'gems.small',
+  'ait.0000071055.4c0242d7.15224ab1cd.8127512930': 'gems.big',
 };
 
 // ─── App Store Server API v2 ───────────────────────────────
@@ -216,17 +216,18 @@ function restorePEM(pem) {
  * mTLS 클라이언트 인증으로 Toss API에 POST 요청.
  * Node 글로벌 fetch는 client cert/key를 직접 지원하지 않아 https 모듈 사용.
  */
-function httpsPostWithMtls(urlString, body, cert, key) {
+function httpsRequestWithMtls(urlString, { method = "GET", body, headers = {} }, cert, key) {
   const url = new URL(urlString);
-  const payload = JSON.stringify(body);
+  const payload = body === undefined ? null : JSON.stringify(body);
   const options = {
-    method: "POST",
+    method,
     hostname: url.hostname,
     port: url.port || 443,
     path: url.pathname + url.search,
     headers: {
       "Content-Type": "application/json",
-      "Content-Length": Buffer.byteLength(payload),
+      ...(payload === null ? {} : { "Content-Length": Buffer.byteLength(payload) }),
+      ...headers,
     },
     cert,
     key,
@@ -238,9 +239,13 @@ function httpsPostWithMtls(urlString, body, cert, key) {
       res.on("end", () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString("utf8") }));
     });
     req.on("error", reject);
-    req.write(payload);
+    if (payload !== null) req.write(payload);
     req.end();
   });
+}
+
+function httpsPostWithMtls(urlString, body, cert, key, headers = {}) {
+  return httpsRequestWithMtls(urlString, { method: "POST", body, headers }, cert, key);
 }
 
 /**
@@ -252,9 +257,12 @@ function httpsPostWithMtls(urlString, body, cert, key) {
  * 반환은 Toss가 검증해준 **실제 sku** — 지급 tier 는 호출자(verifyAndFulfill)가 이 sku 를
  * TOSS_SKU_TO_INTERNAL 로 역참조해 도출한다(클라 주장 productId 불신, LL40 rule7).
  */
-async function verifyWithToss(orderId, tossBaseUrl, mtlsCert, mtlsKey) {
+async function verifyWithToss(orderId, tossBaseUrl, mtlsCert, mtlsKey, tossUserKey) {
   if (!tossBaseUrl || !mtlsCert || !mtlsKey) {
     throw new Error("MISSING_TOSS_CREDENTIALS");
+  }
+  if (!tossUserKey) {
+    throw new Error("TOSS_LOGIN_REQUIRED");
   }
   const cert = restorePEM(mtlsCert);
   const key = restorePEM(mtlsKey);
@@ -262,7 +270,13 @@ async function verifyWithToss(orderId, tossBaseUrl, mtlsCert, mtlsKey) {
   const url = `${tossBaseUrl.replace(/\/$/, "")}/api-partner/v1/apps-in-toss/order/get-order-status`;
   let response;
   try {
-    response = await httpsPostWithMtls(url, { orderId: String(orderId) }, cert, key);
+    response = await httpsPostWithMtls(
+      url,
+      { orderId: String(orderId) },
+      cert,
+      key,
+      { "x-toss-user-key": String(tossUserKey) }
+    );
   } catch (e) {
     console.error(`Toss IAP API request failed: orderId=${orderId}, error=${e.message}`);
     throw new Error(`TOSS_VERIFICATION_FAILED: ${e.code || "REQUEST_FAILED"}`);
@@ -381,9 +395,12 @@ async function verifyAndFulfill(uid, platform, transactionId, productId, secrets
     if (!secrets.tossIapBaseUrl || !secrets.tossMtlsCert || !secrets.tossMtlsKey) {
       throw new Error("MISSING_TOSS_CREDENTIALS");
     }
+    const tossUserDoc = await userRef.get();
+    const tossUserKey = tossUserDoc.data()?.tossUserKey;
+    if (!tossUserKey) throw new Error("TOSS_LOGIN_REQUIRED");
     verifiedData = await verifyWithToss(
       String(transactionId),
-      secrets.tossIapBaseUrl, secrets.tossMtlsCert, secrets.tossMtlsKey
+      secrets.tossIapBaseUrl, secrets.tossMtlsCert, secrets.tossMtlsKey, tossUserKey
     );
     // 지급 tier 는 Toss 가 검증해준 실제 sku 로만 도출(클라 productId 불신). 매핑 없으면
     // fail-closed(콘솔 SKU 미기재 → 지급 불가). getPendingOrders 가 sku 만 줘도 복구 가능.
@@ -433,8 +450,9 @@ async function verifyAndFulfill(uid, platform, transactionId, productId, secrets
     }
     const userDoc = await transaction.get(userRef);
     const userData = userDoc.exists ? userDoc.data() : {};
-    // tombstone(migrated_to) 계정으로의 지급 차단 — 트랜잭션 안에서 재확인. (플레이북 §9-4 M3)
-    if (userData.migrated_to) {
+    // 구형 복구 구조의 tombstone 계정으로 지급하지 않도록 트랜잭션 안에서 재확인.
+    if (userData.migrated_to || userData.superseded_by ||
+        userData.account_status === "migrated" || userData.account_status === "deleting") {
       throw new Error("ACCOUNT_MIGRATED");
     }
 
@@ -479,4 +497,6 @@ async function verifyAndFulfill(uid, platform, transactionId, productId, secrets
 module.exports = {
   PRODUCTS,
   verifyAndFulfill,
+  restorePEM,
+  httpsRequestWithMtls,
 };

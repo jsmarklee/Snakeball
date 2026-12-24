@@ -1,0 +1,98 @@
+{
+  "pair-1_320x568_A.png": {
+    "side": "base",
+    "source": "G_1_320x568_Y.png"
+  },
+  "pair-1_320x568_B.png": {
+    "side": "cand",
+    "source": "G_1_320x568_X.png"
+  },
+  "pair-2_320x568_B.png": {
+    "side": "base",
+    "source": "G_2_320x568_X.png"
+  },
+  "pair-2_320x568_A.png": {
+    "side": "cand",
+    "source": "G_2_320x568_Y.png"
+  },
+  "pair-3_320x568_A.png": {
+    "side": "base",
+    "source": "G_3_320x568_X.png"
+  },
+  "pair-3_320x568_B.png": {
+    "side": "cand",
+    "source": "G_3_320x568_Y.png"
+  },
+  "pair-4_320x568_B.png": {
+    "side": "base",
+    "source": "G_4_320x568_X.png"
+  },
+  "pair-4_320x568_A.png": {
+    "side": "cand",
+    "source": "G_4_320x568_Y.png"
+  },
+  "pair-5_320x568_A.png": {
+    "side": "base",
+    "source": "G_5_320x568_Y.png"
+  },
+  "pair-5_320x568_B.png": {
+    "side": "cand",
+    "source": "G_5_320x568_X.png"
+  },
+  "pair-6_320x568_B.png": {
+    "side": "base",
+    "source": "G_6_320x568_Y.png"
+  },
+  "pair-6_320x568_A.png": {
+    "side": "cand",
+    "source": "G_6_320x568_X.png"
+  },
+  "pair-1_430x830_B.png": {
+    "side": "base",
+    "source": "G_1_430x830_Y.png"
+  },
+  "pair-1_430x830_A.png": {
+    "side": "cand",
+    "source": "G_1_430x830_X.png"
+  },
+  "pair-2_430x830_A.png": {
+    "side": "base",
+    "source": "G_2_430x830_Y.png"
+  },
+  "pair-2_430x830_B.png": {
+    "side": "cand",
+    "source": "G_2_430x830_X.png"
+  },
+  "pair-3_430x830_B.png": {
+    "side": "base",
+    "source": "G_3_430x830_X.png"
+  },
+  "pair-3_430x830_A.png": {
+    "side": "cand",
+    "source": "G_3_430x830_Y.png"
+  },
+  "pair-4_430x830_A.png": {
+    "side": "base",
+    "source": "G_4_430x830_Y.png"
+  },
+  "pair-4_430x830_B.png": {
+    "side": "cand",
+    "source": "G_4_430x830_X.png"
+  },
+  "pair-5_430x830_B.png": {
+    "side": "base",
+    "source": "G_5_430x830_Y.png"
+  },
+  "pair-5_430x830_A.png": {
+    "side": "cand",
+    "source": "G_5_430x830_X.png"
+  },
+  "pair-6_430x830_A.png": {
+    "side": "base",
+    "source": "G_6_430x830_Y.png"
+  },
+  "pair-6_430x830_B.png": {
+    "side": "cand",
+    "source": "G_6_430x830_X.png"
+  }
+}

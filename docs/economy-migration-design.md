@@ -4,7 +4,7 @@
 bottom is AUTHORITATIVE and overrides anything above it where they conflict.)
 
 > STATUS: design finalized (critic-reviewed). Snakeball is NOT live yet
-> (games.json draft, ADS_ENABLED=false, test ad ids) → this is pre-launch
+> (games.json draft, ADS_ENABLED=false, native ad initialization disabled) → this is pre-launch
 > hardening, not an active-exploit emergency.
 
 ## Verified correction
@@ -41,7 +41,7 @@ Power-up counts → P1 entitlement. skin/armed/settings/stats stay client. owned
 Client read: on boot after whenAuthReady → getEconomyStatus → sets state; localStorage demoted to UI cache (written for first-paint, never read as truth after boot).
 
 ## Server API (new functions/coinSystem.js + onCall in index.js, region asia-northeast3, require auth, assertNotMigrated)
-DEFAULT_ECONOMY config doc config/economy: skin_costs, powerup_costs{headstart:200,magnet:250,shield:300}, revive_gem_base:5/step:5, coin_per_score:0.1, coins_per_sec_cap:30, double_coins_multiplier:1.0, mission_rewards, daily_rewards[7], crosspromo_rewards{mineta:3,pow2:3}, coin_earn_daily_cap:5000, rewarded_daily_cap:20, revive_daily_cap:10, rewarded_rate_limit_ms:60000, iap_max:99999.
+DEFAULT_ECONOMY config doc config/economy: starting_gems:5 (new accounts only; no retroactive grant), skin_costs, powerup_costs{headstart:200,magnet:250,shield:300}, revive_gem_base:5/step:5, coin_per_score:0.1, coins_per_sec_cap:30, double_coins_multiplier:1.0, mission_rewards, daily_rewards[7], crosspromo_rewards{mineta:3,pow2:3}, coin_earn_daily_cap:5000, rewarded_daily_cap:20, revive_daily_cap:10, rewarded_rate_limit_ms:60000, iap_max:99999.
 
 applyBalanceDelta(tx,userRef,data,{coins,gems},opts): port of coinSystem.js:202-274 for 2 currencies. Single writer. idempotencyToken (read processed_ad_callbacks/{token} BEFORE write → DUPLICATE_CALLBACK), negative-balance guard, optional capField, optional ledger (P2). In txn.
 
