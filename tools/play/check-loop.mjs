@@ -39,14 +39,21 @@ const STAGE_TOOLS = `window.__S = {
 
 // ---------------------------------------------------------------- audit
 const AUDIT = `(() => {
-    const E = window.__E, A = window.__A = { runs: 0, hits: [0, 0, 0], colorBad: 0, chargeBad: 0, grants: 0, balls: 0, capped: 0, grantBad: 0, dup: 0, direct: 0, popped: 0, popBad: 0, safeCharge: 0, rail: 0, maxPerSec: 0, need: 0, safeDeath: 0, safeIron: 0, chargeNoteBad: 0, attach: 0, attachBad: 0, fevers: 0, sample: [] };
+    const E = window.__E, A = window.__A = { runs: 0, hits: [0, 0, 0], colorBad: 0, chargeBad: 0, grants: 0, balls: 0, capped: 0, grantBad: 0, dup: 0, direct: 0, popped: 0, popBad: 0, safeCharge: 0, rail: 0, maxPerSec: 0, need: 0, safeDeath: 0, safeIron: 0, chargeNoteBad: 0, thud: [0, 0, 0], thudBad: 0, chime: [0, 0, 0], chimeBad: 0, megaBad: 0, coins: 0, coinBad: 0, attach: 0, attachBad: 0, fevers: 0, sample: [] };
     const note = (k, o) => { if (A.sample.length < 8) A.sample.push([k, o]); };
     const hex = AFFORD_COLORS.map((c) => c.getHex());
-    let notes = null, serial = 0, paid = new Set(), tick = 0, lastAttach = -1;
+    let notes = null, serial = 0, paid = new Set(), tick = 0, lastAttach = -1, hitTier = -1, hitAt = -1, chimed = false;   // hitTier = 이번 틱에 직접 깬 칸의 등급(타격음을 아직 못 들었으면)
     const notes0 = playNotes; playNotes = function (f, ...r) { if (notes) notes.push(f.length); return notes0(f, ...r); };
+    const sound0 = playSound; playSound = function (type, ...r) {
+        if (type === 'breakCube' && hitTier >= 0) { A.thud[hitTier]++; hitTier = -1; }
+        if (type === 'getMega' && notes) A.megaBad++;
+        if (type === 'coin') { A.coins++; if (hitAt >= 0 && gameTimer - hitAt < 0.3 - 1e-6) A.coinBad++; }
+        return sound0(type, ...r);
+    };
+    const chime0 = playComboTone; playComboTone = function (n) { chimed = true; return chime0(n); };
     const charge0 = chargeFever; chargeFever = function (n, cube, tier) {
         const seen = hex.indexOf(cube.mesh.material.color.getHex()), was = feverCharge, mega = megaBallTimer > 0;
-        A.hits[tier]++; notes = [];
+        A.hits[tier]++; notes = []; if (!mega) { if (hitTier === 0 || hitTier === 1) A.thudBad++; hitTier = tier; hitAt = gameTimer; if (chimed) A.chime[tier]++; if (chimed !== (tier < 2 && combo >= 2)) A.chimeBad++; } chimed = false;
         charge0(n, cube, tier);
         const want = mega ? was : was + E.tiers[seen], fired = !mega && want >= E.total;
         if (!mega && seen !== tier) { A.colorBad++; note('color', [seen, tier]); }
@@ -86,9 +93,10 @@ const AUDIT = `(() => {
         death0();
     };
     window.__audit = (policy, seed, opt) => {
-        const g = window.__botGen(policy, seed, opt); paid = new Set(); lastAttach = -1; A.runs++;
+        const g = window.__botGen(policy, seed, opt); paid = new Set(); lastAttach = hitTier = hitAt = -1; A.runs++;
         for (let r = g.next(); !r.done; r = g.next()) {
-            window.__tick(); tick++;
+            chimed = false; window.__tick(); tick++;
+            if (hitTier === 0 || hitTier === 1) A.thudBad++; hitTier = -1;
             if (gameState === 'playing') {
                 if (score >= Math.floor(220 * gameTimer + 100)) { A.rail++; note('rail', [score, gameTimer]); }
                 A.need = Math.max(A.need, (score + Math.floor(gameTimer)) / (300 * gameTimer + 200));
@@ -118,6 +126,9 @@ async function audit(b) {
     check('V5 레일이 점수를 자른 프레임 0', A.rail === 0, { maxScorePerSec: +A.maxPerSec.toFixed(1), serverCapUse: (A.need * 100).toFixed(0) + '%' });
     check('V7 안전색으로 칠한 적 있는 칸(철 포함)에 의한 사망 0', A.safeDeath === 0 && A.safeIron > 20, { safeIron: A.safeIron, ironDeaths: A.ironDeaths || 0 });
     check('소리: 등급별 음 수 1/2/5, 발동 타격은 등급 음 뒤에 팡파르 4', A.chargeNoteBad === 0);
+    check('소리: 타격음은 초록·노랑만(주황은 등급 음의 저음), 발동 때 getMega 없음', A.thudBad === 0 && A.thud[0] > 50 && A.thud[1] > 50 && A.thud[2] === 0 && A.megaBad === 0, { played: A.thud, getMega: A.megaBad });
+    check('소리: 콤보음은 초록·노랑 타격에만(콤보 2부터)', A.chimeBad === 0 && A.chime[0] > 50 && A.chime[1] > 50 && A.chime[2] === 0, { played: A.chime, bad: A.chimeBad });
+    check('소리: 등급 음 뒤 0.3초 동안 코인 소리 없음', A.coinBad === 0 && A.coins > 50, { coins: A.coins, bad: A.coinBad });
     check('소리: 부착음 간격 0.2초 이상', A.attachBad === 0 && A.attach > 50, { played: A.attach });
     if (A.sample.length) console.log('samples', JSON.stringify(A.sample));
     check('V8 페이지 오류 0', g.errors.length === 0, g.errors.slice(0, 2)); await g.close();
@@ -166,8 +177,10 @@ async function states(b) {
     await run('게이지 보조 글: 마지막 1초 ENDING!, 상한이면 BALLS FULL', `const sub = gaugeEl.querySelector('.fg-sub'); S.start(20); S.fever(); S.tick(2); is('smash ' + sub.textContent, sub.textContent === 'SMASH!'); S.until(() => megaBallTimer <= 1.02); is('before', sub.textContent === 'SMASH!'); S.tick(3); is('end ' + sub.textContent, sub.textContent === 'ENDING!' && getComputedStyle(sub).color === 'rgb(255, 68, 68)' && getComputedStyle(sub).animationName === 'none'); is('hidden', getComputedStyle(gaugeEl.querySelector('.fg-count')).visibility === 'hidden'); S.start(56); S.fever(); S.tick(2); is('full ' + sub.textContent, sub.textContent === 'BALLS FULL'); ballCount = 55; S.tick(); is('55', sub.textContent === 'SMASH!'); ballCount = 56; S.until(() => megaBallTimer <= 0.9); is('end wins', sub.textContent === 'ENDING!')`);
     await run('피버 배너: 상한이면 공을 준다고 하지 않음', `S.start(60); feverCharge = 11; S.one(2, 3); is('fired', S.until(() => megaBallTimer > 0)); is(document.querySelector('#stage-banner .s').textContent, document.querySelector('#stage-banner .s').textContent === 'FULL · FREE SMASH')`);
     await run('충전량 +1·+2·+5: 칸 색으로 0.6초, 발동 타격 포함', `const sub = gaugeEl.querySelector('.fg-sub'), E = ${JSON.stringify(EXPECT)}; for (const from of [0, 11]) for (const [k, hp] of [[0, 2], [1, 10], [2, 18]]) { S.start(20); feverCharge = from; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); const at = gameTimer, id = from + '/' + k + ' '; is(id + sub.textContent, sub.textContent === '+' + E.tiers[k] && getComputedStyle(sub).color === ['rgb(6, 255, 176)', 'rgb(255, 210, 63)', 'rgb(254, 138, 76)'][k]); S.until(() => gameTimer - at > 0.55); is(id + 'stays', sub.textContent === '+' + E.tiers[k]); S.until(() => gameTimer - at > 0.65); is(id + 'gone', !sub.textContent.startsWith('+') && (megaBallTimer > 0) === (from === 11)); } S.start(20); S.one(2, 2); S.until(() => cubesBrokenThisRun > 0); clearLoopFx(); updateFeverHUD(); is('cleared', sub.textContent === '')`);
-    await run('소리: 발동은 등급 음 먼저, 팡파르 0.18초 뒤 · 코인·번짐·부착음', `const log = [], n0 = playNotes, s0 = playSound; playNotes = (f, step, type, vol, d = 0) => { log.push([f.length, d, f[0]]); n0(f, step, type, vol, d); }; playSound = (t, d = 0) => { log.push([t, d]); s0(t, d); }; try { S.start(20); feverCharge = 11; S.one(2, 18); S.until(() => megaBallTimer > 0); const i5 = log.findIndex((l) => l[0] === 5), i4 = log.findIndex((l) => l[0] === 4), im = log.findIndex((l) => l[0] === 'getMega'); is('order ' + JSON.stringify(log), i5 >= 0 && i4 > i5 && log[i5][1] === 0 && log[i4][1] === 0.18 && im > i5 && log[im][1] === 0.18);
-        S.start(20); log.length = 0; collectCoin(1); collectCoin(1); is('coin once', log.filter((l) => l[0] === 'coin').length === 1); S.tick(7); collectCoin(1); is('coin again', log.filter((l) => l[0] === 'coin').length === 2); S.fever(); S.tick(9); collectCoin(1); is('fever gap', log.filter((l) => l[0] === 'coin').length === 2); S.tick(6); collectCoin(1); is('fever again', log.filter((l) => l[0] === 'coin').length === 3); is('no pickup sound', !log.some((l) => l[0] === 'getItem'));
+    await run('소리: 발동은 등급 음 먼저, 팡파르 0.18초 뒤 · 코인·번짐·부착음·스테이지·콤보음', `const log = [], n0 = playNotes, s0 = playSound; playNotes = (f, step, type, vol, d = 0) => { log.push([f.length, d, f[0]]); n0(f, step, type, vol, d); }; playSound = (t, d = 0) => { log.push([t, d]); s0(t, d); }; try { S.start(20); feverCharge = 11; S.one(2, 18); S.until(() => megaBallTimer > 0); const i5 = log.findIndex((l) => l[0] === 5), i4 = log.findIndex((l) => l[0] === 4), at = (k) => log.some((l) => l[0] === k); is('order ' + JSON.stringify(log), i5 >= 0 && i4 > i5 && log[i5][1] === 0 && log[i4][1] === 0.18 && !at('getMega') && !at('breakCube')); S.start(20); log.length = 0; S.one(2, 10); S.until(() => cubesBrokenThisRun > 0); is('thud', log.some((l) => l[0] === 'breakCube')); log.length = 0; collectCoin(1); S.tick(16); collectCoin(1); is('coin yields', !log.some((l) => l[0] === 'coin')); S.tick(4); collectCoin(1); is('coin back', log.some((l) => l[0] === 'coin'));
+        S.start(20); log.length = 0; collectCoin(1); collectCoin(1); is('coin once', log.filter((l) => l[0] === 'coin').length === 1); S.tick(4); collectCoin(1); is('calm gap', log.filter((l) => l[0] === 'coin').length === 1); S.tick(4); collectCoin(1); is('coin again', log.filter((l) => l[0] === 'coin').length === 2); S.fever(); S.tick(9); collectCoin(1); is('fever gap', log.filter((l) => l[0] === 'coin').length === 2); S.tick(6); collectCoin(1); is('fever again', log.filter((l) => l[0] === 'coin').length === 3); is('no pickup sound', !log.some((l) => l[0] === 'getItem'));
+        const c0 = playComboTone; let chimes = 0; playComboTone = (n) => { chimes++; c0(n); }; try { for (const [hp, want] of [[18, 0], [10, 1], [2, 1]]) { S.start(20); combo = 1; comboTimer = 3; chimes = 0; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); is('combo note ' + hp + ' ' + chimes, combo === 2 && chimes === want); } S.start(20); S.fever(); combo = 1; comboTimer = 3; chimes = 0; S.one(2, 18); S.until(() => cubesBrokenThisRun > 0); is('fever combo note ' + chimes, chimes === 1); } finally { playComboTone = c0; }
+        for (const f of [false, true]) { S.start(20); if (f) S.fever(); log.length = 0; advanceStage(stageIndex + 1); is('stage ' + f + JSON.stringify(log), f ? log.length === 0 : log.length === 1 && log[0][0] === 2 && log[0][2] === 523.25); }
         S.start(20); S.fever(); log.length = 0; S.row(4, [5, 5, 5, 5, 5]); S.until(() => cubesBrokenThisRun > 0); S.tick(20); const wipe = log.filter((l) => l[0] === 1 && [1, 2].some((k) => Math.abs(l[2] - 260 * Math.pow(2, k * 3 / 12)) < 0.01)).length, two = log.filter((l) => l[0] === 2).length; is('wipe notes ' + wipe, wipe === 1); is('attach single ' + two, two === 0); } finally { playNotes = n0; playSound = s0; }`);
     await run('크기 이름: 바로 작아지면 거둠', `S.start(26); S.tick(80); spawnFreeBall(playerWorldZ + 1.6, currentLane, 5); S.until(() => ballCount > 26); S.tick(2); is('named', ballCountDisplay.textContent === 'BALLS: 31 GIANT!'); ballCount = 9; S.tick(2); is(ballCountDisplay.textContent, ballCountDisplay.textContent === 'BALLS: 9')`);
     await run('날아오는 공이 옆으로 튀지 않고 꼬리에 모임', `for (const lane of [0, 4]) { S.start(12); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.fever(); S.tick(30); S.row(4, [5, 5, 5, 5, 5]); S.until(() => flyersInFlight > 0); const last = new Map(); let jump = 0, end = 0; for (let i = 0; i < 40; i++) { S.tick(); for (const f of flyers) { if (!f.active) { last.delete(f); continue; } const x = f.mesh.position.x; if (last.has(f)) jump = Math.max(jump, Math.abs(x - last.get(f))); last.set(f, x); if (f.t / FLYER_TIME > 0.9) end = Math.max(end, Math.abs(x - mainBallGroup.position.x)); } } is(lane + ' jump ' + jump.toFixed(2), jump > 0 && jump < 0.5); is(lane + ' end ' + end.toFixed(2), end < 0.35); is(lane + ' settled', S.settled()); }`);
@@ -385,6 +398,7 @@ async function layout(b) {
         check(`V10 ${w}x${h} 스테이지 문 이름이 배너·콤보 줄과 겹치지 않음`, gate.every((o) => (o.k > 0 || (o.k === 0 && w < 390) || o.shown > 10) && !o.noCombo && o.banner === 0 && o.combo === 0 && o.passed), gate.map((o) => `${o.fever ? '피버' : '평소'} 오르막${o.k}: 보임 ${o.shown} 배너 ${o.banner} 콤보 ${o.combo}(${o.worst}px)${o.noCombo ? ' 콤보줄없음' : ''}`).join(' · '));
         check(`V10 ${w}x${h} 문의 빔이 콤보 줄 높이에서는 흐려짐`, gate.some((o) => o.beamFull > 10) && gate.reduce((n, o) => n + o.beamNear, 0) > 10 && gate.every((o) => o.beamMax <= 0.3), gate.map((o) => `${o.fever ? '피버' : '평소'} 오르막${o.k}: 또렷 ${o.beamFull} 겹침 ${o.beamNear} 최대 ${o.beamMax.toFixed(2)}`).join(' · '));
         check(`V10 ${w}x${h} 문의 기둥·빔이 게이지 뒤에서는 흐려짐`, gate.reduce((n, o) => n + o.near, 0) > 10 && gate.some((o) => o.far > 10) && gate.every((o) => o.nearMax <= 0.25), gate.map((o) => `${o.k}: 겹침 ${o.near} 최대 ${o.nearMax.toFixed(2)} 또렷 ${o.far}`).join(' · '));
+        check(`V10 ${w}x${h} 배너 부제와 +N·−N 에 어두운 외곽선, 부제는 흰 글자`, await g.T(`(() => { showWorldPopup('+7', '#3dff8a', 'gain'); const css = [document.querySelector('#stage-banner .s'), worldPopups.gain.el].map((e) => getComputedStyle(e)), rim = (c) => c.textShadow.split(/,(?![^(]*\\))/).filter((t) => /rgb\\(8, 8, 26\\)/.test(t) && !/ 0px 0px 6px/.test(t)).length; return css[0].color === 'rgb(255, 255, 255)' && css.every((c) => rim(c) >= 8); })()`));
         check(`V10 ${w}x${h} 게이지 글에 어두운 바탕`, await g.T(`(() => { feverCharge = 11; megaBallTimer = 0; chargeNote.t = 0; updateFeverHUD(); return ['.fg-name', '.fg-sub', '.fg-count'].every((s) => getComputedStyle(gaugeEl.querySelector(s)).backgroundColor === 'rgba(8, 8, 24, 0.78)'); })()`));
         const n = await g.T(BADGE);
         check(`V10 ${w}x${h} 내 공 수와 칸 숫자 간격 ≥ 10px`, n.seen > 5000 && n.gap >= 10, { gap: n.rows ? +n.gap.toFixed(1) : '높이가 겹친 적 없음', at: n.at, seen: n.seen, level: n.rows });

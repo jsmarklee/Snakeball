@@ -260,7 +260,8 @@ canvas { display: block; width: 100%; height: 100%; }
 #stage-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 #stage-banner .t { font-size: min(44px, 9.6vw, 9vh); font-weight: 900; color: #fff; letter-spacing: 2px;
     text-shadow: 0 0 18px var(--banner-glow, #63f8cf), 0 4px 0 rgba(0,0,0,0.5); }
-#stage-banner .s { font-size: min(16px, 4vw); font-weight: 800; letter-spacing: 0.2em; color: var(--banner-glow, #63f8cf); margin-top: 4px; }
+#stage-banner .s { font-size: min(16px, 4vw); font-weight: 800; letter-spacing: 0.2em; color: #fff; margin-top: 4px;
+    text-shadow: 1.5px 0 0 #08081a, -1.5px 0 0 #08081a, 0 1.5px 0 #08081a, 0 -1.5px 0 #08081a, 1px 1px 0 #08081a, -1px 1px 0 #08081a, 1px -1px 0 #08081a, -1px -1px 0 #08081a, 0 0 6px #08081a; }   /* 먼 도로와 하늘 위에서도 읽히는 어두운 외곽선 */
 /* F2: 피버 화면 가장자리 — box-shadow 는 고정, opacity 만 애니메이션(리페인트 최소화) */
 #fever-fx {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0;
@@ -273,7 +274,7 @@ canvas { display: block; width: 100%; height: 100%; }
 /* F2: 공 옆 숫자(낸 공 −N / 얻은 공 +N) */
 .score-popup.world {
     font-size: 26px; line-height: 1.1; font-weight: 900; white-space: nowrap; transform: translate(-50%, -50%);
-    text-shadow: 0 0 3px #000, 0 2px 0 rgba(0,0,0,0.7), 0 0 10px currentColor;
+    text-shadow: 2.1px 0 0 #08081a, -2.1px 0 0 #08081a, 0 2.1px 0 #08081a, 0 -2.1px 0 #08081a, 1.4px 1.4px 0 #08081a, -1.4px 1.4px 0 #08081a, 1.4px -1.4px 0 #08081a, -1.4px -1.4px 0 #08081a, 0 0 6px #08081a;   /* 같은 색 칸 위에서도 읽히는 두꺼운 외곽선 */
     animation: worldPop 0.7s ease-out forwards;
 }
 @keyframes worldPop {
@@ -4909,7 +4910,7 @@ function checkCollisions() {
                 if (cube.rowId) passedRowId = cube.rowId;
                 settleFlyers();
                 ballCount -= cost;
-                addCombo();
+                addCombo(!(LOOP_FX && tier === 2));   // 주황은 오르는 다섯 음이 콤보음을 대신한다(같은 순간 같은 파형이라 뭉개진다)
                 chargeFever(FEVER_TIER_CHARGE[tier], cube, tier);
                 cubesBrokenThisRun++;
                 const mult = comboMultiplier();
@@ -4922,7 +4923,7 @@ function checkCollisions() {
                 ballPunch = Math.max(ballPunch, feel.punch);
                 cube.active = false;
                 cube.mesh.visible = false;
-                playSound('breakCube');
+                if (!(LOOP_FX && tier === 2)) playSound('breakCube');   // 주황은 등급 음의 저음이 타격음을 대신한다
                 cameraShake = feel.shake;
                 hittingCube = false;
                 lastCube = null;
@@ -6051,7 +6052,7 @@ function resetGameState() {
     lastPatternWasBar = false;
     rowMercyCount = 0;
     feverCharge = 0; feversThisRun = 0; feverMegaActive = false;
-    coinSoundAt = -1; wipeNoteRow = 0;
+    coinSoundAt = tierSoundAt = -1; wipeNoteRow = 0;
     steerTarget = null; releaseSteeringGesture();
     newBestShown = false;
     hideBanner();
@@ -6504,12 +6505,14 @@ function bumpRunCoins() {
     setTimeout(() => { target.style.transform = 'scale(1)'; }, 100);
 }
 
-let coinSoundAt = -1;   // 마지막 코인 소리의 게임 시각. 새 판에서 -1
+let coinSoundAt = -1, tierSoundAt = -1;   // 마지막 코인 소리 · 등급 음의 게임 시각. 새 판에서 -1
+const COIN_YIELD = 0.3;   // 등급 음이 울리는 동안 코인은 소리를 내지 않는다(초)
 function collectCoin(n) {
     runCoins += n;
     if (document.getElementById('run-coins-amount'))
         document.getElementById('run-coins-amount').textContent = runCoins;
     // 코인은 한꺼번에 여러 개 닿는다 — 소리는 간격을 두고, 피버 중에는 더 드물고 작게(playSound).
+    if (tierSoundAt >= 0 && gameTimer - tierSoundAt < COIN_YIELD) return;
     if (coinSoundAt < 0 || gameTimer - coinSoundAt >= (megaBallTimer > 0 ? 0.2 : 0.09)) { coinSoundAt = gameTimer; playSound('coin'); }
 }
 
@@ -6530,11 +6533,11 @@ function comboTier(c) {
     if (c >= 5)  return { color: '#ff9f43', glow: '0 0 14px rgba(255,159,67,0.85)' };   // orange
     return { color: '#ffd23f', glow: '0 0 12px rgba(255,210,63,0.75)' };                // gold
 }
-function addCombo() {
+function addCombo(tone = true) {
     combo++;
     comboTimer = COMBO_TIMEOUT;
     if (combo > bestComboThisRun) bestComboThisRun = combo;
-    if (combo >= 2) playComboTone(combo);   // ascending combo chime (juice)
+    if (tone && combo >= 2) playComboTone(combo);   // ascending combo chime (juice)
     const el = comboDisplay();
     if (el) {
         if (combo >= 3) {
@@ -6627,6 +6630,7 @@ function chargeFever(n, cube, tier) {
     if (LOOP_FX) { chargeNote.text = '+' + n; chargeNote.color = PIP_COLORS[tier]; chargeNote.t = CHARGE_NOTE_TIME; }
     launchPips(cube, tier, from, n);
     if (LOOP_FX) {
+        tierSoundAt = gameTimer;
         // 음의 수 = 기본 충전 칸 수(1 · 2 · 5). 주황만 저음을 깐다. 발동시킨 타격도 제 등급 소리를 먼저 낸다.
         if (tier === 0) playNotes([523], 0.06, 'sine', 0.05);
         else if (tier === 1) playNotes([523, 698], 0.06, 'sine', 0.05);
@@ -6641,8 +6645,8 @@ function chargeFever(n, cube, tier) {
         feversThisRun++;
         activateMegaBall();
         showBanner('FEVER!', FEVER_BALLS_PER_CUBE <= 0 ? 'SMASH EVERYTHING' : ballCount >= FEVER_BALL_CAP ? 'FULL · FREE SMASH' : '+' + FEVER_BALLS_PER_CUBE + ' BALLS PER CUBE', '#ff3df0');
-        playSound('getMega', LOOP_FX ? FANFARE_DELAY : 0);
-        if (LOOP_FX) {
+        if (!LOOP_FX) playSound('getMega');
+        else {
             playNotes([262, 392, 523, 784], 0.07, 'sawtooth', 0.045, FANFARE_DELAY);
             if (!reducedMotion()) {
                 spawnParticles(mainBallGroup.position, FEVER_COLOR, 16);
@@ -6717,7 +6721,7 @@ function advanceStage(idx) {
                     lane: roadLineMaterial.color.getHex(), border: borderMats[0] ? borderMats[0].color.getHex() : pal.border };
     paletteTo = pal; paletteT = 0;
     showBanner('STAGE ' + (idx + 1), pal.name, '#' + new THREE.Color(pal.accent).getHexString());
-    playNotes([523.25, 659.25, 783.99, 1046.5], 0.085, 'triangle', 0.1);
+    if (!(megaBallTimer > 0)) playNotes([523.25, 1046.5], 0.085, 'triangle', 0.1);   // 배너와 문이 이미 알린다 — 소리는 두 음만, 피버·메가 중에는 없음
     if (window.SB) SB.vibrate('medium');
 }
 function updateStage(dt) {
