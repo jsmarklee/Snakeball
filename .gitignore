@@ -8,6 +8,10 @@ node_modules/
 dist/
 *.ait
 .granite/
+firestore-debug.log
+
+# Company contacts and internal audits: this repository is public
+docs/private/
 
 # iOS / Xcode
 Mobile/iOS/**/xcuserdata/

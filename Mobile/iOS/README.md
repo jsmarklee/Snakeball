@@ -39,7 +39,7 @@ xcodebuild build -project Snakeball.xcodeproj -scheme Snakeball \
 - `adHandler.showInterstitial` → AdMob interstitial → `window.__bridgeCallbacks('interstitialClosed', {})`
 - `iapHandler.purchase {productId}` → StoreKit → `window.__bridgeCallbacks('iapPurchase', {success, productId})`
 - `iapHandler.restorePurchases` → `window.__bridgeCallbacks('iapRestore', {success, productIds:[...]})`
-- `authHandler.getDeviceId` → `window.__bridgeCallbacks('deviceId', {id})` (for future cloud sync)
+- `authHandler.getRecoveryCredential` → `window.__bridgeCallbacks('recoveryCredential', {credential, kind, credentialVersion})` (random Keychain secret)
 
 ## Before shipping to the App Store — required edits
 1. **Deploy the web game** so the WebView has something to load. The app points at
@@ -70,6 +70,7 @@ xcodebuild build -project Snakeball.xcodeproj -scheme Snakeball \
 ## Notes
 - Portrait-only, full screen, status bar hidden, scroll/bounce disabled.
 - The store sells 4 consumables only: `coins.5000`, `coins.30000`, `gems.small`,
-  `gems.big`. There is no `remove.ads` or Starter Pack, and no interstitial —
-  rewarded ads (revive, double coins) are the only ad placements.
+  `gems.big`. There is no `remove.ads` or Starter Pack. Rewarded placements (revive,
+  double coins) remain implemented for a later release, but `nativeAdsEnabled=false`
+  prevents Mobile Ads initialization and preload in the current ad-free launch.
 - StoreKit 2 + `persistentSystemOverlays` require iOS 16+ (deployment target).

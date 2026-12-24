@@ -1,7 +1,7 @@
 {
   "functions": {
     "source": "functions",
-    "runtime": "nodejs20",
+    "runtime": "nodejs22",
     "ignore": [
       "node_modules",
       ".git",
@@ -17,6 +17,7 @@
     "indexes": "firestore.indexes.json"
   },
   "hosting": {
+    "site": "snakeball-game",
     "public": "public",
     "ignore": [
       "firebase.json",

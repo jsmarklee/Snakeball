@@ -709,14 +709,14 @@ const TOSS_AD_GROUP_ID = '';            // Toss AdMob ad group id (from console)
 const TOSS_CONTACTS_VIRAL_MODULE_ID = '';
 
 // Toss 콘솔이 자동 생성하는 SKU(ait.xxxxx) ↔ 내부 상품 id(STORE/서버 PRODUCTS 키) 매핑.
-// ⚠️ Toss 미출시 — 콘솔에서 SKU 발급 후 값을 채운다(credential/config). 비어 있으면
+// Toss 콘솔에서 발급된 SKU. 비어 있거나 누락되면
 //    해당 상품은 구매 불가(fail-closed: 주문을 생성하지 않음). 서버 verifyWithToss 는
 //    콘솔 sku 와 지급용 내부 productId 를 매핑해야 하므로 서버측도 함께 채워야 한다.
 const TOSS_SKU_BY_ID = {
-    // 'coins.5000': 'ait.xxxxxxxx',
-    // 'coins.30000':   'ait.xxxxxxxx',
-    // 'gems.small':  'ait.xxxxxxxx',
-    // 'gems.big':    'ait.xxxxxxxx',
+    'coins.5000':  'ait.0000071055.783d7b34.e54a61b13a.8127368372',
+    'coins.30000': 'ait.0000071055.bcafd4eb.478eb30331.8127462034',
+    'gems.small':  'ait.0000071055.feea461e.1fc4c74ffa.8127488326',
+    'gems.big':    'ait.0000071055.4c0242d7.15224ab1cd.8127512930',
 };
 // getPendingOrders() 는 내부 id 가 아니라 sku(ait.xxx)를 준다 → 부팅 복구 시 sku→내부 id 역참조.
 const TOSS_ID_BY_SKU = Object.fromEntries(
@@ -727,12 +727,48 @@ if (Object.keys(TOSS_SKU_BY_ID).length !== new Set(Object.values(TOSS_SKU_BY_ID)
     console.error('[SB] TOSS_SKU_BY_ID must be injective (no duplicate SKUs)');
 }
 
+// Toss 콘솔이 실제로 반환한 ON 상품만 구매 가능하게 하고, 결제 버튼에는 콘솔의
+// 현지화 가격(displayAmount, 예: "1,500원")을 표시한다. 클라 하드코딩 가격을 쓰면
+// 콘솔 가격 변경/프로모션과 어긋나므로 SDK 응답을 단일 표시 원천으로 삼는다.
+const tossProductMetaById = Object.create(null);
+let tossProductCatalogReady = false;
+let tossProductCatalogPromise = null;
+async function loadTossProductCatalog() {
+    if (platform !== 'toss') return;
+    if (tossProductCatalogPromise) return tossProductCatalogPromise;
+    tossProductCatalogPromise = (async () => {
+        try {
+            const { IAP } = await import('@apps-in-toss/web-framework');
+            const res = IAP && IAP.getProductItemList ? await IAP.getProductItemList() : undefined;
+            const products = (res && Array.isArray(res.products)) ? res.products : [];
+            for (const item of products) {
+                const internalId = item && TOSS_ID_BY_SKU[item.sku];
+                if (!internalId) continue;
+                tossProductMetaById[internalId] = {
+                    displayAmount: String(item.displayAmount || ''),
+                    displayName: String(item.displayName || ''),
+                    description: String(item.description || ''),
+                };
+            }
+        } catch (e) {
+            // 네트워크/구버전 SDK에서는 구매 UI를 숨긴다. 콘솔 상품을 확인하지 못한
+            // 상태에서 추측으로 결제 버튼을 보여주는 것보다 fail-closed가 안전하다.
+        } finally {
+            tossProductCatalogReady = true;
+            renderShopIfOpen();
+        }
+    })();
+    return tossProductCatalogPromise;
+}
+
 // 이 IAP 상품을 지금 이 플랫폼에서 실제로 결제할 수 있나 — store UI 게이트(죽은 버튼 방지).
 //  toss: 콘솔 SKU 가 매핑된 상품만(빈 맵 = Toss 미배선 → 상점에서 숨김).
 //  web : 데모 결제(서버검증 없음)라 상점 노출 안 함(서버권위라 leak 은 없지만 혼란/오염 차단).
 //  ios/android: 네이티브 스토어.
 function iapPurchasable(id) {
-    if (platform === 'toss') return !!TOSS_SKU_BY_ID[id];
+    if (platform === 'toss') {
+        return !!TOSS_SKU_BY_ID[id] && tossProductCatalogReady && !!tossProductMetaById[id];
+    }
     if (platform === 'web') return false;
     return true;
 }
@@ -759,7 +795,8 @@ const APP_VERSION = '1.0';
 const LEGAL = {
     // 앱 호스팅 도메인의 정적 파일을 가리킨다(static/privacy.html·terms.html → sync:public →
     // snakeball-game.web.app). 링크와 배포처가 일치해야 함(스튜디오 도메인 의존 제거).
-    // ⚠️ 현재 내용은 플레이스홀더 — 스토어 제출 전 실제 문구로 교체 필수(심사 게이트).
+    // 정책 문구는 현재 수집·복구·결제 흐름을 반영한다. 데이터 처리가 바뀌면 static 문서와
+    // 스토어 개인정보 문항을 함께 갱신해야 한다.
     privacy: 'https://snakeball-game.web.app/privacy.html',
     terms: 'https://snakeball-game.web.app/terms.html',
     support: 'support@hodgepodge.studio',
@@ -1112,6 +1149,38 @@ function composeEmail(to) {
 // "전에" localStorage 에 적어두고(=지급 마커 지우기 전에 order PERSIST, rule9), 부팅 시
 // getPendingOrders + 이 큐를 재검증한다. 지급은 여전히 서버검증 통과 후에만(시점만 미룸).
 const TOSS_PENDING_KEY = 'sb_toss_pending_v1';
+let tossLoginPromise = null;
+
+// Toss IAP 주문 상태 API는 Toss 로그인 연동이 선행 조건이다. 인가 코드는 1회용이고
+// 10분만 유효하므로 저장하지 않고 즉시 callable 로 넘긴다. 서버는 토큰과 이름을
+// 폐기하고 앱별 userKey 만 Firebase 익명 계정에 연결한다.
+async function ensureTossLogin({ silent = false } = {}) {
+    if (platform !== 'toss') return true;
+    if (tossLoginPromise) return tossLoginPromise;
+    tossLoginPromise = (async () => {
+        if (!lbAvailable || !fbFns) return false;
+        try {
+            const { appLogin } = await import('@apps-in-toss/web-framework');
+            if (typeof appLogin !== 'function') return false;
+            const auth = await appLogin();
+            if (!auth?.authorizationCode || !auth?.referrer) return false;
+            const result = await fbFns.httpsCallable('linkTossLogin')({
+                authorizationCode: auth.authorizationCode,
+                referrer: auth.referrer,
+            });
+            const customToken = result?.data?.customToken;
+            if (customToken) await fbAuth.signInWithCustomToken(customToken);
+            return result?.data?.linked === true;
+        } catch (e) {
+            if (!silent) toast('Toss login is required for purchases');
+            return false;
+        } finally {
+            tossLoginPromise = null;
+        }
+    })();
+    return tossLoginPromise;
+}
+
 function tossPendingLoad() { const q = load(TOSS_PENDING_KEY, []); return Array.isArray(q) ? q : []; }
 function tossPendingAdd(orderId, productId) {
     if (!orderId) return;
@@ -1188,6 +1257,7 @@ async function purchase(productId) {
         // 실제 SDK API: IAP.createOneTimePurchaseOrder({options:{sku,processProductGrant},onEvent,onError}).
         const sku = TOSS_SKU_BY_ID[productId];
         if (!sku) { toast('Store unavailable — try again later'); return false; } // SKU 미매핑 → fail-closed
+        if (!(await ensureTossLogin())) return false;
         try {
             const { IAP } = await import('@apps-in-toss/web-framework');
             return await new Promise((resolve) => {
@@ -1478,7 +1548,12 @@ function renderPowerupRow() {
 
 // --- Shop ---
 let shopTab = 'skins';
-function openShop(tab) { shopTab = tab || 'skins'; renderShop(); $('shop-modal').classList.add('open'); }
+function openShop(tab) {
+    shopTab = tab || 'skins';
+    if (platform === 'toss') void loadTossProductCatalog();
+    renderShop();
+    $('shop-modal').classList.add('open');
+}
 function renderShop() {
     document.querySelectorAll('[data-shop-tab]').forEach(t =>
         t.classList.toggle('active', t.dataset.shopTab === shopTab));
@@ -1553,16 +1628,18 @@ function renderShop() {
                 p.grant.skin ? '🎨 ' + p.grant.skin + ' skin' : '',
             ].filter(Boolean).join('  ');
             const isOwnedNoncon = false;   // no non-consumable IAPs anymore (coins/gems only)
+            const cashLabel = platform === 'toss'
+                ? (tossProductMetaById[p.id]?.displayAmount || 'BUY')
+                : 'BUY';
             card.innerHTML =
                 `<div style="font-size:32px">${p.em}</div>` +
                 `<div style="flex:1"><div class="name">${p.title} ${p.best?`<span style="color:var(--gold);font-size:10px">${p.best}</span>`:''}</div>` +
                 `<div class="desc" style="min-height:auto">${grantTxt}</div></div>` +
                 (isOwnedNoncon
                     ? `<button class="buy-btn owned" disabled>OWNED</button>`
-                    // 라벨은 'BUY' — 실제 현지화 가격(KRW 등)은 스토어 결제 시트가 표시한다.
-                    // p.price('$0.99')를 직접 쓰면 3스토어 공통으로 표시가≠청구가가 된다
-                    // (특히 100% 한국 유저인 Toss). getProducts 브릿지로 런타임 덮어쓰기는 후속.
-                    : `<button class="buy-btn cash" style="width:auto;padding:8px 14px" data-buyiap="${p.id}">BUY</button>`);
+                    // Toss는 SDK의 displayAmount를 표시하고, iOS/Android는 결제 시트가
+                    // 현지화 가격의 최종 원천이다. STORE의 달러 fallback은 노출하지 않는다.
+                    : `<button class="buy-btn cash" style="width:auto;padding:8px 14px" data-buyiap="${p.id}">${cashLabel}</button>`);
             body.appendChild(card);
         }
     }
@@ -1681,10 +1758,10 @@ const LB_REGION = 'asia-northeast3';
 let lbAvailable = false;
 let fbAuth = null, fbDb = null, fbFns = null;
 let myUid = null;
-let myStableId = load('sb_stableid', null);  // iOS IDFV / Android ANDROID_ID
 let sessionToken = null;       // startRun() 으로 발급, submitScore() 후 1회성으로 null
 let myStanding = null;         // { best, rank } — 마지막 제출 결과
 let whenAuthReady;             // Promise<uid|null>
+const AUTH_BINDING_KEY = 'sb_auth_binding_v2';
 
 try {
     if (window.firebase && typeof firebase.initializeApp === 'function') {
@@ -1709,58 +1786,138 @@ try {
     lbAvailable = false;
 }
 
-// 익명 인증 — 8초 타임아웃으로 절대 매달리지 않는다. 실패하면 uid=null.
-whenAuthReady = new Promise((resolve) => {
-    if (!lbAvailable || !fbAuth) { resolve(null); return; }
-    let settled = false;
-    const done = (uid) => { if (settled) return; settled = true; myUid = uid || null; resolve(myUid); };
-    const timer = setTimeout(() => done(null), 8000);
-    try {
-        fbAuth.onAuthStateChanged((user) => {
-            if (user) { clearTimeout(timer); done(user.uid); }
-        });
-        fbAuth.signInAnonymously().catch(() => { clearTimeout(timer); done(null); });
-    } catch (e) {
-        clearTimeout(timer); done(null);
-    }
-});
-
-// getUid — 인증된 uid 조회 헬퍼. whenAuthReady 는 8s 타임아웃으로 null 을 "확정"할 수
-// 있지만(느린 콜드 인증), 그 뒤 인증이 뒤늦게 성공하면 fbAuth.currentUser 에 값이 있다.
-// 콜사이트가 whenAuthReady 만 보면 세션 내내 점수제출/소비/구매검증/복구가 전부 죽으므로
-// currentUser 로 폴백한다. (bootEconomy 의 폴백 패턴을 전 콜사이트로 일반화)
-async function getUid() {
-    let uid = null;
-    try { uid = await whenAuthReady; } catch (e) { uid = null; }
-    if (!uid && fbAuth && fbAuth.currentUser) uid = fbAuth.currentUser.uid;
-    return uid;
+// ---------- Account bootstrap + recovery ----------
+// 먼저 임시 익명 세션을 얻고, 네이티브 Keychain/백업 secret 또는 Toss userKey가 가리키는
+// 원래 Firebase UID로 로그인한 뒤에만 whenAuthReady를 resolve한다. 이 barrier보다 앞에서
+// getEconomyStatus가 실행되면 재설치 때 임시 UID에 새 계정 문서가 생기므로 우회하지 않는다.
+function withTimeout(promise, ms, label) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(label || 'TIMEOUT')), ms)),
+    ]);
 }
 
-// ---------- Account recovery (stableId auto + recovery code) ----------
-// stableId(iOS IDFV / Android ANDROID_ID)를 캡처해 같은-기기 재설치 시 리더보드
-// 신원(name/bestScore)을 자동 복구한다. 네이티브에서만 동작(web/toss는 no-op).
-// (플레이북 20 §1, 21 §2) ⚠️ 코인/젬은 localStorage라 복구 대상이 아님.
-function captureStableIdAndRecover() {
-    if (platform !== 'ios' && platform !== 'android') return;
-    bridgeCallbacks['deviceId'] = async (data) => {
-        delete bridgeCallbacks['deviceId'];
-        const id = data?.id;
-        if (!id || typeof id !== 'string' || id.length < 8) return;
-        myStableId = id; save('sb_stableid', id);
-        if (!lbAvailable || !fbFns) return;
+function waitForFirebaseUser() {
+    if (!lbAvailable || !fbAuth) return Promise.resolve(null);
+    if (fbAuth.currentUser) return Promise.resolve(fbAuth.currentUser);
+    return new Promise((resolve) => {
+        let settled = false;
+        let unsubscribe = null;
+        const done = (user) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try { if (unsubscribe) unsubscribe(); } catch (_) {}
+            resolve(user || null);
+        };
+        const timer = setTimeout(() => done(null), 8000);
         try {
-            const uid = await getUid();
-            if (!uid) return;
-            const res = await fbFns.httpsCallable('recoverAccount')({ stableId: id });
-            if (res?.data?.recovered && res.data.name) {
-                state.name = res.data.name; save('sb_name', res.data.name);
-                refreshHUD(); renderLeaderboardName();
-            }
-        } catch (e) { /* 무시 */ }
-    };
-    postNative('authHandler', 'getDeviceId');
+            unsubscribe = fbAuth.onAuthStateChanged((user) => { if (user) done(user); });
+            fbAuth.signInAnonymously().catch(() => done(null));
+        } catch (e) { done(null); }
+    });
 }
-captureStableIdAndRecover();
+
+function requestBridgeCallback(name, action, timeoutMs) {
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (data) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            delete bridgeCallbacks[name];
+            resolve(data || {});
+        };
+        const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            delete bridgeCallbacks[name];
+            resolve(null); // 구버전 native는 모르는 action을 무시한다.
+        }, timeoutMs);
+        bridgeCallbacks[name] = finish;
+        postNative('authHandler', action);
+    });
+}
+
+async function getNativeRecoveryCredential() {
+    // 새 binary: IDFV/ANDROID_ID 대신 Keychain 또는 Android Auto Backup secret.
+    const modern = await requestBridgeCallback('recoveryCredential', 'getRecoveryCredential', 1800);
+    if (modern !== null) {
+        if (typeof modern.credential === 'string' && modern.credential.length >= 43 && modern.credentialVersion === 2) {
+            return { kind: modern.kind, credential: modern.credential };
+        }
+        throw new Error('RECOVERY_CREDENTIAL_UNAVAILABLE');
+    }
+
+    // Hosting을 먼저 배포해도 기존 App Store/Play binary가 멈추지 않게 하는 전환 shim.
+    // 새 binary는 위 callback에 반드시 응답하므로 이 경로를 타지 않는다.
+    const legacy = await requestBridgeCallback('deviceId', 'getDeviceId', 4500);
+    if (typeof legacy?.id === 'string' && legacy.id.length >= 8) {
+        return { kind: 'legacy_stable_v1', credential: legacy.id };
+    }
+    throw new Error('LEGACY_RECOVERY_CREDENTIAL_UNAVAILABLE');
+}
+
+function requiredBindingKind() {
+    if (platform === 'ios') return 'ios_keychain_v2';
+    if (platform === 'android') return 'android_backup_v2';
+    if (platform === 'toss') return 'toss_user_v1';
+    return null;
+}
+
+async function bootstrapFirebaseAuth() {
+    try {
+        const initialUser = await waitForFirebaseUser();
+        if (!initialUser || !fbFns) return null;
+        const expectedKind = requiredBindingKind();
+        const savedBinding = load(AUTH_BINDING_KEY, null);
+        if (expectedKind && savedBinding?.uid === initialUser.uid && savedBinding?.kind === expectedKind) {
+            myUid = initialUser.uid;
+            return myUid;
+        }
+
+        if (platform === 'ios' || platform === 'android') {
+            const nativeCredential = await getNativeRecoveryCredential();
+            const result = await withTimeout(fbFns.httpsCallable('resolveAccountCredential')(nativeCredential), 10000,
+                'RECOVERY_RESOLVE_TIMEOUT');
+            if (result?.data?.customToken) await fbAuth.signInWithCustomToken(result.data.customToken);
+            const finalUser = fbAuth.currentUser;
+            if (!finalUser) throw new Error('RECOVERY_SIGN_IN_FAILED');
+            save(AUTH_BINDING_KEY, { uid: finalUser.uid, kind: nativeCredential.kind });
+            myUid = finalUser.uid;
+            return myUid;
+        }
+
+        if (platform === 'toss') {
+            if (!(await ensureTossLogin({ silent: true }))) throw new Error('TOSS_LOGIN_REQUIRED');
+            const finalUser = fbAuth.currentUser;
+            if (!finalUser) throw new Error('TOSS_SIGN_IN_FAILED');
+            save(AUTH_BINDING_KEY, { uid: finalUser.uid, kind: 'toss_user_v1' });
+            myUid = finalUser.uid;
+            return myUid;
+        }
+
+        // 일반 웹에는 복원 가능한 플랫폼 자격증명이 없다. 현재 익명 UID가 최종 UID다.
+        myUid = initialUser.uid;
+        return myUid;
+    } catch (e) {
+        console.warn('[SB] account bootstrap deferred:', e?.message || e);
+        myUid = null;
+        return null;
+    }
+}
+
+function restartAuthBootstrap() {
+    whenAuthReady = bootstrapFirebaseAuth();
+    return whenAuthReady;
+}
+restartAuthBootstrap();
+
+// 절대로 fbAuth.currentUser(임시 UID)로 폴백하지 않는다. null이면 서버 계정 기능을
+// 잠시 오프라인으로 두고 bootEconomy가 전체 bootstrap을 재시도한다.
+async function getUid() {
+    try { return await whenAuthReady; } catch (e) { return null; }
+}
 
 // showRecoveryCode — 복구 코드 발급 + 자동 클립보드 복사 + 표시.
 // message로 안내 문구를 바꿀 수 있다(결제 직후 프롬프트용).
@@ -1794,12 +1951,26 @@ async function promptRecoveryCodeAfterPurchase() {
 // recoverFromCode — 코드 입력 → 소스 계정 이전 (force 확인 플로우 포함).
 async function recoverFromCode() {
     if (!lbAvailable || !fbFns) { toast('Recovery is unavailable right now'); return; }
-    const code = window.prompt('Enter your recovery code (SNB-XXXX-XXXX)', '');
+    const code = window.prompt('Enter your recovery code (SNB-XXXX-XXXX-XXXX)', '');
     if (!code) return;
     const run = async (force) => {
         try {
             const res = await fbFns.httpsCallable('recoverByCode')({ code, force });
             if (res?.data?.recovered) {
+                if (!res.data.customToken) throw new Error('RECOVERY_TOKEN_MISSING');
+                const signedIn = await fbAuth.signInWithCustomToken(res.data.customToken);
+                const recoveredUid = signedIn?.user?.uid || fbAuth.currentUser?.uid;
+                if (!recoveredUid) throw new Error('RECOVERY_SIGN_IN_FAILED');
+                const bindingKind = requiredBindingKind();
+                const previousBinding = load(AUTH_BINDING_KEY, null);
+                if (bindingKind && previousBinding?.kind === bindingKind) {
+                    // redeemRecoveryCode가 임시 UID의 claim도 원래 UID로 함께 옮겼다.
+                    save(AUTH_BINDING_KEY, { uid: recoveredUid, kind: bindingKind });
+                } else {
+                    // 자격증명이 없던 비정상 경로라면 다음 부팅에서 다시 결속을 시도한다.
+                    try { LS.removeItem(AUTH_BINDING_KEY); } catch (_) {}
+                }
+                myUid = recoveredUid;
                 if (res.data.name) { state.name = res.data.name; save('sb_name', res.data.name); }
                 toast('Restored! Reloading…');
                 setTimeout(() => location.reload(), 1000);
@@ -1816,7 +1987,7 @@ async function recoverFromCode() {
     run(false);
 }
 
-// deleteMyData — 서버 유저 데이터(닉네임·점수·잔액·기기ID) + auth 계정 삭제.
+// deleteMyData — 서버 유저 데이터(닉네임·점수·잔액·복구 claim) + auth 계정 삭제.
 // Apple 5.1.1(v) / Play Data Safety "데이터 삭제" 경로. 파괴적이라 confirm 후에만.
 // 성공하면 로컬 캐시도 비우고 새로 시작한다.
 async function deleteMyData() {
@@ -1826,6 +1997,7 @@ async function deleteMyData() {
         const uid = await getUid();
         if (!uid) { toast('Cannot delete right now'); return; }
         await fbFns.httpsCallable('deleteMyData')();
+        try { await fbAuth.signOut(); } catch (_) {}
         try { LS.clear(); } catch (_) {}
         toast('Deleted. Reloading…');
         setTimeout(() => location.reload(), 1000);
@@ -1940,7 +2112,7 @@ function estimateRunCoins(score, pickupCoins, elapsedSeconds) {
     return Number.isFinite(remaining) ? Math.min(base, Math.max(0, remaining)) : base;
 }
 let economyOnline = false; // 부팅 reconcile 성공 여부. false 면 소비 차단(캐시 읽기전용).
-let _economyRetryArmed = false; // 늦게 도착한 인증에 대한 재부팅 리스너 1회만 등록.
+let _economyRetryTimer = null;  // 복구 자격증명/네트워크가 늦으면 전체 bootstrap 재시도.
 let _economyBooting = false;    // bootEconomy 중복 실행 가드.
 
 // 단일 reconcile 지점. 어떤 핸들러 응답이든 여기서 state 에 반영 → refreshHUD + persist(cache).
@@ -2074,14 +2246,21 @@ async function flushTossPending() {
 
     // 2) 큐 재검증. verifyAndGrant 는 절대 throw 하지 않고 {ok,terminal} 반환(무음).
     const q = tossPendingLoad();
+    if (q.length && !(await ensureTossLogin({ silent: true }))) return;
+    let recoveredPurchase = false;
     for (const item of q) {
         const r = await verifyAndGrant(
             { platform: 'toss', productId: item.productId, transactionId: item.orderId },
             { silent: true });
-        if (r.ok) { await tossCompleteOrder(item.orderId); tossPendingRemove(item.orderId); }
+        if (r.ok) {
+            await tossCompleteOrder(item.orderId);
+            tossPendingRemove(item.orderId);
+            recoveredPurchase = true;
+        }
         else if (r.terminal) { tossPendingRemove(item.orderId); }
         // 트랜지언트 → 유지(다음 부팅 재시도)
     }
+    if (recoveredPurchase) await promptRecoveryCodeAfterPurchase();
 }
 
 // 획득 콜 공통 래퍼: 서버 호출 → applyServerBalance(up-only). 오프라인/전송실패 시 큐잉.
@@ -2109,17 +2288,17 @@ async function bootEconomy() {
     if (!lbAvailable || !fbFns || !fbAuth) { economyOnline = false; return; }
     _economyBooting = true;
     try {
-        // whenAuthReady 는 8s 타임아웃으로 null 을 확정할 수 있다(느린 콜드 인증). 그 경우에도
-        // 인증은 뒤늦게 완료될 수 있으므로 currentUser 로 한 번 더 확인하고, 그래도 없으면
-        // onAuthStateChanged 로 인증이 도착하면 재부팅한다(앱을 오프라인으로 켰다가 온라인 전환도 커버).
-        let uid = null;
-        try { uid = await whenAuthReady; } catch (e) { uid = null; }
-        if (!uid && fbAuth.currentUser) uid = fbAuth.currentUser.uid;
+        // null은 임시 UID가 있다는 뜻일 수도 있다. currentUser로 폴백하면 그 UID에 신규
+        // economy 문서가 생겨 복구 경합이 재발하므로 전체 bootstrap을 나중에 다시 수행한다.
+        const uid = await getUid();
         if (!uid) {
             economyOnline = false;
-            if (!_economyRetryArmed) {
-                _economyRetryArmed = true;
-                fbAuth.onAuthStateChanged((user) => { if (user && !economyOnline) bootEconomy(); });
+            if (!_economyRetryTimer) {
+                _economyRetryTimer = setTimeout(async () => {
+                    _economyRetryTimer = null;
+                    await restartAuthBootstrap();
+                    if (!economyOnline) bootEconomy();
+                }, 5000);
             }
             return;
         }
@@ -2669,6 +2848,7 @@ function wire() {
     ensureMissions();
     renderPowerupRow();
     updateBadges();
+    if (platform === 'toss') void loadTossProductCatalog();
 
     // Menu / settings buttons get haptic + throttle via onTap. (플레이북 30 §7)
     onTap($('coins-pill'), () => openShop('store'));

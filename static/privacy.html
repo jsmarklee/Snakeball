@@ -23,7 +23,7 @@
 <body>
 <main>
   <h1>Balldozer — Privacy Policy</h1>
-  <p class="updated">Last updated: July 28, 2026</p>
+  <p class="updated">Last updated: September 4, 2026</p>
 
   <p>Balldozer (“the app”, “the game”) is developed and operated by <strong>Hodgepodge Studio</strong>
   (“we”, “us”). This policy explains what data the game collects and how it is used. We collect only the
@@ -35,9 +35,16 @@
   <h3>Automatically, when you play</h3>
   <ul>
     <li><strong>Anonymous account ID</strong> — Firebase Authentication creates a random user ID so your
-      progress can be saved on our servers. We do not ask for your name, email address, or phone number.</li>
-    <li><strong>Device-stable identifier</strong> — your Apple Vendor ID (IDFV) or Android ID, used only so
-      you can recover your account if you reinstall the game on the same device.</li>
+      progress can be saved on our servers. Outside the Apps in Toss purchase flow, we do not ask for your
+      name, email address, or phone number.</li>
+    <li><strong>Apps in Toss login identifier</strong> — before an Apps in Toss purchase, Toss asks for your
+      consent and returns your name plus an app-specific user key. We discard the name and OAuth access and
+      refresh tokens immediately after the server exchange, and retain only the user key linked to your
+      anonymous account so purchases can be verified and restored. We do not request your Toss email,
+      phone number, gender, birthday, nationality, or CI.</li>
+    <li><strong>Recovery identifier</strong> — a random app-specific value stored in iOS Keychain or Android
+      backup storage, used only to reconnect this game to the same anonymous account after reinstall or
+      device transfer. It is not your Apple Vendor ID, Android ID, advertising ID, or hardware ID.</li>
     <li><strong>Game data</strong> — coins, gems, owned ball skins, power-ups, daily-reward streak, mission
       progress, best score, and your settings (sound, music, haptics).</li>
     <li><strong>IP address</strong> — automatically logged by Firebase, and by AdMob where ads are shown,
@@ -69,7 +76,7 @@
   <ul>
     <li>Run the game — save your progress, currencies, and unlocks across sessions and devices</li>
     <li>Operate the global leaderboard, daily rewards, and missions</li>
-    <li>Verify in-app purchases and grant the corresponding items</li>
+    <li>Link Apps in Toss login to the anonymous account, verify purchases, and grant the corresponding items</li>
     <li>Show optional rewarded video ads and grant their rewards</li>
     <li>Prevent fraud, cheating, and abuse (including score validation and purchase-replay protection)</li>
   </ul>
@@ -93,7 +100,7 @@
   required by law.</p>
 
   <h2>5. Data retention</h2>
-  <p>We keep your account data for as long as you keep using the game. If you delete your data (see
+  <p>We keep your account data, including an Apps in Toss user key when linked, for as long as you keep using the game. If you delete your data (see
   section 6) it is removed from our systems within 30 days. Anti-fraud records such as processed transaction
   identifiers may be kept longer, without profile data attached, to prevent purchase replay.</p>
 

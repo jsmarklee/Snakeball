@@ -1,5 +1,7 @@
 # CLAUDE.md — Snakeball Project Guide
 
+공통 작업 방식은 사용자 전역 지침을 따른다. 아래 기능·기술·보호 규칙은 유지하며, 상세 절차는 필요할 때만 [공통 정본](../../LessonLearned/AI_ENGINEERING_WORKFLOW.md)의 관련 절을 읽는다.
+
 ## PROJECT OVERVIEW
 
 Snakeball — a simple, addictive casual 3D endless runner. Roll a growing ball of
@@ -184,8 +186,9 @@ functions 는 바뀐 것만: `firebase deploy --only functions:이름1,functions
 ---
 
 ## WORKFLOW RULES
-- After changing `index.html`, run `npm run sync:public` (or `deploy:web`) so the
-  hosted copy that iOS/Android load stays in sync.
+- After changing `index.html`, run `npm run sync:public` to keep the local hosting
+  artifact in sync. Production delivery via `deploy:web` is separate: check automatic
+  deployment effects and current deployment authorization before running it.
 - Keep all `@apps-in-toss` calls inside `if (platform === 'toss')` + dynamic
   `import()` so the raw web/iOS/Android path never touches the SDK.
 - Korean comments/docs OK; code in English.

@@ -23,7 +23,7 @@
 
 | 목적 | 문서 |
 | --- | --- |
-| 플레이 실험 이력과 현재 우선순위 | [정량 플레이 기록](../POLISH_LOG.md). 이 Mac의 주 체크아웃 작업본 `docs/FUN-AB-NEXT.md`에 이후 실험이 있다. [상위 Game 폴더의 12월 10일 이후 개선 우선순위와 플레이 원칙](../../HANDOFF-2026-12-08.md#2026-12-10-이후-게임-개선-우선순위) |
+| 플레이 실험 이력과 현재 우선순위 | [정량 플레이 기록](../POLISH_LOG.md). 이 Mac의 주 체크아웃 작업본 `docs/FUN-AB-NEXT.md`에 이후 실험이 있다. [상위 Game 폴더의 12월 10일 이후 개선 우선순위와 플레이 원칙](../../Playtesting/HANDOFF-2026-12-08.md#2026-12-10-이후-게임-개선-우선순위) |
 | 코드 구조·런타임과 네이티브 진입점 | [프로젝트 지침](../CLAUDE.md) · [iOS](../Mobile/iOS/README.md) · [Android](../Mobile/Android/README.md) · [경제 마이그레이션 계약](economy-migration-design.md) |
 | 출시 준비와 미확인 관문 | [출시 런북](PRELAUNCH-RUNBOOK.md) · [오너 콘솔 확인 목록](../LAUNCH.md) · [과거 점검](../LAUNCH-AUDIT.md). 이 Mac의 작업본 근거는 `docs/audit/2026-09-04-release-readiness.md`에 있다. Toss 광고 [PR #24](https://github.com/jsmarklee/Snakeball/pull/24) 처리도 오너 결정 대기. |
 | 제출 문구·설문·이미지 | [4개 언어 문구](store-listing.md) · [콘솔 제출 확인](STORE_SUBMISSION.md) · [스크린샷 원본과 생성법](store-screenshots.md) · [공유 마케팅 진입점](../MARKETING.md) |

@@ -100,8 +100,10 @@ struct WebView: UIViewRepresentable {
         init(_ parent: WebView) {
             self.parent = parent
             super.init()
-            self.rewardedAdManager = RewardedAdManager(coordinator: self)
-            self.interstitialAdManager = InterstitialAdManager()
+            if nativeAdsEnabled {
+                self.rewardedAdManager = RewardedAdManager(coordinator: self)
+                self.interstitialAdManager = InterstitialAdManager()
+            }
         }
 
         private func safeEvaluateJavaScript(_ js: String) {
@@ -309,6 +311,14 @@ struct WebView: UIViewRepresentable {
 
         private func handleAd(action: String, body: [String: Any]) {
             DispatchQueue.main.async {
+                // Web currently hides every ad entry point. If stale cached JS or a future
+                // mismatch still calls the bridge, fail immediately instead of starting an
+                // ad request or leaving the JS promise waiting for its timeout.
+                guard nativeAdsEnabled else {
+                    if action == "showRewardedAd" { self.triggerRewardCallback(success: false) }
+                    else if action == "showInterstitial" { self.triggerInterstitialClosed() }
+                    return
+                }
                 guard let rootVC = self.getRootViewController() else {
                     if action == "showRewardedAd" { self.triggerRewardCallback(success: false) }
                     else { self.triggerInterstitialClosed() }
@@ -352,14 +362,37 @@ struct WebView: UIViewRepresentable {
             }
         }
 
-        // MARK: - Auth (vendor device id — used for future cloud sync)
+        // MARK: - Auth / account recovery
 
         private func handleAuth(action: String) {
-            guard action == "getDeviceId" else { return }
-            let deviceId = UIDevice.current.identifierForVendor?.uuidString ?? "unknown_ios_device"
-            let safeId = deviceId.replacingOccurrences(of: "'", with: "\\'")
-            DispatchQueue.main.async {
-                self.safeEvaluateJavaScript("window.__bridgeCallbacks('deviceId', { id: '\(safeId)' });")
+            switch action {
+            case "getRecoveryCredential":
+                do {
+                    let credential = try RecoveryCredentialStore.shared.getOrCreate()
+                    DispatchQueue.main.async {
+                        self.safeEvaluateJavaScript(
+                            "window.__bridgeCallbacks('recoveryCredential', " +
+                            "{ credential: '\(credential)', kind: 'ios_keychain_v2', credentialVersion: 2 });"
+                        )
+                    }
+                } catch {
+                    // Never substitute IDFV/a shared literal when Keychain is unavailable.
+                    DispatchQueue.main.async {
+                        self.safeEvaluateJavaScript(
+                            "window.__bridgeCallbacks('recoveryCredential', { error: 'KEYCHAIN_UNAVAILABLE' });"
+                        )
+                    }
+                }
+            case "getDeviceId":
+                // Transitional callback for an older hosted web build. The V2 web build never
+                // asks for this after the modern callback is supported.
+                let deviceId = UIDevice.current.identifierForVendor?.uuidString ?? ""
+                let safeId = deviceId.replacingOccurrences(of: "'", with: "\\'")
+                DispatchQueue.main.async {
+                    self.safeEvaluateJavaScript("window.__bridgeCallbacks('deviceId', { id: '\(safeId)' });")
+                }
+            default:
+                break
             }
         }
 

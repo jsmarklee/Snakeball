@@ -24,6 +24,20 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 계정 소유권 claim, 1회용 복구코드, 시도 제한은 모두 함수 전용이다.
+    match /recovery_claims/{id} {
+      allow read, write: if false;
+    }
+    match /recovery_codes/{id} {
+      allow read, write: if false;
+    }
+    match /recovery_rate_limits/{uid} {
+      allow read, write: if false;
+    }
+    match /account_deletion_jobs/{uid} {
+      allow read, write: if false;
+    }
+
     // 유저 데이터: 본인만 읽기. 화이트리스트 필드만 생성/수정 가능.
     // ⚠️ name/bestScore는 화이트리스트에서 제외 — 둘 다 서버 권위 필드다 (플레이북 §5).
     //   - name: setName 함수가 blocklist+길이로 모더레이션한다. 룰로 직접 쓰게 두면

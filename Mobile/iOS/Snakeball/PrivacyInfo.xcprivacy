@@ -5,7 +5,7 @@
 
   What the app actually collects, and why each entry below exists:
     NSPrivacyCollectedDataTypeUserID          anonymous Firebase uid
-    NSPrivacyCollectedDataTypeDeviceID        IDFV, sent only to recoverAccount
+    NSPrivacyCollectedDataTypeDeviceID        random app-specific recovery identifier
     NSPrivacyCollectedDataTypeGameplayContent coins/gems/skins/missions/bestScore
     NSPrivacyCollectedDataTypePurchaseHistory IAP receipts + processed-transaction ledger
   All of these live on the SAME users/{uid} document, so every one is Linked=true.
@@ -14,8 +14,9 @@
   NSPrivacyTracking=false in this very file.)
 
   NSPrivacyTracking stays false: the app never requests App Tracking Transparency, never
-  reads the IDFA, and the IDFV goes to our own backend only — never to AdMob. Ads are
-  therefore non-personalized.
+  reads the IDFA, and the random recovery identifier goes to our own backend only — never to AdMob.
+  Ads are disabled for the v1 launch; a later rewarded-ad release must remain non-personalized and
+  re-check this manifest and the published policy before submission.
 
   Why this matters even though Apple only validates the accessed-API section at upload:
   Xcode's generated privacy report is what you consult when filling the App Store Connect

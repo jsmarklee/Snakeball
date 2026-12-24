@@ -1,6 +1,6 @@
 # Snakeball — 출시 직전 런북 (2026-07-11 패스)
 
-대상: **iOS · Android + Toss(코드만 완성, 실기기 E2E 전 제출 비활성)**.
+대상: **iOS · Android + Toss(공통 Firebase 서버 배포 완료, 실기기 E2E 전 제출 비활성)**.
 이 패스에서 **코드로 끝낸 것**과 **형 손이 필요한 것**, 그리고 **배포 순서(순서 틀리면 기존
 유저 잔액이 날아감)**를 정리한다. 상위 콘솔 체크리스트는 `LAUNCH.md` 참조(중복 최소화).
 
@@ -54,12 +54,14 @@
 
 ---
 
-## 1. ✅ 이 패스에서 코드로 끝낸 것 (배포/치환 대기)
+## 1. ✅ 이 패스에서 코드로 끝낸 것 (2026-09-05 서버·Rules·Hosting 배포 완료)
 
 **경제 import 하드닝 (`functions/coinSystem.js`)**
 - FC2 정합: 임포트에서 `max(existingCoins,…)` 제거 → `min(client, cap)`. (이미-소비 IAP 코인
   재발행 + cap 우회 차단. 이번 배포엔 잠복이나 latent 결함 제거.)
 - `import_cap_gems` 300 → 120 (레거시 계정당 1회 무료 젬 민팅 여지 축소).
+- 신규 계정만 시작 젬 5개(첫 부활 1회)를 지급. 이미 존재하거나 경제 초기화가 끝난 계정에는
+  소급 지급하지 않고, Toss 로그인 전용 bootstrap 문서만 신규 계정으로 인정한다.
 
 **Toss IAP — 클라이언트 (`index.html`)**
 - `createOneTimePurchaseOrder` 흐름: `processProductGrant` 는 orderId 를 **charge 전
@@ -80,9 +82,9 @@
 - `already_processed` early-return 이 **원장에 저장된 grant** 반환(클라 주장 echo 금지).
 
 **privacy/terms (`static/privacy.html`, `static/terms.html`)**
-- 플레이스홀더 템플릿 생성(앱이 실제 수집하는 항목 기재). `LEGAL` 을 앱 도메인
+- 현재 수집·복구·결제 흐름을 반영한 실제 문구로 작성. `LEGAL` 을 앱 도메인
   (`snakeball-game.web.app/privacy.html·terms.html`)으로 리포인트 → `sync:public` 배포처와 일치.
-- ⚠️ **내용은 플레이스홀더** — 스토어 제출 전 실제 문구로 교체 필수(심사 게이트).
+- 2026-09-04 검증: 두 공개 URL 모두 HTTP 200. 수집 항목이 바뀌면 스토어 선언과 함께 갱신.
 
 **빌드 검증**: functions 3파일 `node --check` OK, index.html 모듈 2개 syntax OK,
 `vite build`(build:web) OK, Toss 회귀가드(processProductGrant 내부 무네트워크) 통과.
@@ -117,14 +119,21 @@
 `coins.5000` / `coins.30000` / `gems.small` / `gems.big` 를 ASC · Play Console 에 정확히 등록.
 (Toss 는 위 표대로 `ait.xxx` 자동생성 SKU 를 매핑.)
 
-### AdMob — **rewarded 실 ID 는 이미 코드에 배선됨** (iOS/Android `ca-app-pub-1020671244071695/…`)
-남은 형 작업 = **testDeviceIds 채우기**(계정 정지 방지, internal-test QA 전 필수):
+### AdMob — **출시 빌드에서 완전 OFF**
+
+SDK와 rewarded 실 ID는 나중에 켤 수 있게 배선만 남겨놨다. 현재는 웹
+`ADS_ENABLED=false`, iOS `nativeAdsEnabled=false`, Android `NATIVE_ADS_ENABLED=false`라
+네이티브 SDK 초기화·광고 선로드·요청이 없다. 구버전 웹 캐시가 브리지를 호출해도
+즉시 실패 콜백을 보낸다. Android는 라이브러리가 자동으로 합치는
+`MobileAdsInitProvider`와 AD_ID/AdServices 권한도 출시 매니페스트에서 제거한다.
+
+나중에 광고를 켜기 전 **testDeviceIds 채우기**(계정 정지 방지, internal-test QA 전 필수):
 | 값 | 넣는 곳 |
 |---|---|
 | iOS 테스트기기 해시 | `Mobile/iOS/Snakeball/SnakeballApp.swift` `testDeviceIdentifiers` 배열 |
 | Android 테스트기기 해시 | `Mobile/Android/app/.../MainActivity.kt` `testDeviceIds` 리스트 |
-> 해시는 기기에서 앱 첫 실행 시 Xcode 콘솔 / logcat 에 SDK 가 출력. internal-test 빌드는
-> DEBUG=false 라 실광고를 요청 → **본인 기기 등록 없이 실광고 노출 시 계정 정지 위험**
+> 해시는 광고를 켠 개발 빌드의 Xcode 콘솔 / logcat 에 SDK 가 출력. internal-test 빌드는
+> DEBUG=false 라, **광고 플래그를 켜기 전** 본인 기기를 등록해야 실광고 노출·계정 정지를 막을 수 있다.
 > (포트폴리오 공유 퍼블리셔라 1게임 사고 = 전 게임 광고 수익 0). LAUNCH.md §E 참조.
 > iOS interstitial 은 아직 테스트 ID(ADS_ENABLED=false 라 무영향 — 켤 때 교체).
 
@@ -135,8 +144,15 @@ Game Center / Play Games 리더보드, iOS 프로비저닝, Android 키스토어
 
 ## 3. 🟡 배포 후 광고 켜기 (별도 게이트)
 
-`index.html` `const ADS_ENABLED = false` — **실기기 부활+더블코인 E2E 통과 후에만** true 로.
-- adReward 콜백 별칭(`__bridgeCallbacks('adReward',…)`)은 이미 배선됨(웹 배포만으로 양 플랫폼 수정).
+**실기기 부활+더블코인 E2E 통과 후에만** 아래 3개를 함께 true 로 바꾸고
+새 네이티브 빌드를 배포한다.
+
+- `index.html`: `ADS_ENABLED`
+- `Mobile/iOS/Snakeball/SnakeballApp.swift`: `nativeAdsEnabled`
+- `Mobile/Android/.../MainActivity.kt`: `NATIVE_ADS_ENABLED`
+
+- adReward 콜백 별칭(`__bridgeCallbacks('adReward',…)`)은 이미 배선됨. 다만 네이티브
+  플래그도 꺼져 있으므로 광고 활성화는 웹 배포만으로 되지 않고 새 앱 빌드가 필요하다.
 - 켜기 전 확인: 실기기에서 광고 끝까지 시청 → 부활/더블코인 실지급, dismiss-후-보상 레이스 OK.
 
 ---

@@ -9,18 +9,34 @@
  */
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { defineSecret } = require("firebase-functions/params");
-const crypto = require("crypto");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const { checkBlocklist } = require("./blocklist");
-const { verifyAndFulfill } = require("./iapVerification");
+const { verifyAndFulfill, restorePEM, httpsRequestWithMtls } = require("./iapVerification");
 const coin = require("./coinSystem");
 const { deleteUserSessions } = require("./deleteSessions");
+const {
+  collectAccountFamilyUids,
+  deleteAccountFamily,
+  markAccountDeleting,
+} = require("./accountDeletion");
+const {
+  RecoveryError,
+  createAccountRecoveryService,
+  isAccountInactive,
+} = require("./accountRecovery");
 
 initializeApp();
 const db = getFirestore();
+const accountRecovery = createAccountRecoveryService({ db, auth: getAuth(), FieldValue });
+
+function throwRecoveryError(error) {
+  if (error instanceof RecoveryError) throw new HttpsError(error.code, error.message);
+  throw error;
+}
 
 // MinefieldSweeper와 동일 리전 (한국 사용자/Toss 대상).
 const REGION = "asia-northeast3";
@@ -44,6 +60,90 @@ const tossIapApiKey = defineSecret("TOSS_IAP_API_KEY");
 const tossIapBaseUrl = defineSecret("TOSS_IAP_BASE_URL");
 const tossMtlsCert = defineSecret("TOSS_MTLS_CERT");
 const tossMtlsKey = defineSecret("TOSS_MTLS_KEY");
+
+/** Parse the common Apps in Toss response envelope without logging tokens or PII. */
+function parseTossSuccess(response, operation) {
+  if (!response || response.status < 200 || response.status >= 300) {
+    throw new Error(`${operation}_HTTP_${response?.status || "ERROR"}`);
+  }
+  let data;
+  try {
+    data = JSON.parse(response.text);
+  } catch (_error) {
+    throw new Error(`${operation}_INVALID_JSON`);
+  }
+  if (data.resultType !== "SUCCESS" || !data.success) {
+    throw new Error(`${operation}_FAILED`);
+  }
+  return data.success;
+}
+
+/**
+ * Exchange a one-time Toss authorization code on the server and retain only the
+ * app-scoped userKey. Access/refresh tokens and the mandatory name field are discarded.
+ */
+exports.linkTossLogin = onCall(
+  {
+    region: REGION,
+    secrets: [tossIapBaseUrl, tossMtlsCert, tossMtlsKey],
+  },
+  async (request) => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
+    const { authorizationCode, referrer } = request.data || {};
+    if (typeof authorizationCode !== "string" || authorizationCode.length < 8 || authorizationCode.length > 4096) {
+      throw new HttpsError("invalid-argument", "유효한 Toss 인가 코드가 필요합니다.");
+    }
+    if (referrer !== "DEFAULT" && referrer !== "SANDBOX") {
+      throw new HttpsError("invalid-argument", "유효한 Toss 로그인 환경이 필요합니다.");
+    }
+
+    const baseUrl = (tossIapBaseUrl.value() || "").replace(/\/$/, "");
+    const cert = restorePEM(tossMtlsCert.value());
+    const key = restorePEM(tossMtlsKey.value());
+    if (!baseUrl || !cert || !key) {
+      throw new HttpsError("failed-precondition", "Toss 서버 인증 설정이 완료되지 않았습니다.");
+    }
+
+    try {
+      const tokenResponse = await httpsRequestWithMtls(
+        `${baseUrl}/api-partner/v1/apps-in-toss/user/oauth2/generate-token`,
+        { method: "POST", body: { authorizationCode, referrer } },
+        cert,
+        key
+      );
+      const token = parseTossSuccess(tokenResponse, "TOSS_LOGIN_TOKEN");
+      if (typeof token.accessToken !== "string" || token.accessToken.length < 16) {
+        throw new Error("TOSS_LOGIN_TOKEN_MISSING");
+      }
+
+      const profileResponse = await httpsRequestWithMtls(
+        `${baseUrl}/api-partner/v1/apps-in-toss/user/oauth2/login-me`,
+        { method: "GET", headers: { Authorization: `Bearer ${token.accessToken}` } },
+        cert,
+        key
+      );
+      const profile = parseTossSuccess(profileResponse, "TOSS_LOGIN_PROFILE");
+      if (profile.userKey === undefined || profile.userKey === null || String(profile.userKey).length > 64) {
+        throw new Error("TOSS_LOGIN_USER_KEY_MISSING");
+      }
+
+      const resolved = await accountRecovery.resolveCredential({
+        currentUid: request.auth.uid,
+        kind: "toss_user_v1",
+        credential: String(profile.userKey),
+      });
+      await db.collection("users").doc(resolved.ownerUid).set({
+        tossUserKey: String(profile.userKey),
+        tossLoginLinkedAt: FieldValue.serverTimestamp(),
+      }, { merge: true });
+      return { linked: true, customToken: resolved.customToken };
+    } catch (error) {
+      if (error instanceof RecoveryError) throwRecoveryError(error);
+      console.error("linkTossLogin failed:", error.message);
+      throw new HttpsError("permission-denied", "Toss 로그인 연동에 실패했습니다.");
+    }
+  }
+);
 
 // ─── 안티치트 상수 ────────────────────────────────────────────
 //
@@ -402,34 +502,38 @@ exports.setName = onCall({ region: REGION }, async (request) => {
   return { name };
 });
 
-// ─── 계정 복구 (stableId 자동 + 복구 코드 수동) ─────────────────
-// 익명 게임이라 진행이 기기에 묶인다. 새 기기/재설치에서 리더보드 신원
-// (users/{uid}: name/bestScore)을 되살리는 경로. (플레이북 20 §1, 21 §2)
-// ⚠️ Snakeball 코인/젬은 localStorage(기기-로컬)라 이 경로로 복구되지 않는다 —
-//    리더보드 신원/이름/최고점만 이전한다. 클라우드 세이브 도입 시 경제도 함께.
+// ─── 계정 복구 V2 (claim → 원래 Firebase UID 로그인) ─────────────
+// 계정 문서를 새 익명 UID로 clone하지 않는다. 네이티브/Toss 자격증명이나 1회용
+// 복구코드가 가리키는 원래 UID의 Firebase Custom Token을 발급하고, 클라이언트가
+// signInWithCustomToken()으로 같은 UID에 재로그인한다. 따라서 users/리더보드/IAP 원장을
+// 이동하거나 tombstone chain을 만들 필요가 없다.
 
-// 0/O/1/I/L 제외(필기 혼동 방지). 31^8 ≈ 8.5e11 엔트로피 → 무차별 대입 비현실적.
-const RECOVERY_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
-
-function generateRecoveryCodeString() {
-  let s = "SNB-";
-  for (let i = 0; i < 4; i++) s += RECOVERY_ALPHABET[crypto.randomInt(RECOVERY_ALPHABET.length)];
-  s += "-";
-  for (let i = 0; i < 4; i++) s += RECOVERY_ALPHABET[crypto.randomInt(RECOVERY_ALPHABET.length)];
-  return s;
-}
-
-function normalizeRecoveryCode(code) {
-  if (typeof code !== "string") return "";
-  return code.toUpperCase().replace(/\s+/g, "").replace(/[^A-Z0-9-]/g, "");
-}
-
-/** migrated_to 가 찍힌 tombstone doc으로의 모든 grant/score/이름 op를 막는다. */
+/** 이전 clone 구조의 tombstone/superseded 문서로 모든 grant/score/이름 op를 막는다. */
 function assertNotMigrated(data) {
-  if (data && data.migrated_to) {
+  if (isAccountInactive(data)) {
     throw new HttpsError("failed-precondition", "ACCOUNT_MIGRATED");
   }
 }
+
+/** 플랫폼 비밀을 원래 Firebase UID에 결속/해결한다. */
+exports.resolveAccountCredential = onCall({ region: REGION }, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
+  const { kind, credential } = request.data || {};
+  try {
+    const result = await accountRecovery.resolveCredential({
+      currentUid: request.auth.uid,
+      kind,
+      credential,
+    });
+    return {
+      resolved: true,
+      customToken: result.customToken,
+      newlyBound: result.newlyBound,
+    };
+  } catch (error) {
+    throwRecoveryError(error);
+  }
+});
 
 /**
  * generateRecoveryCode — 호출자의 복구 코드 발급(이미 있으면 그대로 반환).
@@ -437,130 +541,53 @@ function assertNotMigrated(data) {
  */
 exports.generateRecoveryCode = onCall({ region: REGION }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
-  const uid = request.auth.uid;
-  const ref = db.collection("users").doc(uid);
-  const doc = await ref.get();
-  const data = doc.exists ? doc.data() : null;
-  assertNotMigrated(data || {});
-  if (data && data.recoveryCode) return { code: data.recoveryCode };
-
-  // 충돌 시 재시도(거의 발생 안 함).
-  let attempts = 0;
-  while (attempts < 8) {
-    const candidate = generateRecoveryCodeString();
-    const taken = await db.collection("users").where("recoveryCode", "==", candidate).limit(1).get();
-    if (taken.empty) {
-      await ref.set(
-        { recoveryCode: candidate, createdAt: data?.createdAt || FieldValue.serverTimestamp() },
-        { merge: true }
-      );
-      return { code: candidate };
-    }
-    attempts++;
+  try {
+    return await accountRecovery.issueRecoveryCode({ uid: request.auth.uid });
+  } catch (error) {
+    throwRecoveryError(error);
   }
-  throw new HttpsError("internal", "코드 생성에 실패했습니다. 다시 시도해주세요.");
 });
 
 /**
- * recoverByCode — 다른 기기에서 발급한 코드로 소스 계정을 현재 익명 uid로 이전.
- * 입력: { code, force? }. 이미 데이터가 있으면 force=true 필요(클라가 파괴적 확인 후).
- * 소스는 migrated_to 스탬프 + recoveryCode 삭제로 잠근다(복제 방지). 반환: { recovered, name, bestScore }.
+ * recoverByCode — 1회용 코드로 원래 Firebase UID의 Custom Token을 발급한다.
+ * 계정 데이터는 이동/복제하지 않는다. 동일 코드 동시 호출은 하나만 성공한다.
  */
 exports.recoverByCode = onCall({ region: REGION }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
   const { code, force } = request.data || {};
-  const normalized = normalizeRecoveryCode(code);
-  if (!normalized || !/^SNB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(normalized)) {
-    throw new HttpsError("invalid-argument", "복구 코드 형식이 올바르지 않습니다.");
-  }
-
-  const snap = await db.collection("users").where("recoveryCode", "==", normalized).limit(1).get();
-  if (snap.empty) throw new HttpsError("not-found", "복구 코드를 찾을 수 없습니다.");
-  const sourceDoc = snap.docs[0];
-  const targetUid = sourceDoc.id;
-  const uid = request.auth.uid;
-  if (targetUid === uid) throw new HttpsError("failed-precondition", "SELF_RECOVERY_CODE");
-
-  const userRef = db.collection("users").doc(uid);
-  const currentDoc = await userRef.get();
-  if (currentDoc.exists && !force) throw new HttpsError("already-exists", "EXISTING_DATA");
-
-  const cloned = { ...sourceDoc.data() };
-  cloned.clonedFrom = targetUid;
-  // 목적지의 stableId(=이 기기)를 유지.
-  if (currentDoc.exists && currentDoc.data().stableId) cloned.stableId = currentDoc.data().stableId;
-  else delete cloned.stableId;
-  delete cloned.migrated_to;
-  delete cloned.migrated_at;
-  delete cloned.recoveryCode; // 1회성 — 새 기기에서 재발급 가능.
-
-  await db.runTransaction(async (t) => {
-    t.set(userRef, cloned);
-    t.update(sourceDoc.ref, {
-      migrated_to: uid,
-      migrated_at: FieldValue.serverTimestamp(),
-      recoveryCode: FieldValue.delete(),
+  try {
+    return await accountRecovery.redeemRecoveryCode({
+      currentUid: request.auth.uid,
+      code,
+      force: !!force,
     });
-  });
-
-  return { recovered: true, name: cloned.name || null, bestScore: cloned.bestScore || 0 };
+  } catch (error) {
+    throwRecoveryError(error);
+  }
 });
 
 /**
- * recoverAccount — 콜드스타트마다 stableId로 같은-기기 재설치 자동 복구.
- * 입력: { stableId }(iOS identifierForVendor / Android ANDROID_ID).
- * ⚠️ 같은-기기 경로는 소스에 migrated_to를 찍지 않는다 — 식별자(stableId/recoveryCode)만
- *    소스에서 제거해 stableId를 정확히 한 doc만 소유하게 한다. 안 그러면 재설치가
- *    tombstone된 소스를 만나 신규계정으로 라우팅돼 진행을 잃는다. (플레이북 21 §2 M4)
+ * recoverAccount — 구형 build의 안전한 호환 shim. 더는 문서를 clone하지 않는다.
+ * 구형 클라이언트는 customToken을 소비하지 못해 자동 복구는 못 하지만 계정도 복제하지 않는다.
  */
 exports.recoverAccount = onCall({ region: REGION }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
-  const uid = request.auth.uid;
   const { stableId } = request.data || {};
-  if (!stableId || typeof stableId !== "string" || stableId.length < 8) {
-    throw new HttpsError("invalid-argument", "stableId가 필요합니다.");
-  }
-
-  const userRef = db.collection("users").doc(uid);
-  const currentDoc = await userRef.get();
-  if (currentDoc.exists) {
-    if (!currentDoc.data().stableId) await userRef.set({ stableId }, { merge: true });
-    return { recovered: false, alreadyHadData: true };
-  }
-
-  const snap = await db.collection("users").where("stableId", "==", stableId).limit(1).get();
-  if (snap.empty) {
-    await userRef.set({ stableId, createdAt: FieldValue.serverTimestamp() }, { merge: true });
-    return { recovered: false, alreadyHadData: false };
-  }
-
-  const sourceDoc = snap.docs[0];
-  const sourceData = sourceDoc.data();
-  if (sourceData.migrated_to) {
-    // 소스가 코드로 다른 곳에 이전됨 — 새 계정으로 취급.
-    await userRef.set({ stableId, createdAt: FieldValue.serverTimestamp() }, { merge: true });
-    return { recovered: false, sourceLocked: true };
-  }
-
-  const cloned = { ...sourceData };
-  cloned.stableId = stableId;
-  cloned.clonedFrom = sourceDoc.id;
-  delete cloned.migrated_to;
-  delete cloned.migrated_at;
-  delete cloned.recoveryCode;
-
-  await db.runTransaction(async (t) => {
-    t.set(userRef, cloned);
-    // 같은-기기: tombstone 금지. 식별자만 제거해 stableId 단일 소유 + 재설치 멱등.
-    t.update(sourceDoc.ref, {
-      stableId: FieldValue.delete(),
-      recoveryCode: FieldValue.delete(),
-      superseded_by: uid,
-      superseded_at: FieldValue.serverTimestamp(),
+  try {
+    const result = await accountRecovery.resolveCredential({
+      currentUid: request.auth.uid,
+      kind: "legacy_stable_v1",
+      credential: stableId,
     });
-  });
-
-  return { recovered: true, name: cloned.name || null, bestScore: cloned.bestScore || 0 };
+    return {
+      recovered: false,
+      upgradeRequired: !!result.customToken,
+      customToken: result.customToken,
+      newlyBound: result.newlyBound,
+    };
+  } catch (error) {
+    throwRecoveryError(error);
+  }
 });
 
 // ─── 크로스프로모 설치 보상 (서버 검증, 평생 상한) ─────────────
@@ -747,55 +774,103 @@ exports.claimMission = onCall({ region: REGION }, async (request) => {
 
 // ─── 유저 데이터 삭제 (Apple 5.1.1(v) / Play Data Safety) ───────
 //
-// 익명 auth라 법적 의무는 아니나, stableId(IDFV/ANDROID_ID)·닉네임·점수·잔액을
+// 익명 auth라 법적 의무는 아니나, 복구 자격증명·닉네임·점수·잔액을
 // 서버에 저장하므로 리뷰어 재량/데이터 안전 라벨 일치를 위해 삭제 경로를 제공한다.
-// users/{uid} + 리더보드 문서(global + 이번 주 weekly) + 이 uid 의 game_sessions 를
-// 지우고 auth 계정을 삭제한다.
-// ⚠️ game_sessions 는 doc id 가 auto-id 라 uid 필드로 쿼리해서 지워야 하고, 배치 500
-//    상한 때문에 페이지 루프가 필요하다(deleteSessions.js). 이걸 빼먹으면
-//    static/privacy.html §5(Data retention) 과 양대 스토어 데이터 안전 신고("삭제 요청 시 30일 내
-//    제거")가 사실과 달라진다 — 2026-08 이전 버전의 실제 버그였다.
-// ⚠️ 과거 주차 weekly 문서와 processed_transactions(멱등 원장)는 남긴다 —
-//    전자는 컬렉션명이 주차별이라 일괄 조회가 비싸고, 후자는 영수증 재사용 방지에
-//    필요(개인식별정보 없음).
+// 구형 복구에서 생긴 모든 이전 UID까지 계보로 찾고, 모든 주차 리더보드·세션·claim·Auth를
+// 지운다. 거래 원장은 재사용 방지용으로 남기되 uid를 제거한다. 중간 실패 시 작업 문서를
+// scheduled cleanup이 재시도하므로 일부만 지운 채 영구 중단되지 않는다.
 exports.deleteMyData = onCall({ region: REGION }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "인증이 필요합니다.");
   const uid = request.auth.uid;
-
-  const batch = db.batch();
-  batch.delete(db.collection("users").doc(uid));
-  batch.delete(db.collection("leaderboard_global").doc(uid));
-  batch.delete(db.collection(`leaderboard_weekly_${isoWeekKeyKST()}`).doc(uid));
-  await batch.commit();
-
-  // game_sessions 스윕 — 반드시 위 배치 커밋 "다음"에 돈다. 스윕이 실패해도 개인정보가
-  // 담긴 users/리더보드 문서는 이미 지워진 상태여야 하기 때문이다. 스윕 실패는 요청
-  // 전체를 실패시키지 않고 로그만 남긴다(헬퍼가 멱등이라 재실행해도 안전).
-  let sessions = { deleted: 0, truncated: false };
+  const jobRef = db.collection("account_deletion_jobs").doc(uid);
+  let uids;
   try {
-    sessions = await deleteUserSessions(db, uid);
-    if (sessions.truncated) {
-      // 상한(10,000건)에 걸린 극단 케이스. 곧 auth 계정이 지워져 같은 uid 로는 재호출이
-      // 불가능하니, 운영자가 콘솔에서 마무리할 수 있도록 uid 를 남긴다.
-      console.error(
-        `deleteMyData: game_sessions sweep truncated for uid=${uid} (deleted=${sessions.deleted}) — finish manually`
-      );
+    const existingJob = await jobRef.get();
+    if (existingJob.exists && Array.isArray(existingJob.data()?.uids)) {
+      uids = existingJob.data().uids;
+    } else {
+      uids = await collectAccountFamilyUids(db, uid);
+      await jobRef.set({
+        uids,
+        status: "pending",
+        attempts: 0,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
     }
-  } catch (e) {
-    console.error("deleteMyData: game_sessions sweep failed:", e.message);
+    await markAccountDeleting(db, uids, FieldValue);
+    const result = await deleteAccountFamily({
+      db,
+      auth: getAuth(),
+      FieldValue,
+      accountRecovery,
+      deleteUserSessions,
+      uids,
+      primaryUid: uid,
+    });
+    try {
+      if (result.cleanupPending) {
+        await jobRef.set({ status: "pending", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      } else {
+        await jobRef.delete();
+      }
+    } catch (error) {
+      // Account/Auth deletion already completed. Leave the idempotent job for the scheduler,
+      // but report success so the client signs out instead of retaining a deleted session.
+      console.error(`deleteMyData: completed but could not remove job=${uid}:`, error.message);
+    }
+    return { deleted: true, ...result };
+  } catch (error) {
+    console.error(`deleteMyData failed for job=${uid}:`, error.message);
+    await jobRef.set({
+      status: "failed",
+      attempts: FieldValue.increment(1),
+      lastError: String(error.message || "UNKNOWN").slice(0, 300),
+      updatedAt: FieldValue.serverTimestamp(),
+    }, { merge: true });
+    throw new HttpsError("internal", "데이터 삭제를 처리 중입니다. 자동으로 다시 시도됩니다.");
   }
-
-  // auth 계정 삭제 — 실패해도 데이터는 이미 지워졌으므로 성공으로 처리(로그만).
-  try {
-    await getAuth().deleteUser(uid);
-  } catch (e) {
-    console.error("deleteMyData: auth.deleteUser failed:", e.message);
-  }
-
-  // 반환 shape 는 하위호환 — index.html 의 deleteMyData() 는 deleted 만 보고 나머지
-  // 필드는 무시한다. 필드 추가만 했으므로 클라이언트 변경/재배포가 필요 없다.
-  return { deleted: true, sessionsDeleted: sessions.deleted };
 });
+
+exports.cleanupAccountDeletionJobs = onSchedule(
+  { schedule: "every 24 hours", timeZone: "Asia/Seoul", region: REGION },
+  async () => {
+    const jobs = await db.collection("account_deletion_jobs")
+      .where("status", "in", ["pending", "failed"]).limit(20).get();
+    for (const job of jobs.docs) {
+      const uids = job.data()?.uids;
+      if (!Array.isArray(uids) || !uids.length) {
+        await job.ref.set({ status: "invalid", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        continue;
+      }
+      try {
+        await markAccountDeleting(db, uids, FieldValue);
+        const result = await deleteAccountFamily({
+          db,
+          auth: getAuth(),
+          FieldValue,
+          accountRecovery,
+          deleteUserSessions,
+          uids,
+          primaryUid: job.id,
+        });
+        if (result.cleanupPending) {
+          await job.ref.set({ status: "pending", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+        } else {
+          await job.ref.delete();
+        }
+      } catch (error) {
+        console.error(`cleanupAccountDeletionJobs failed for job=${job.id}:`, error.message);
+        await job.ref.set({
+          status: "failed",
+          attempts: FieldValue.increment(1),
+          lastError: String(error.message || "UNKNOWN").slice(0, 300),
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      }
+    }
+  }
+);
 
 // ─── IAP 영수증 검증 ──────────────────────────────────────────
 
@@ -867,6 +942,9 @@ exports.verifyAndFulfillPurchase = onCall(
       }
       if (msg === "ACCOUNT_MIGRATED") {
         throw new HttpsError("failed-precondition", "복구된 계정입니다. 앱을 재시작해주세요.");
+      }
+      if (msg === "TOSS_LOGIN_REQUIRED") {
+        throw new HttpsError("failed-precondition", "Toss 로그인이 필요합니다.");
       }
       if (msg === "MISSING_APP_STORE_CREDENTIALS"
         || msg === "MISSING_GOOGLE_PLAY_CREDENTIALS"
