@@ -1,0 +1,47 @@
+{
+  "chrome": "158.0.8127.108",
+  "width": 430,
+  "height": 830,
+  "results": [
+    {
+      "ref": "73837f2",
+      "kind": "mouse",
+      "observed": [
+        2,
+        1,
+        0
+      ],
+      "pageErrors": []
+    },
+    {
+      "ref": "73837f2",
+      "kind": "touch",
+      "observed": [
+        2,
+        1,
+        0
+      ],
+      "pageErrors": []
+    },
+    {
+      "ref": "3505200",
+      "kind": "mouse",
+      "observed": [
+        2,
+        1,
+        0
+      ],
+      "pageErrors": []
+    },
+    {
+      "ref": "3505200",
+      "kind": "touch",
+      "observed": [
+        2,
+        1,
+        0
+      ],
+      "pageErrors": []
+    }
+  ]
+}
