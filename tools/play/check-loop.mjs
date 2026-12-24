@@ -1,4 +1,5 @@
 // node tools/play/check-loop.mjs <audit|states|layout|perf|rollback> <후보.html> [A.html]
+// node tools/play/check-loop.mjs occlude <후보.html> <320x568|390x844|768x1024>
 // 핵심 루프(상대 비용 충전 · 피버 공 환급) 검사. 제품 함수를 감싸 제품 계산과 따로 센다. 실패가 하나라도 있으면 종료 코드 1.
 import { launch, open } from './lib.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -16,8 +17,8 @@ const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 
 
 async function openFast(b, path, { render = false, ...o } = {}) {
     const g = await open(b, path, { virtual: false, dpr: 1, storage: { sb_hintSeen_v4: '1' }, init: REAL_CLOCK + readFileSync(here + 'fastclock.js', 'utf8'), ...o });
+    if (!render) await g.T('window.__rr = renderer.render.bind(renderer); renderer.render = () => {}; renderer.shadowMap.enabled = false; 0');
     await g.page.evaluate(() => { for (let i = 0; i < 5; i++) window.__tick(); });
-    if (!render) await g.T('renderer.render = () => {}; renderer.shadowMap.enabled = false; 0');
     await g.T(readFileSync(here + 'bot.js', 'utf8') + ';0');
     await g.T(STAGE_TOOLS + ';0');
     return g;
@@ -32,7 +33,7 @@ const STAGE_TOOLS = `window.__S = {
     fever() { feverMegaActive = true; activateMegaBall(); },
     until(f, n = 240) { for (let i = 0; i < n; i++) { if (f()) return true; this.tick(); } return f(); },
     tail() { return followingBalls.filter((f) => f.mesh.visible).length; },
-    settled() { return flyersInFlight === 0 && !flyers.some((f) => f.active || f.mesh.visible) && shownBalls() === ballCount && _lastSpriteBallCount === ballCount && /^BALLS: (\\d+)( [A-Z]+!)?$/.exec(ballCountDisplay.textContent)?.[1] === String(ballCount) && this.tail() === Math.min(ballCount - 1, 30); },
+    settled() { return flyersInFlight === 0 && !flyers.some((f) => f.active || f.mesh.visible) && shownBalls() === ballCount && _lastSpriteBallCount === ballCount && /^BALLS: (\\d+)( [A-Z]+!| FULL)?$/.exec(ballCountDisplay.textContent)?.[1] === String(ballCount) && this.tail() === Math.min(ballCount - 1, 30); },
     clean() { return flyersInFlight === 0 && !flyers.some((f) => f.active || f.mesh.visible) && !pips.some((p) => p.active || p.el.style.display === 'block'); },
     fly(balls = 20) { this.start(balls); this.fever(); this.row(4, [5, 5, 5, 5, 5]); this.until(() => flyersInFlight >= 6); return { balls: ballCount, flying: flyersInFlight }; },
 }`;
@@ -67,6 +68,23 @@ const FEVER_END = `(() => {
     } finally { reviveOptions = ro; }
     return R;
 })()`;
+// 코인을 주워 날아가는 동안 매 틱 HUD 코인과의 화면 거리가 줄고, 도로를 건너는 DOM 코인은 없어야 한다.
+const COIN_FLY = `
+    const on = () => coinFlies.filter((c) => c.active || c.mesh.visible), dom = () => document.querySelectorAll('body > .coin-ico').length, v = new THREE.Vector3();
+    const far = (c) => { const b = document.querySelector('#run-coins .coin-ico').getBoundingClientRect(); v.copy(c.mesh.position).project(camera); return Math.hypot((v.x * 0.5 + 0.5) * innerWidth - b.left - b.width / 2, (0.5 - v.y * 0.5) * innerHeight - b.top - b.height / 2); };
+    const pick = (lane) => { S.start(20); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.tick(60); const n = runCoins; spawnCoin(playerWorldZ + 1.5, lane); S.until(() => runCoins > n, 30); is(lane + ' picked', runCoins === n + 1); };
+    let bumps = 0; const b0 = bumpRunCoins; bumpRunCoins = () => { bumps++; b0(); };
+    try {
+        for (let lane = 0; lane < 5; lane++) {
+            pick(lane); bumps = 0; S.tick(); is(lane + ' flying', on().length === 1); if (!on().length) continue; const c = on()[0]; let last = far(c), n = 1; const first = last;
+            while (c.active && n < 40) { S.tick(); if (!c.active) break; const d = far(c); is(lane + ' closer ' + d.toFixed(1), d < last + 0.01); if (c.t > 0.14 && c.t < 0.16) { const k = camera.projectionMatrix.elements[5] * innerHeight / 2 / COIN_FLY_DEPTH, px = 0.44 * c.mesh.scale.x * k; is(lane + ' size ' + px.toFixed(1), px > 8 && px < 14); } last = d; n++; is('dom', dom() === 0); }
+            is(lane + ' time ' + n, n >= 16 && n <= 19); is(lane + ' arrives ' + last.toFixed(0) + '/' + first.toFixed(0), last < first * 0.15); is(lane + ' hidden', on().length === 0 && bumps === 1);
+        }
+        pick(2); S.tick(4); pauseGame(); const at = () => coinFlies.map((c) => c.active + c.t + c.mesh.position.toArray().join()).join('|'), p = at(); S.tick(30); is('frozen', at() === p && on().length === 1); resumeGame(); S.tick(30); is('resumed', on().length === 0);
+        pick(2); S.tick(4); pauseGame(); quitToMenu(); is('quit', on().length === 0); pick(2); S.tick(4); is('again', on().length === 1); triggerDeath(); is('death', on().length === 0 && dom() === 0);
+        S.start(20); for (let i = 0; i < 9; i++) spawnCoin(playerWorldZ + 1.5, currentLane); bumps = 0; const n = runCoins; S.until(() => runCoins === n + 9, 30); S.tick(2); is('pool ' + on().length + ' ' + bumps, on().length === 6 && bumps === 3);
+        runCoins = 9; S.tick(30); pick(2); S.tick(3); is('geo', coinGeo && coinGeo.digits === String(runCoins).length); window.dispatchEvent(new Event('resize')); is('reset', coinGeo === null);
+    } finally { bumpRunCoins = b0; }`;
 // ---------------------------------------------------------------- audit
 const AUDIT = `(() => {
     const E = window.__E, A = window.__A = { runs: 0, hits: [0, 0, 0], colorBad: 0, chargeBad: 0, grants: 0, balls: 0, capped: 0, grantBad: 0, dup: 0, direct: 0, popped: 0, popBad: 0, safeCharge: 0, rail: 0, maxPerSec: 0, need: 0, safeDeath: 0, safeIron: 0, chargeNoteBad: 0, thud: [0, 0, 0], thudBad: 0, chime: [0, 0, 0], chimeBad: 0, megaBad: 0, coins: 0, coinBad: 0, attach: 0, attachBad: 0, fevers: 0, sample: [] };
@@ -207,6 +225,9 @@ async function states(b) {
     check('V7 피버가 끝나는 자리 ±1.5: 안전색이었던 칸에 공을 잃는 일 0', kinds.length === 3 && kinds.every((m) => m.harm === 0 && m.safe > 0 && m.inFever > 0 && m.hurt > 0), end);
     await run('게이트 빔 조각은 흰색이 아님(번짐·피버 직접·침식)', `const white = () => particles.filter((p) => p.active && p.mesh.material.color.getHex() === 0xffffff).length, pink = () => particles.filter((p) => p.active && p.mesh.material.color.getHex() === 0xff66dd).length; for (const way of ['wipe', 'direct', 'erode']) { S.start(30); for (const p of particles) { p.active = false; p.mesh.visible = false; } const bar = spawnBar(playerWorldZ + (way === 'wipe' ? 4 : 0.3), BAR_OVERHEAD, { gate: true }); if (way !== 'erode') S.fever(); if (way === 'wipe') { bar.rowId = S.row(4, [5, 5, 5, 5, 5])[0].rowId; S.until(() => !bar.active, 60); } else { mainBallGroup.position.y = 1.9; checkCollisions(); } is(way + ' ' + white() + '/' + pink(), white() === 0 && pink() > 0); mainBallGroup.position.y = BALL_GROUND_Y; }`);
     await run('게이지 보조 글: 마지막 1초 ENDING!, 상한이면 BALLS FULL', `const sub = gaugeEl.querySelector('.fg-sub'); S.start(20); S.fever(); S.tick(2); is('smash ' + sub.textContent, sub.textContent === 'SMASH!'); S.until(() => megaBallTimer <= 1.02); is('before', sub.textContent === 'SMASH!'); S.tick(3); is('end ' + sub.textContent, sub.textContent === 'ENDING!' && getComputedStyle(sub).color === 'rgb(255, 68, 68)' && getComputedStyle(sub).animationName === 'none'); is('hidden', getComputedStyle(gaugeEl.querySelector('.fg-count')).visibility === 'hidden'); S.start(56); S.fever(); S.tick(2); is('full ' + sub.textContent, sub.textContent === 'BALLS FULL'); ballCount = 55; S.tick(); is('55', sub.textContent === 'SMASH!'); ballCount = 56; S.until(() => megaBallTimer <= 0.9); is('end wins', sub.textContent === 'ENDING!')`);
+    await run('상한 이유: 피버·메가 중 공이 상한 이상이면 공 수 옆에 FULL', `const t = () => ballCountDisplay.textContent; for (const fever of [true, false]) { S.start(61); if (fever) S.fever(); else activateMegaBall(); S.tick(2); is(fever + t(), t() === 'BALLS: 61 FULL' && ballCountDisplay.classList.contains('tier')); S.until(() => megaBallTimer <= 0.5); is('last ' + t(), t() === 'BALLS: 61 FULL' && gaugeEl.querySelector('.fg-sub').textContent === 'ENDING!'); is('ends', S.until(() => megaBallTimer <= 0)); S.tick(); is('over ' + t(), t() === 'BALLS: 61' && !ballCountDisplay.classList.contains('tier')); } for (const [n, want] of [[20, 'BALLS: 20'], [55, 'BALLS: 55'], [56, 'BALLS: 56 FULL']]) { S.start(n); S.tick(80); S.fever(); S.tick(2); is(n + t(), t() === want); } ballCount = 50; updateFollowingBalls(); S.tick(80); is('below ' + t(), t() === 'BALLS: 50'); S.start(61); S.tick(80); is('no fever ' + t(), t() === 'BALLS: 61')`);
+    await run('코인 비행: 다섯 차선에서 HUD 로 다가가 0.3초 안에 끝남, 일시정지·퇴장·사망', COIN_FLY);
+    await run('게이지 조각: 옆이나 아래의 칸에서 떠나도 내 공 수를 지나지 않음', `for (const lane of [0, 2, 4]) for (const dz of [0.9, 0.3, -0.3]) for (const side of [-1, 0, 1]) { S.start(20); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.tick(40); const c = S.one(dz, 5); c.active = false; c.mesh.position.x += side * 0.6; launchPips(c, 2, 0, 5); let n = 0, over = 0; for (let i = 0; i < 20; i++) { S.tick(); const a = nearDigitRects().pop(); for (const p of pips) if (p.active) { n++; const b = p.el.getBoundingClientRect(); if (b.left < a[2] && b.right > a[0] && b.top < a[3] && b.bottom > a[1]) over++; } } is(lane + '/' + dz + '/' + side + ' ' + over + '/' + n, n > 50 && over === 0); }`);
     await run('피버 배너: 상한이면 공을 준다고 하지 않음', `S.start(60); feverCharge = 11; S.one(2, 3); is('fired', S.until(() => megaBallTimer > 0)); is(document.querySelector('#stage-banner .s').textContent, document.querySelector('#stage-banner .s').textContent === 'FULL · FREE SMASH')`);
     await run('충전량 +1·+2·+5: 칸 색으로 0.6초, 발동 타격 포함', `const sub = gaugeEl.querySelector('.fg-sub'), E = ${JSON.stringify(EXPECT)}; for (const from of [0, 11]) for (const [k, hp] of [[0, 2], [1, 10], [2, 18]]) { S.start(20); feverCharge = from; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); const at = gameTimer, id = from + '/' + k + ' '; is(id + sub.textContent, sub.textContent === '+' + E.tiers[k] && getComputedStyle(sub).color === ['rgb(6, 255, 176)', 'rgb(255, 210, 63)', 'rgb(254, 138, 76)'][k]); S.until(() => gameTimer - at > 0.55); is(id + 'stays', sub.textContent === '+' + E.tiers[k]); S.until(() => gameTimer - at > 0.65); is(id + 'gone', !sub.textContent.startsWith('+') && (megaBallTimer > 0) === (from === 11)); } S.start(20); S.one(2, 2); S.until(() => cubesBrokenThisRun > 0); clearLoopFx(); updateFeverHUD(); is('cleared', sub.textContent === '')`);
     await run('소리: 발동은 등급 음 먼저, 팡파르 0.18초 뒤 · 코인·번짐·부착음·스테이지·콤보음', `const log = [], n0 = playNotes, s0 = playSound, ctx0 = audioCtx, on0 = soundEnabled; playNotes = (f, step, type, vol, d = 0) => { log.push([f.length, d, f[0]]); n0(f, step, type, vol, d); }; playSound = (t, d = 0) => { log.push([t, d]); s0(t, d); }; try { S.start(20); feverCharge = 11; S.one(2, 18); S.until(() => megaBallTimer > 0); const i5 = log.findIndex((l) => l[0] === 5), i4 = log.findIndex((l) => l[0] === 4), at = (k) => log.some((l) => l[0] === k); is('order ' + JSON.stringify(log), i5 >= 0 && i4 > i5 && log[i5][1] === 0 && log[i4][1] === 0.18 && !at('getMega') && !at('breakCube')); S.start(20); log.length = 0; S.one(2, 10); S.until(() => cubesBrokenThisRun > 0); is('thud', log.some((l) => l[0] === 'breakCube')); log.length = 0; collectCoin(1); S.tick(16); collectCoin(1); is('coin yields', !log.some((l) => l[0] === 'coin')); S.tick(4); collectCoin(1); is('coin back', log.some((l) => l[0] === 'coin'));
@@ -397,6 +418,26 @@ const DEBRIS = `(() => {
     }
     return R;
 })()`;
+// 주황 타격 뒤 12틱: 파편을 켜고 끈 머리 픽셀의 차이. 머리 = 연출을 끈 화면에서 두 머리 메시를 껐다 켤 때 바뀌는 픽셀(원의 0.9배 안, 내 공 수 제외).
+// 대조로 두 머리의 renderOrder 를 0 으로 두면 0 보다 커야 한다(장면이 정말로 겹친다는 뜻).
+const SHARD_HEAD = `(() => {
+    const S = window.__S, gl = renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, heads = [mainBallMesh, megaBallMesh], order = heads.map((m) => m.renderOrder), v = new THREE.Vector3(), R = { shards: [], size: HIT_FEEL[2].size, pixels: 0, over: 0, control: 0 };
+    const far = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60;
+    const shot = () => { renderer.render(scene, camera); const p = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+    for (const lane of [0, 2, 4]) for (const seed of [1, 2, 3]) {
+        S.start(40); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.tick(60); window.__reseed(seed); S.one(2, 34); S.until(() => cubesBrokenThisRun > 0); R.shards.push(shards.filter((s) => s.active).length);
+        for (let i = 0; i < 12; i++) {
+            S.tick(); const live = shards.filter((s) => s.active), show = (on) => { for (const s of live) s.mesh.visible = on; }, shown = heads.filter((m) => m.visible);
+            for (const p of particles) p.mesh.visible = false; ballCountSprite.visible = false;
+            show(false); const off = shot(); for (const m of shown) m.visible = false; const none = shot(); for (const m of shown) m.visible = true;
+            show(true); const on = shot(); heads.forEach((m) => { m.renderOrder = 0; }); const zero = shot(); heads.forEach((m, k) => { m.renderOrder = order[k]; });
+            ballCountSprite.visible = true; for (const p of particles) p.mesh.visible = p.active;
+            const m = shown[shown.length - 1]; v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(camera.matrixWorldInverse); const k = camera.projectionMatrix.elements[5] * H / 2 / -v.z, x = W / 2 + v.x * k, y = H / 2 + v.y * k, r = 0.9 * k * m.scale.x * (m === megaBallMesh ? 0.55 : BALL_RADIUS);
+            for (let b = Math.floor(y - r); b <= y + r; b++) for (let a = Math.floor(x - r); a <= x + r; a++) { const j = (b * W + a) * 4; if (Math.hypot(a + 0.5 - x, b + 0.5 - y) > r || !far(off, none, j)) continue; R.pixels++; if (far(on, off, j)) R.over++; if (far(zero, off, j)) R.control++; }
+        }
+    }
+    return R;
+})()`;
 const BLINK = `(() => {
     const S = window.__S, flips = (a) => a.filter((x, i) => i && x !== a[i - 1]).length, uniq = (a) => new Set(a).size;
     // 보이는 머리 반지름을 피버가 끝난 뒤까지 재서, 꺼지는 순간 크기가 튀지 않는지 본다.
@@ -445,6 +486,8 @@ async function layout(b) {
         check(`V6 ${w}x${h} 꼬리·날아오는 공이 실제로 그려지고 수가 맞음`, bt.every((o) => o.same === 0 && o.tail === o.wantTail && o.fly === o.wantFly && o.tailPx > 50 && (o.wantFly > 0 ? o.flyPx > 50 : o.flyPx === 0)) && bt.filter((o) => o.wantFly > 0).length >= 2, bt);
         const d = await r.T(DEBRIS);
         check(`V10 ${w}x${h} 칸 파편·입자가 다음 줄 숫자를 덮지 않음`, d.shards.under > 50 && d.particles.under > 50 && d.shards.covered + d.particles.covered === 0, d);
+        const o = await r.T(SHARD_HEAD);
+        check(`V10 ${w}x${h} 주황 파편이 머리를 덮지 않음(파편 12개·1.5배 그대로)`, o.pixels > 5000 && o.over === 0 && o.control > 0 && o.size === 1.5 && o.shards.every((n) => n === 12), o);
         check('V8 페이지 오류 0', r.errors.length === 0, r.errors.slice(0, 2)); await r.close();
     }
     for (const reduced of [false, true]) {
@@ -458,8 +501,8 @@ async function layout(b) {
     const g = await openFast(b, src, { reduced: true });
     const r = await g.T(`(() => { const S = window.__S; S.start(20); S.one(2, 15); let moving = 0, pop = '', anim = ''; const watch = (n) => { for (let i = 0; i < n; i++) { S.tick(); if (!S.clean()) moving++; const e = [...document.querySelectorAll('.score-popup.world')].find((e) => /^\\+/.test(e.textContent)); if (e) { pop = e.textContent; anim = getComputedStyle(e).animationName; } } };
         watch(30); const lit = gaugeCells.filter((c) => c.classList.contains('on')).length; S.fever(); S.row(4, [5, 5, 5, 5, 5]); watch(70); S.row(4, [1, 1, 1, 1, 1]);
-        return { moving, pop, anim, lit, balls: ballCount, ok: S.settled(), plain: getComputedStyle(document.querySelector('.score-popup.plain') || (showScorePopup(5), document.querySelector('.score-popup.plain'))).animationName }; })()`);
-    check('V11 동작 줄이기: 이동 연출 0, 칸 수·+N 유지', r.moving === 0 && r.pop === '+10' && r.anim === 'none' && r.lit === 5 && r.balls === 15 && r.ok && r.plain === 'popupFade', r);
+        return { moving, pop, anim, lit, balls: ballCount, ok: S.settled(), coins: (() => { let n = 0; const had = runCoins; spawnCoin(playerWorldZ + 1.5, currentLane); for (let i = 0; i < 40; i++) { S.tick(); n += coinFlies.filter((c) => c.active || c.mesh.visible).length + document.querySelectorAll('body > .coin-ico').length; } return runCoins === had + 1 ? n : -1; })(), plain: getComputedStyle(document.querySelector('.score-popup.plain') || (showScorePopup(5), document.querySelector('.score-popup.plain'))).animationName }; })()`);
+    check('V11 동작 줄이기: 이동 연출 0, 칸 수·+N 유지', r.moving === 0 && r.coins === 0 && r.pop === '+10' && r.anim === 'none' && r.lit === 5 && r.balls === 15 && r.ok && r.plain === 'popupFade', r);
     check('V8 페이지 오류 0', g.errors.length === 0, g.errors.slice(0, 2)); await g.close();
 }
 
@@ -520,8 +563,63 @@ async function rollback(b) {
     } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-const modes = { audit, states, layout, perf, rollback };
-if (!modes[mode] || !src) { console.error('사용법: node tools/play/check-loop.mjs <audit|states|layout|perf|rollback> <후보.html> [A.html]'); process.exit(2); }
+// ---------------------------------------------------------------- occlude
+// 도구 확인: 다음 줄 숫자 위 18px DOM 원과 머리 앞 파편을 놓으면 둘 다 잡히고, 치우면 0 이어야 한다(시작 때의 크기 단계 입자가 사라진 뒤에 놓는다).
+const OCCL_PROOF = `(() => {
+    const S = window.__S, O = window.__occl; O.rest(); S.start(20); S.tick(70); S.row(9, [3, 10, 16, 25, 5]); S.tick(3);
+    const see = () => { const all = O.measure(), worst = (k) => all.filter((m) => m.o.kind === k).reduce((a, m) => m.ratio > a.ratio ? m : a), d = worst('숫자'), h = worst('머리'); return { digit: +d.ratio.toFixed(2), head: +h.ratio.toFixed(2), by: h.solid.length ? O.blame(h) : '', seen: all.filter((m) => m.o.kind === '숫자' && m.total >= 20).length, mine: all.find((m) => m.o.kind === '내 공 수').total, all }; };
+    const clean = see(), t = clean.all.find((m) => m.o.kind === '숫자' && m.total >= 20).o;
+    const el = document.createElement('div'); el.style.cssText = 'position:absolute;width:18px;height:18px;border-radius:50%;background:#ffd23f;left:' + (t.x - 9) + 'px;top:' + (t.y - 9) + 'px'; document.body.appendChild(el);
+    const s = shards[0].mesh, was = s.position.clone(); megaBallMesh.getWorldPosition(s.position).lerp(camera.position, 0.3); s.scale.setScalar(1.5); s.visible = true; s.renderOrder = 5;
+    const put = see(); el.remove(); s.visible = false; s.renderOrder = shards[1].mesh.renderOrder; s.position.copy(was);
+    const gone = see(); for (const r of [clean, put, gone]) delete r.all; return { clean, put, gone };
+})()`;
+const OCCL_RUNS = [['greedy', 101], ['greedy', 1], ['surplus', 3], ['cheap', 101], ['cheap', 202], ['greedy:novice', 2]];
+async function occlude(b) {
+    const size = /^(\d+)x(\d+)$/.exec(base || ''); if (!size) throw new Error('occlude 의 세 번째 인자는 화면 크기다(예: 390x844)');
+    const [w, h] = [+size[1], +size[2]], t0 = Date.now(), MAX_T = 55, late = () => Date.now() - t0 > 540000;
+    const page = async () => { const g = await openFast(b, src, { w, h, init: REAL_CLOCK + readFileSync(here + 'fastclock.js', 'utf8') + readFileSync(here + 'domclock.js', 'utf8') }); await g.T(readFileSync(here + 'occlusion.js', 'utf8') + ';0'); return g; };
+    const dir = mkdtempSync(join(tmpdir(), 'occlude-')), shots = {};   // 종류별로 가장 나쁜 3장만 남긴다
+    const keep = async (g, { kind, ratio, name }) => {
+        const list = shots[kind] ||= [], run = name.split('-')[0], old = list.find((s) => s.run === run); if (old ? old.ratio >= ratio : list.length >= 3 && list[2].ratio >= ratio) return;
+        const file = join(dir, `${kind}-${name}`.replace(/[^\p{L}\p{N}.]+/gu, '_') + '.png'); await g.page.screenshot({ path: file, scale: 'css' });
+        if (old) { list.splice(list.indexOf(old), 1); rmSync(old.file, { force: true }); }
+        list.push({ run, ratio, file }); list.sort((a, b) => b.ratio - a.ratio); for (const s of list.splice(3)) rmSync(s.file, { force: true });
+    };
+    // 한 판. DOM 이 가린 표본은 그 요소를 껐다 켠 화면으로 실제 획을 확인한다.
+    const play = async (g, [pol, seed], on) => {
+        await g.T(`window.__occl.start('${pol}', ${seed}, ${MAX_T}); 0`);
+        while (!late()) {
+            const r = await g.T(`window.__occl.step(100, ${on})`);
+            if (r.done) return g.T('window.__occl.end()');
+            if (r.shot) await keep(g, r.shot);
+            if (r.confirm) {
+                const clip = r.confirm.clip, shot = async () => (await g.page.screenshot({ clip, scale: 'css' })).toString('base64'), a = await shot();
+                await g.T('window.__occl.hide(true); 0'); const c = await shot(); await g.T('window.__occl.hide(false); 0');
+                const v = await g.page.evaluate(([a, c, clip]) => window.__occl.stroke(a, c, clip), [a, c, clip]); if (v.ev) await keep(g, v.ev.shot);
+            }
+        }
+        return null;
+    };
+    const plain = await page(), off = await play(plain, ['greedy', 1], false); await plain.close();
+    const g = await page(), ends = {}; for (const r of [OCCL_RUNS[1], OCCL_RUNS[0], ...OCCL_RUNS.slice(2)]) { ends[r.join(' ')] = await play(g, r, true); console.log(`  ${r.join(' ')}: ${((Date.now() - t0) / 1000).toFixed(0)}초`); }
+    const R = await g.T('window.__occl.S'), proof = await g.T(OCCL_PROOF), at = `${w}x${h}`;
+    const long = (o) => o.kind === '머리' ? o.samples >= 3 : o.ratio >= 0.25 || o.samples >= 2, bad = R.hits.filter(long), of = (k) => bad.filter((o) => o.kind === k);
+    R.head.runs = of('머리').length; const { hits, ...sum } = R; console.log(JSON.stringify(sum));
+    for (const o of bad) console.log('  ' + JSON.stringify({ run: o.run, t: o.t, target: o.target, ratio: o.ratio, dur: +(o.samples * 0.05).toFixed(2), by: o.by }));
+    console.log(`  기준 아래로 스친 것 ${hits.length - bad.length}건`); for (const k in shots) for (const s of shots[k]) console.log(`  화면 ${k} ${s.ratio}: ${s.file}`);
+    check(`가림 ${at} 도구: 놓으면 잡히고 치우면 0`, proof.clean.seen >= 3 && proof.clean.mine >= 20 && proof.put.digit >= 0.25 && proof.put.head >= 0.15 && proof.put.by === '파편' && [proof.clean, proof.gone].every((o) => o.digit === 0 && o.head === 0), proof);
+    check(`가림 ${at} 측정을 켜도 판이 같다`, !!off && JSON.stringify(off) === JSON.stringify(ends['greedy 1']), { off, on: ends['greedy 1'] });
+    check(`가림 ${at} 여섯 판을 모두 쟀다`, Object.values(ends).every(Boolean) && Object.keys(ends).length === 6, `${((Date.now() - t0) / 1000).toFixed(0)}초`);
+    check(`가림 ${at} 표본 수: 숫자 3,000 · 피버 6 · 주황 타격 10 이상`, R.digits >= 3000 && R.fevers >= 6 && R.orange >= 10, { digits: R.digits, small: R.small, fevers: R.fevers, orange: R.orange });
+    check(`가림 ${at} 다음 줄 숫자`, of('숫자').length === 0, `${of('숫자').length}건`);
+    check(`가림 ${at} 내 공 수`, of('내 공 수').length === 0, `${of('내 공 수').length}건`);
+    check(`가림 ${at} 머리`, of('머리').length === 0, `${of('머리').length}건, 최대 ${R.head.worst}`);
+    check('V8 페이지 오류 0', g.errors.length + plain.errors.length === 0, g.errors.concat(plain.errors).slice(0, 2)); await g.close();
+}
+
+const modes = { audit, states, layout, perf, rollback, occlude };
+if (!modes[mode] || !src) { console.error('사용법: node tools/play/check-loop.mjs <audit|states|layout|perf|rollback> <후보.html> [A.html] | occlude <후보.html> <화면 크기>'); process.exit(2); }
 const b = await launch();
 try { await modes[mode](b); } finally { await b.close(); }
 console.log(failed ? `${mode}: ${failed}건 실패` : `${mode}: 전부 통과`);

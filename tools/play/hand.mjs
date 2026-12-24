@@ -7,7 +7,7 @@ const [src, seed, out, input, times, w = 390, h = 844, st = '{}', red = ''] = pr
 const here = new URL('.', import.meta.url).pathname;
 const ev = (input.match(/[\d.]+[LRJD]/g) || []).map((x) => ({ t: parseFloat(x), k: { L: 'ArrowLeft', R: 'ArrowRight', J: 'ArrowUp', D: 'ArrowDown' }[x.slice(-1)] })).sort((a, b) => a.t - b.t);
 const b = await launch();
-const g = await open(b, src, { virtual: false, w: +w, h: +h, reduced: !!red, storage: { sb_hintSeen_v4: '1', ...JSON.parse(st) }, init: readFileSync(here + 'fastclock.js', 'utf8') });
+const g = await open(b, src, { virtual: false, w: +w, h: +h, reduced: !!red, storage: { sb_hintSeen_v4: '1', ...JSON.parse(st) }, init: readFileSync(here + 'fastclock.js', 'utf8') + readFileSync(here + 'domclock.js', 'utf8') });
 await g.page.evaluate((s) => { for (let i = 0; i < 5; i++) window.__tick(); window.__reseed(s); document.getElementById('tap-to-play').click(); window.__tick(); }, +seed);
 await g.T('window.__rr = renderer.render.bind(renderer); renderer.render = () => {}; 0');
 await g.page.evaluate((e) => { window.__ev = e; }, ev);

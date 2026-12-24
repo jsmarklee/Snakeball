@@ -3251,6 +3251,7 @@ mainBallGroup.add(mainBallMesh);
 const megaBallMesh = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), megaBallMaterial.clone());
 megaBallMesh.visible = false;
 mainBallGroup.add(megaBallMesh);
+if (LOOP_FX) mainBallMesh.renderOrder = megaBallMesh.renderOrder = 2;   // 깊이를 안 쓰는 파편·날아가는 코인(순서 1) 위에 머리가 남게
 
 // Ball count sprite (attached to ball)
 const ballCountCanvas = document.createElement('canvas');
@@ -5545,13 +5546,18 @@ function launchPips(cube, tier, from, n) {
         const a = gaugeCells[0].getBoundingClientRect(), b = gaugeCells[1].getBoundingClientRect();
         gaugeGeo = { x: a.left + a.width / 2, y0: a.top + a.height / 2, step: a.top - b.top };
     }
+    const W = window.innerWidth, H = window.innerHeight, x0 = (_popV.x * 0.5 + 0.5) * W;
+    let y0 = (-_popV.y * 0.5 + 0.5) * H;
+    // 옆으로 부딪힌 칸은 공보다 아래에 있다 — 조각이 내 공 수를 지나지 않게 그 위에서 떠난다(조각은 위로만 간다)
+    _popV.copy(mainBallGroup.position).add(ballCountSprite.position).applyMatrix4(camera.matrixWorldInverse);
+    const px = camera.projectionMatrix.elements[5] * H / 2 / -_popV.z;   // 내 공 수 깊이에서 1 유닛의 px
+    if (px > 0) y0 = Math.min(y0, H / 2 - (_popV.y + 42 / 128 * 0.55) * px - 6);   // 글자 반높이, 조각 반변 4.5 + 여유
     let k = 0;
     for (const p of pips) {
         if (k >= n) break;
         if (p.active) continue;
         p.active = true; p.t = 0; p.dur = Math.min(0.42, 0.34 + 0.02 * k);
-        p.x0 = (_popV.x * 0.5 + 0.5) * window.innerWidth;
-        p.y0 = (-_popV.y * 0.5 + 0.5) * window.innerHeight;
+        p.x0 = x0; p.y0 = y0;
         p.tx = gaugeGeo.x;
         p.ty = gaugeGeo.y0 - gaugeGeo.step * Math.min(from + k, FEVER_CHARGE - 1);
         p.el.style.background = PIP_COLORS[tier];
@@ -5563,6 +5569,47 @@ function movePip(p) {
     const t = p.t / p.dur, u = 1 - t;
     const x = p.tx + (p.x0 - p.tx) * u * u, y = p.ty + (p.y0 - p.ty) * (u * u + 2 * u * t);
     p.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+}
+
+// ---- 코인 → HUD: 주운 자리에서 코인 수까지 3D 로 난다. 칸 숫자·내 공 수(투명 패스)와 머리(순서 2)는 늘 이 위에 그려진다 ----
+const COIN_FLY_TIME = 0.3;     // 초
+const COIN_FLY_DEPTH = 2;      // 카메라 앞 거리
+const COIN_FLY_PX = 18;        // 지름 — HUD 코인과 같은 크기
+const coinFlies = [];
+if (LOOP_FX) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false, depthWrite: false });
+    for (let i = 0; i < 6; i++) {
+        const mesh = new THREE.Mesh(coinGeometry, mat);
+        mesh.renderOrder = 1;
+        mesh.visible = false;
+        scene.add(mesh);
+        coinFlies.push({ mesh, active: false, t: 0, x0: 0, y0: 0 });
+    }
+}
+let coinGeo = null;   // HUD 코인의 중심(px). 새 판·화면 크기 변경·자릿수 변화 때 다시 잰다
+function launchCoinFly(x, y) {
+    const c = reducedMotion() ? null : coinFlies.find((c) => !c.active);
+    if (!c) { bumpRunCoins(); return; }
+    c.active = true; c.t = 0; c.x0 = x; c.y0 = y;
+}
+// 카메라가 정해진 뒤 매 프레임 부른다
+function placeCoinFlies() {
+    if (!coinFlies.some((c) => c.active)) return;
+    const digits = String(runCoins).length, W = window.innerWidth, H = window.innerHeight;
+    if (!coinGeo || coinGeo.digits !== digits) {
+        const host = _runCoinsEl(), ico = host.querySelector('.coin-ico');   // offset* — bumpRunCoins 의 확대에 흔들리지 않는다
+        coinGeo = { digits, x: host.offsetLeft + ico.offsetLeft + ico.offsetWidth / 2, y: host.offsetTop + ico.offsetTop + ico.offsetHeight / 2 };
+    }
+    camera.updateMatrixWorld();
+    const halfH = Math.tan(camera.fov * Math.PI / 360) * COIN_FLY_DEPTH, unit = COIN_FLY_PX * halfH / H / 0.22;   // 0.22 = 코인 반지름
+    for (const c of coinFlies) {
+        if (!c.active) continue;
+        const p = c.t / COIN_FLY_TIME, e = p * p, x = mix(c.x0, coinGeo.x, e), y = mix(c.y0, coinGeo.y, e);
+        c.mesh.position.set((x / W * 2 - 1) * halfH * camera.aspect, (1 - y / H * 2) * halfH, -COIN_FLY_DEPTH).applyMatrix4(camera.matrixWorld);
+        c.mesh.quaternion.copy(camera.quaternion);
+        c.mesh.scale.setScalar(unit * mix(0.5, 1.15, (1 - p) * (1 - p)));   // 먼저 줄어든다 — 작은 화면에서 먼 줄 숫자의 바탕을 덜 덮는다
+        c.mesh.visible = true;
+    }
 }
 
 // ---- 한 줄 합계 +N / MAX ----
@@ -5585,6 +5632,7 @@ function clearLoopFx() {
     for (const f of flyers) { f.active = false; f.mesh.visible = false; }
     flyersInFlight = growPending = 0;
     for (const p of pips) { p.active = false; p.el.style.display = 'none'; }
+    for (const c of coinFlies) { c.active = false; c.mesh.visible = false; }
     for (const fb of followingBalls) { fb.pulse = 0; fb.mesh.scale.setScalar(1); }
     gain.n = 0; gain.t = 0; gain.max = false;
     gaugeFlash.t = 0; chargeNote.t = 0;
@@ -5619,6 +5667,11 @@ function updateLoopFx(dt) {
         if (p.t >= p.dur) { p.active = false; p.el.style.display = 'none'; continue; }
         movePip(p);
         if (p.el.style.display !== 'block') p.el.style.display = 'block';
+    }
+    for (const c of coinFlies) {
+        if (!c.active) continue;
+        c.t += dt;
+        if (c.t >= COIN_FLY_TIME) { c.active = false; c.mesh.visible = false; bumpRunCoins(); }
     }
     if (gain.t > 0) { gain.t -= dt; if (gain.t <= 0) showRowGain(); }
 }
@@ -5927,8 +5980,10 @@ function setStyleIfChanged(el, prop, value) {
 function updateUI() {
     const currentScore = score + Math.floor(gameTimer);
     setTextIfChanged(scoreDisplay, '' + currentScore);
-    setTextIfChanged(ballCountDisplay, 'BALLS: ' + shownBalls() + (tierNoteT > 0 ? ' ' + tierNote + '!' : ''));
-    setClassIfChanged(ballCountDisplay, 'tier', tierNoteT > 0);
+    // 피버·메가 중 공이 상한이면 늘지 않는 그 숫자 옆에 이유를 쓴다(크기 이름보다 먼저)
+    const full = FEVER_BALLS_PER_CUBE > 0 && megaBallTimer > 0 && shownBalls() >= FEVER_BALL_CAP;
+    setTextIfChanged(ballCountDisplay, 'BALLS: ' + shownBalls() + (full ? ' FULL' : tierNoteT > 0 ? ' ' + tierNote + '!' : ''));
+    setClassIfChanged(ballCountDisplay, 'tier', full || tierNoteT > 0);
     setClassIfChanged(ballCountDisplay, 'gain', countFlashT > 0);
     setStyleIfChanged(ballCountDisplay, 'display', '');
     if (ballCount > ballCountPeak) ballCountPeak = ballCount;
@@ -5975,7 +6030,7 @@ function hideFirstRunHint() {
 }
 
 function startGame() {
-    gaugeGeo = null;
+    gaugeGeo = coinGeo = null;
     initAudio();
     bgmStart();
     gameState = 'playing';
@@ -6463,16 +6518,16 @@ function updateCoins(dt) {
         if (ballPos.distanceTo(c.mesh.position) < 0.55) {
             c.active = false;
             c.mesh.visible = false;
-            flyCoinToHUD(c.mesh.position);
             collectCoin(1);
+            flyCoinToHUD(c.mesh.position);
         }
     }
 }
 
 const _runCoinsEl = () => document.getElementById('run-coins');
-// Coin fly-to-HUD: on pickup, project the coin's 3D position to the screen and animate
-// a DOM coin into the run-coins counter (juice — the reward visibly "lands"). Pure
-// CSS transform transition; the element is short-lived.
+// Coin fly-to-HUD: on pickup, project the coin's 3D position to the screen and fly a
+// coin into the run-coins counter (juice — the reward visibly "lands"). LOOP_FX uses the
+// 3D pool (launchCoinFly) so it never covers numbers; the DOM path below is LOOP_FX = false.
 function flyCoinToHUD(worldPos) {
     const target = _runCoinsEl();
     if (!target || target.style.display === 'none' || !camera) return;
@@ -6480,6 +6535,7 @@ function flyCoinToHUD(worldPos) {
     if (v.z > 1) return;   // behind the camera
     const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
     const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    if (LOOP_FX) { launchCoinFly(sx, sy); return; }
     const tr = target.getBoundingClientRect();
     const tx = tr.left + tr.width / 2 - 9, ty = tr.top + tr.height / 2 - 9;
     // Same CSS gold as .coin-ico / the 3D pickup — an emoji here rendered silver on
@@ -7173,6 +7229,7 @@ function update() {
         camera.lookAt(mainBallGroup.position.x * 0.3, 0.5, playerWorldZ + 12);
         skyMesh.position.copy(camera.position);
         placeWorldPopups();
+        placeCoinFlies();
         if (stageGate.active) { camera.updateMatrixWorld(); updateArchLabel(); }   // 이번 프레임의 카메라로 — 빠를 때 한 프레임 늦으면 게이지를 덮는다
 
         // Dynamic fog
@@ -7278,7 +7335,7 @@ window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    gaugeGeo = null;
+    gaugeGeo = coinGeo = null;
 });
 
 // ============================================================
@@ -7297,7 +7354,7 @@ function startShaderWarm() {
         if (typeof renderer.compile !== 'function' || !renderer.properties || !renderer.extensions
             || !renderer.extensions.has('KHR_parallel_shader_compile')) return;
         const group = new THREE.Group();
-        for (const src of [particles[0].mesh, shards[0].mesh]) {
+        for (const src of [particles[0].mesh, shards[0].mesh, ...coinFlies.slice(0, 1).map((c) => c.mesh)]) {
             const m = src.clone();   // material·geometry 는 원본과 같은 객체(공유 — dispose 금지)
             m.visible = true;
             m.frustumCulled = false;
