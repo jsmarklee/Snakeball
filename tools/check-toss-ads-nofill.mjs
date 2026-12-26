@@ -50,7 +50,8 @@ function fakeSdk(clock, cfg) {
   function loadFullScreenAd({ onEvent, onError }) {
     calls.load++;
     const mode = typeof cfg.loadMode === 'function' ? cfg.loadMode(calls.load) : cfg.loadMode;
-    if (mode === 'loadedSync') onEvent({ type: 'loaded' });
+    if (mode === '1005') { onError({ code: 1005 }); onEvent({ type: 'loaded' }); }
+    else if (mode === 'loadedSync') onEvent({ type: 'loaded' });
     else if (mode === 'errorSync') onError(new Error('no fill'));
     else if (mode === 'loaded') clock.setTimeout(() => onEvent({ type: 'loaded' }), 300);
     else if (mode === 'error') clock.setTimeout(() => onError({ code: 3, message: 'No fill' }), 300);
@@ -66,10 +67,14 @@ function fakeSdk(clock, cfg) {
       case 'noReward': e('show', 100); e('dismissed', 3000); break;
       case 'failed': e('failedToShow', 200); break;
       case 'onError': clock.setTimeout(() => onError(new Error('x')), 200); break;
+      case 'orphan': e('show', 100); e('impression', 80000); e('userEarnedReward', 122000); break;
+      case 'earnedOnly': e('userEarnedReward', 100); break;
+      case 'duplicate': for (const type of ['userEarnedReward','userEarnedReward','dismissed','dismissed']) onEvent({ type }); break;
       case 'silent': break;
     }
     return () => { calls.showCleanup++; };
   }
+  showFullScreenAd.isSupported = () => cfg.showSupported !== false;
   return { calls, sdk: { loadFullScreenAd, showFullScreenAd } };
 }
 
@@ -79,14 +84,16 @@ function make(cfg) {
   const changes = []; let fills = 0;
   const ctrl = createTossAdController({
     adGroupId: cfg.adGroupId === undefined ? 'ait-ad-test-rewarded-id' : cfg.adGroupId,
-    sdk: cfg.sdkReject ? () => Promise.reject(new Error('import failed')) : async () => f.sdk,
+    sdk: cfg.sdk || (cfg.sdkReject ? () => Promise.reject(new Error('import failed')) : async () => f.sdk),
     now: clock.now, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     onChange: (v) => changes.push(v), onFill: () => { fills++; },
   });
-  return { clock, ctrl, calls: f.calls, changes, fills: () => fills };
+  return { clock, ctrl, sdk: f.sdk, calls: f.calls, changes, fills: () => fills };
 }
 
+let count = 0;
 async function scenario(name, fn) {
+  count++;
   try { await fn(); } catch (e) { fails.push(`[A] ${name}: 예외 ${e && e.message}`); }
 }
 
@@ -196,6 +203,41 @@ await scenario('재시도 스로틀 + 문턱 통과 후 자동 복귀', async ()
   ok(s.changes.join() === 'true', '문턱 통과: onChange(true) → 화면이 ▶ 버튼을 되살린다');
 });
 
+for (const cfg of [{ loadMode: '1005' }, { loadMode: 'loadedSync', showSupported: false }]) {
+  await scenario('1005 / show unsupported', async () => {
+    const s = make(cfg);
+    await s.ctrl.prepare(true);
+    ok(!s.ctrl.isReady() && s.fills() === 0 && s.calls.load === (cfg.showSupported === false ? 0 : 1),
+       '1005 / 미지원: 버튼과 fill 기록 없음');
+  });
+}
+for (const duringShow of [false, true]) {
+  await scenario('SDK import timeout', async () => {
+    let resume, calls = 0, result;
+    const s = make({ loadMode: 'loadedSync', sdk: () => ++calls === (duringShow ? 2 : 1)
+      ? new Promise(resolve => { resume = resolve; }) : s.sdk });
+    if (duringShow) await s.ctrl.prepare(true);
+    (duringShow ? s.ctrl.show() : s.ctrl.prepare(true)).then(x => { result = x; });
+    await s.clock.advance(duringShow ? 10000 : 15000);
+    ok(duringShow ? result?.reason === 'no_show' : result === 'unavailable', 'SDK import 시간도 제한에 포함');
+    resume(s.sdk); await flush();
+    ok(s.calls.show === 0 && s.calls.load === (duringShow ? 2 : 0), '늦은 import는 SDK 호출 금지');
+  });
+}
+for (const mode of ['orphan', 'earnedOnly', 'duplicate']) {
+  await scenario(mode, async () => {
+    const s = make({ loadMode: 'loadedSync', showMode: mode });
+    await s.ctrl.prepare(true);
+    let result;
+    s.ctrl.show().then(r => { result = r; });
+    ok((await s.ctrl.show()).reason === 'not_ready', '동시 show 차단');
+    await s.clock.advance(120100);
+    ok(result?.rewarded === (mode !== 'orphan') && s.calls.showCleanup === 1, mode + ': 보상 이벤트만 인정, 정리 1회');
+    await s.clock.advance(3000);
+    ok(s.calls.load === 2 && s.ctrl.isReady() && s.calls.showCleanup === 1, mode + ': 늦은 콜백 격리');
+  });
+}
+
 // ── [B] 게임 흐름 소스 계약 ─────────────────────────────────────────────
 const fnBody = (name) => {
   const r = new RegExp(`(?:async )?function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`).exec(html);
@@ -224,11 +266,8 @@ ok(/rewardFromAd\(adToken, 'revive'\)/.test(reviveVia) && reviveVia.indexOf('if 
    '[B] 부활: 광고 보상 없이는 서버 지급 호출 금지');
 
 const fin = fnBody('finalizeGameOver');
-ok(/dbl\.style\.display = \(lastRunBaseCoins > 0 && window\.SB && SB\.canShowRewardedAd\(\)\) \? '' : 'none'/.test(fin), '[B] 더블코인: 광고 로드됐을 때만 노출');
-const dbl = fnBody('doubleCoins');
-ok(/if \(!rewarded\) \{[\s\S]*?dbl\.disabled = false;[\s\S]*?dbl\.style\.display = \(window\.SB && SB\.canShowRewardedAd\(\)\) \? '' : 'none';[\s\S]*?return;/.test(dbl),
-   '[B] 더블코인: 광고 실패 → 버튼 재활성 + 가용성 재판정(숨김)');
-ok(dbl.indexOf('if (!rewarded)') < dbl.indexOf("rewardFromAd(adToken, 'double_coins')"), '[B] 더블코인: 광고 보상 없이 무료 지급 금지');
+ok(fin.includes('dbl.style.display = canOfferDouble()') && fin.includes('}, epoch);') &&
+   html.includes('window.__reconcileRunCoins?.(res.data.earned, resultEpoch)'), '[B] 현재 결과의 서버 지급 확인 연결');
 ok(/window\.__onRewardedAdAvailability = \(\) => \{/.test(html), '[B] 광고 로드 완료/실패 시 열린 화면의 ▶ 버튼 재판정 훅');
 ok(/SB\.prepareRewardedAd && SB\.prepareRewardedAd\(\)/.test(fnBody('startGame')), '[B] 판 시작 때 no-fill 재시도');
 
@@ -236,9 +275,96 @@ ok(/MISSION_POOL\.filter\(m => !m\.needsAds \|\| rewardedAdsLikelyAvailable\(\)\
 const likely = fnBody('rewardedAdsLikelyAvailable');
 ok(/AD_LAST_FILL_KEY/.test(likely) && /AD_FILL_FRESH_MS/.test(likely), '[B] 미션 게이트: Toss 는 최근 fill 기록 기반');
 
+// [C] Run actual handlers with a tiny DOM and controllable SDK/server responses.
+const between = (a,b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
+function game(overrides = {}) {
+  const els = {}, events = [];
+  const document = { getElementById: id => els[id] ??= { style: {}, disabled: false } };
+  const SB = { platform:'toss', state:{gems:5}, hasRunSession:()=>true, reviveGemCost:()=>5, canShowRewardedAd: () => true, newAdToken: () => 'token',
+    showRewardedAd: async () => true, toast: m => events.push(m), vibrate: () => {}, ...overrides };
+  return new Function('document','SB','events','els', `
+    const window = { SB };
+    let revivesUsed = 0, gemSpendFailed = false;
+    ${reviveOpt}
+    let gameState = 'result', lastRunBaseCoins = 10, reviveInterval, reviveShopWatch;
+    let reviveEpoch = 0, reviveBusy = false, gemSent = false;
+    function doRevive() { events.push('revived'); gameState = 'playing'; }
+    function finalizeGameOver() { gameState = 'result'; }
+    function showReviveScreen() { events.push('retry'); }
+    ${between('let resultEpoch =', 'function finalizeGameOver()')}
+    ${fnBody('doubleCoins')}
+    ${reviveVia}
+    ${fnBody('declineRevive')}
+    ${between('window.__onRewardedAdAvailability = () =>', '// Button handlers')}
+    return { events, els, reviveOptions, doubleCoins, reviveVia, declineRevive, canOfferDouble,
+      ack: window.__reconcileRunCoins, refresh: window.__onRewardedAdAvailability,
+      nextResult() { resultEpoch++; baseConfirmed = doubleBusy = coinsDoubled = false; },
+      revive() { gameState = 'revive'; reviveEpoch++; reviveBusy = gemSent = false; },
+      state: () => gameState };
+  `)(document, SB, events, els);
+}
+for (const grant of [{ granted: 0, alreadyGranted: true }, { granted: 0 }, { granted: 7 }]) {
+  await scenario('double acknowledgement', async () => {
+    let n = 0;
+    const g = game({ rewardFromAd: async () => { n++; return { ok:true, ...grant }; } });
+    g.refresh(); g.ack(11, -1);
+    ok(!g.canOfferDouble() && g.els['double-coins'].style.display === 'none', '과거 응답 거부');
+    g.ack(10, 0);
+    ok(g.canOfferDouble(), '같은 금액도 현재 지급 확인 인정');
+    await Promise.all([g.doubleCoins(),g.doubleCoins()]);
+    ok(n === 1 && !g.canOfferDouble() && g.els['result-coins-amount'].textContent === 10 + grant.granted,
+      '실제 지급액만 1회 반영');
+  });
+}
+for (const step of ['showRewardedAd','rewardFromAd']) {
+  await scenario('replay during ' + step, async () => {
+    let resume;
+    const g = game({ [step]: () => new Promise(r => { resume = r; }) });
+    g.ack(10,0);
+    const p = g.doubleCoins(); await flush();
+    g.nextResult(); g.ack(20,1);
+    resume(step === 'showRewardedAd' ? true : { ok:true, granted:10 }); await p;
+    ok(g.events.length === 0 && g.els['result-coins-amount'].textContent === 20 && g.canOfferDouble(), '다음 결과 보호');
+  });
+}
+await scenario('decline during ad', async () => {
+  let resume, charges = 0;
+  const g = game({ showRewardedAd: () => new Promise(r => { resume = r; }), spendCurrency: async () => { charges++; } });
+  g.revive();
+  const p = g.reviveVia('ad'); await g.reviveVia('gem'); g.declineRevive();
+  ok(g.state() === 'result', '광고 중 무료 포기');
+  g.revive(); resume(true); await p;
+  ok(!charges && !g.events.length, '중복 젬 차감과 다른 판 부활 차단');
+});
+await scenario('gem session and uncertain debit', async () => {
+  for (const gems of [1,5]) {
+    const offline = game({state:{gems}, hasRunSession:()=>false, gemsPurchasable:()=>true, canShowRewardedAd:()=>false});
+    ok(!offline.reviveOptions().any, '세션 없으면 젬 제안과 상점 유도 생략');
+  }
+  const g = game({canShowRewardedAd:()=>false, spendCurrency: async (_, start) => {
+    ok(start(), '젬 소비 시작');
+    throw new Error('response lost');
+  }});
+  g.revive();
+  await g.reviveVia('gem');
+  ok(!g.reviveOptions().any && g.events.includes('retry'), '불명확한 차감 뒤 재청구 제안 차단');
+});
+for (const sent of [true,false]) {
+  await scenario('gem cancellation', async () => {
+    let begin, resume;
+    const g = game({ spendCurrency: (_, start) => new Promise(r => { begin = start; resume = r; }) });
+    g.revive(); const p = g.reviveVia('gem');
+    if (sent) ok(begin(), '젬 소비 시작');
+    g.declineRevive();
+    if (!sent) ok(!begin(), '취소 후 젬 소비 차단');
+    resume({ ok:sent }); await p;
+    ok(g.state() === (sent ? 'playing' : 'result'), '결제 전만 취소 가능');
+  });
+}
+
 if (fails.length) {
   console.error(`check:ads 실패 ${fails.length}건`);
   for (const f of fails) console.error('  ✗ ' + f);
   process.exit(1);
 }
-console.log('check:ads 통과 — Toss 광고 no-fill 시나리오 13개 + 게임 흐름 계약');
+console.log(`check:ads 통과 — Toss 광고 시나리오 ${count}개 + 게임 흐름 계약`);
