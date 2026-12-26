@@ -43,7 +43,10 @@ html:lang(ja) #tap-to-play { font-size: clamp(21px, 7vw, 28px); padding-inline: 
 html:lang(ja) .tab { padding-inline: 3px; }
 #tap-to-play:hover { background: rgba(99, 248, 207, 0.15); transform: scale(1.05); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
-#best-score-display { color: #aaa; font-size: 14px; margin-top: 20px; }
+#best-score-display { color: #aaa; font-size: 14px; margin-top: 14px; text-align: center; }
+.clean-best { display: block; color: var(--mint); margin-top: 3px; font-weight: 700; font-size: 14px; }
+.clean-best s { text-decoration: line-through 2px #ffb3a0; }
+.clean-best.assisted { color: #b9b9d6; }
 
 /* Cross-promo corner card (iOS only) */
 #xpromo-card {
@@ -96,13 +99,18 @@ html:lang(ja) .tab { padding-inline: 3px; }
 
 #result-screen {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    display: none; flex-direction: column; align-items: center; justify-content: center;
+    display: none; flex-direction: column; align-items: center;
+    padding: max(6px, env(safe-area-inset-top)) 12px max(6px, env(safe-area-inset-bottom));
+    overflow-y: auto; touch-action: pan-y;
     background: rgba(10, 10, 26, 0.9);
 }
+#result-screen > * { flex-shrink: 0; }
+#result-screen > :first-child { margin-top: auto; }
+#result-screen > :last-child { margin-bottom: auto; }
 #result-screen h2 { color: #e87352; font-size: 28px; margin-bottom: 20px; }
 #final-score { color: #fff; font-size: 64px; font-weight: 900; margin-bottom: 10px; }
 #new-best { color: #ebc85e; font-size: 18px; margin-bottom: 10px; display: none; }
-#best-score-result { color: #aaa; font-size: 16px; margin-bottom: 40px; }
+#best-score-result { color: #ccc; font-size: 16px; margin-bottom: 10px; text-align: center; }
 #play-again {
     font-size: 22px; color: #fff; cursor: pointer; padding: 12px 40px;
     border: 2px solid #63f8cf; border-radius: 25px; background: transparent;
@@ -299,6 +307,16 @@ html:lang(ja) .tab { padding-inline: 3px; }
 /* F2: 결과 화면 — 원인 · 최고 대비 진행 · 스테이지 · 신기록 칩 */
 #result-screen #result-extra { width: min(340px, 86vw); margin: 2px 0 14px; }
 .rx-why { color: #ffb3a0; font-size: 13px; text-align: center; margin-bottom: 10px; }
+.rx-lanes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 6px; }
+.rx-lanes span {
+    background: rgba(255,255,255,.08); color: #b9b9d6; text-align: center;
+    font-size: 15px; font-weight: 800; line-height: 30px;
+    border: 2px solid transparent; border-radius: 7px;
+}
+.rx-lanes .hit { border-color: #ff886e; color: #ffb3a0; background: #47242c; }
+.rx-lanes .escape { border-color: var(--mint); color: var(--mint); background: #113b38; }
+.rx-held { font-size: 14px; color: #fff; font-weight: 700; text-align: center; margin-bottom: 9px; }
+.rx-held b { color: var(--mint); }
 .rx-row { margin-bottom: 9px; }
 .rx-label { display: flex; justify-content: space-between; color: #b9b9d6; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
 .rx-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
@@ -450,6 +468,16 @@ html:lang(ja) .tab { padding-inline: 3px; }
 #result-extra { width: 100%; max-width: 340px; margin-top: 10px; }
 #result-buttons { display: flex; gap: 10px; width: 100%; max-width: 340px; margin-top: 14px; }
 #result-buttons .big-btn { margin-top: 0; }
+@media (max-height: 720px) {
+    #result-screen h2 { font-size: 22px; margin-bottom: 2px; }
+    #final-score { font-size: 40px; margin-bottom: 2px; }
+    #best-score-result, #result-coins, .rx-why, .rx-held, .rx-row, #result-screen #result-extra { margin-bottom: 5px; }
+    #result-coins { font-size: 18px; }
+    #result-buttons { margin-top: 3px; }
+    #result-screen .big-btn { padding: 9px; min-height: 44px; }
+    .rx-chips { gap: 3px; }
+    .rx-chip { padding: 2px 5px; }
+}
 
 /* Toast */
 #toast {
@@ -926,7 +954,8 @@ const LEGAL = {
 };
 
 // ---------- Persistence ----------
-const LS = window.localStorage;
+let LS;
+try { LS = window.localStorage; } catch (_) {}
 // KST(UTC+9) 기준 날짜 키 — 서버(coinSystem/index.js)가 KST로 데일리/미션/주차를
 // 리셋하므로 클라도 KST로 맞춘다. UTC로 두면 09:00 KST 전후로 클라-서버 날짜가
 // 어긋나 "토스트는 뜨는데 서버는 ALREADY_CLAIMED 거부"하는 유령 클레임이 난다.
@@ -996,6 +1025,42 @@ const DAILY_REWARDS = [
     {coins:100}, {coins:200}, {coins:400}, {gems:5}, {coins:800}, {coins:1500}, {coins:2000, gems:10},
 ];
 
+// ---------- Per-account power-up cache ----------
+const AUTH_BINDING_KEY = 'sb_auth_binding_v2';
+const PU_CACHE = 'sb_pu_accounts_v1';
+const puObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const puKey = uid => typeof uid === 'string' && uid.trim() ? 'u:' + uid : '';
+function readPowerups() {
+    const bound = puKey(load(AUTH_BINDING_KEY, null)?.uid);
+    let raw;
+    try { raw = LS.getItem(PU_CACHE); } catch (_) {}
+    const cached = load(PU_CACHE, null);
+    const slots = puObject(cached?.slots) ? cached.slots : {};
+    // Missing and unreadable are distinct. A damaged snapshot must never
+    // resurrect already consumed units from the old device-wide cache.
+    if (raw === null) {
+        slots[bound || 'local'] = {
+            powerups: load('sb_powerups', {}), armed: load('sb_armed', {}),
+            adoptable: !bound
+        };
+    }
+    const last = bound || (typeof cached?.last === 'string' && cached.last.startsWith('u:') ? cached.last : 'local');
+    return { last, slots };
+}
+const puCache = readPowerups();
+let ownerEpoch = 0, authPending = false, restoring = false, powerupBusy = false;
+function powerupSlot(key) {
+    const slots = puCache.slots;
+    if (!Object.prototype.hasOwnProperty.call(slots, key) || !puObject(slots[key])) slots[key] = {};
+    const slot = slots[key];
+    if (!puObject(slot.powerups)) slot.powerups = {headstart:0, magnet:0, shield:0};
+    if (!puObject(slot.armed)) slot.armed = {headstart:false, magnet:false, shield:false};
+    return slot;
+}
+function savePowerups() { save(PU_CACHE, puCache); }
+const initialSlot = powerupSlot(puCache.last);
+savePowerups();
+
 // ---------- State ----------
 const state = {
     coins:   load('sb_coins', 0),
@@ -1003,8 +1068,8 @@ const state = {
     skin:    load('sb_skin', 'white'),
     owned:   load('sb_owned', ['white']),
     removeAds: load('sb_removeads', false),
-    powerups: load('sb_powerups', { headstart:0, magnet:0, shield:0 }),
-    armed:    load('sb_armed', { headstart:false, magnet:false, shield:false }),
+    powerups: initialSlot.powerups,
+    armed: initialSlot.armed,
     settings: load('sb_settings', { sound:true, haptics:true, bgm:false }),   // bgm opt-in (default off)
     daily:    load('sb_daily', { last:'', streak:0 }),
     missions: load('sb_missions', null),
@@ -1029,8 +1094,7 @@ if (!state.name) { state.name = randomName(); save('sb_name', state.name); }
 function persist() {
     save('sb_coins', state.coins); save('sb_gems', state.gems);
     save('sb_skin', state.skin); save('sb_owned', state.owned);
-    save('sb_removeads', state.removeAds); save('sb_powerups', state.powerups);
-    save('sb_armed', state.armed); save('sb_settings', state.settings);
+    save('sb_removeads', state.removeAds); save('sb_settings', state.settings);
     save('sb_daily', state.daily); save('sb_missions', state.missions);
     save('sb_stats', state.stats);
 }
@@ -1631,17 +1695,58 @@ function payCost(cost) {
 function activeSkin() { return SKINS.find(s => s.id === state.skin) || SKINS[0]; }
 
 // ---------- Power-ups ----------
-function armedPowerups() { return { ...state.armed }; }
-function consumeArmed() {
-    let used = false;
-    for (const id of ['headstart','magnet','shield']) {
-        if (state.armed[id] && state.powerups[id] > 0) {
-            state.powerups[id]--; used = true;
-        }
-        state.armed[id] = false; // disarm after the run regardless
+function switchPowerupOwner(uid, adoptLegacy) {
+    const key = puKey(uid);
+    if (!key || fbAuth?.currentUser?.uid !== uid) return null;
+    const slots = puCache.slots;
+    if (adoptLegacy && puCache.last === 'local' && slots.local?.adoptable === true &&
+        !Object.prototype.hasOwnProperty.call(slots, key)) {
+        slots[key] = slots.local;
+        delete slots.local;
+        delete slots[key].adoptable;
     }
-    if (used) persist();
+    if (puCache.last !== key) ownerEpoch++;
+    puCache.last = key;
+    const slot = powerupSlot(key);
+    state.powerups = slot.powerups;
+    state.armed = slot.armed;
+    myUid = uid;
+    savePowerups();
     renderPowerupRow();
+    renderShopIfOpen();
+    return uid;
+}
+function samePowerupOwner(uid, epoch) {
+    return !authPending && !restoring && epoch === ownerEpoch && uid && uid === myUid &&
+        uid === fbAuth?.currentUser?.uid && puKey(uid) === puCache.last;
+}
+function canUseStock(epoch) {
+    if (myUid) return samePowerupOwner(myUid, epoch);
+    const binding = puKey(load(AUTH_BINDING_KEY, null)?.uid);
+    const login = puKey(fbAuth?.currentUser?.uid);
+    return !authPending && !restoring && epoch === ownerEpoch &&
+        (!binding || binding === puCache.last) && (!login || login === puCache.last);
+}
+function powerupCount(id) {
+    const count = state.powerups?.[id];
+    return Number.isSafeInteger(count) && count > 0 ? count : 0;
+}
+function armedPowerups() {
+    if (!canUseStock(ownerEpoch)) return {};
+    const armed = {};
+    for (const { id } of POWERUPS) armed[id] = state.armed?.[id] === true && powerupCount(id) > 0;
+    return armed;
+}
+function consumeArmed() {
+    if (!canUseStock(ownerEpoch)) return {};
+    const armed = armedPowerups();
+    for (const { id } of POWERUPS) {
+        if (armed[id]) state.powerups[id]--;
+        state.armed[id] = false;
+    }
+    savePowerups();
+    renderPowerupRow();
+    return armed;
 }
 
 // ---------- Missions ----------
@@ -1773,19 +1878,21 @@ function updateBadges() {
 
 // --- Power-up row (home) ---
 function renderPowerupRow() {
+    const epoch = ownerEpoch;
     const row = $('powerup-row'); if (!row) return;
     row.innerHTML = '';
     for (const p of POWERUPS) {
-        const owned = state.powerups[p.id] || 0;
-        const armed = state.armed[p.id] && owned > 0;
+        const owned = canUseStock(ownerEpoch) ? powerupCount(p.id) : 0;
+        const armed = state.armed[p.id] === true && owned > 0;
         const slot = document.createElement('div');
         slot.className = 'pu-slot' + (armed ? ' armed' : '');
         slot.innerHTML = `<span class="em">${p.em}</span><span>${L(p.name.split(' ')[0], p.id === 'magnet' ? '자석' : p.name, p.name, p.name)}</span>` +
             (owned > 0 ? `<span class="cnt">${owned}</span>` : '');
         slot.onclick = () => {
-            if (owned > 0) {
+            if (!slot.isConnected || !canUseStock(epoch)) return;
+            if (powerupCount(p.id) > 0) {
                 state.armed[p.id] = !state.armed[p.id];
-                vibrate('light'); persist(); renderPowerupRow();
+                vibrate('light'); savePowerups(); renderPowerupRow();
             } else {
                 openShop('powerups');
             }
@@ -1803,6 +1910,7 @@ function openShop(tab) {
     $('shop-modal').classList.add('open');
 }
 function renderShop() {
+    const epoch = ownerEpoch;
     document.querySelectorAll('[data-shop-tab]').forEach(t =>
         t.classList.toggle('active', t.dataset.shopTab === shopTab));
     const body = $('shop-body'); body.innerHTML = '';
@@ -1836,8 +1944,8 @@ function renderShop() {
         body.appendChild(grid);
     } else if (shopTab === 'powerups') {
         for (const p of POWERUPS) {
-            const owned = state.powerups[p.id] || 0;
-            const afford = canAfford(p.cost);
+            const owned = canUseStock(ownerEpoch) ? powerupCount(p.id) : 0;
+            const afford = !powerupBusy && !restoring && !authPending && canAfford(p.cost);
             const card = document.createElement('div');
             card.className = 'card';
             card.style.flexDirection = 'row';
@@ -1906,12 +2014,17 @@ function renderShop() {
     });
     body.querySelectorAll('[data-buypu]').forEach(b => b.onclick = async () => {
         const p = POWERUPS.find(x => x.id === b.dataset.buypu);
-        if (!p) return;
+        if (!p || powerupBusy || !b.isConnected || !canUseStock(epoch)) return;
         if (!canAfford(p.cost)) { toast(L('Not enough coins', '코인이 부족해요.', 'コインが足りません。', '金幣不足。')); return; }
-        b.disabled = true;
-        const r = await spendCurrency({ reason: 'powerup', itemId: p.id });
-        b.disabled = false;
-        if (r.ok) { vibrate('success'); renderShop(); renderPowerupRow(); toast(L(`Got ${p.name}!`, `${p.name} 획득!`, `${p.name}を獲得！`, `獲得${p.name}！`)); }
+        powerupBusy = true;
+        try {
+            body.querySelectorAll('[data-buypu]').forEach(button => button.disabled = true);
+            const r = await spendCurrency({ reason: 'powerup', itemId: p.id });
+            if (r.ok) { vibrate('success'); toast(L(`Got ${p.name}!`, `${p.name} 획득!`, `${p.name}を獲得！`, `獲得${p.name}！`)); }
+        } finally {
+            powerupBusy = false;
+            renderShopIfOpen();
+        }
     });
     body.querySelectorAll('[data-buyiap]').forEach(b => b.onclick = async () => {
         b.disabled = true;
@@ -2009,7 +2122,6 @@ let myUid = null;
 let sessionToken = null;       // startRun() 으로 발급, submitScore() 후 1회성으로 null
 let myStanding = null;         // { best, rank } — 마지막 제출 결과
 let whenAuthReady;             // Promise<uid|null>
-const AUTH_BINDING_KEY = 'sb_auth_binding_v2';
 
 try {
     if (window.firebase && typeof firebase.initializeApp === 'function') {
@@ -2120,8 +2232,7 @@ async function bootstrapFirebaseAuth() {
         const expectedKind = requiredBindingKind();
         const savedBinding = load(AUTH_BINDING_KEY, null);
         if (expectedKind && savedBinding?.uid === initialUser.uid && savedBinding?.kind === expectedKind) {
-            myUid = initialUser.uid;
-            return myUid;
+            return switchPowerupOwner(initialUser.uid, true);
         }
 
         if (platform === 'ios' || platform === 'android') {
@@ -2132,8 +2243,7 @@ async function bootstrapFirebaseAuth() {
             const finalUser = fbAuth.currentUser;
             if (!finalUser) throw new Error('RECOVERY_SIGN_IN_FAILED');
             save(AUTH_BINDING_KEY, { uid: finalUser.uid, kind: nativeCredential.kind });
-            myUid = finalUser.uid;
-            return myUid;
+            return switchPowerupOwner(finalUser.uid, true);
         }
 
         if (platform === 'toss') {
@@ -2141,13 +2251,11 @@ async function bootstrapFirebaseAuth() {
             const finalUser = fbAuth.currentUser;
             if (!finalUser) throw new Error('TOSS_SIGN_IN_FAILED');
             save(AUTH_BINDING_KEY, { uid: finalUser.uid, kind: 'toss_user_v1' });
-            myUid = finalUser.uid;
-            return myUid;
+            return switchPowerupOwner(finalUser.uid, true);
         }
 
         // 일반 웹에는 복원 가능한 플랫폼 자격증명이 없다. 현재 익명 UID가 최종 UID다.
-        myUid = initialUser.uid;
-        return myUid;
+        return switchPowerupOwner(initialUser.uid, true);
     } catch (e) {
         console.warn('[SB] account bootstrap deferred:', e?.message || e);
         myUid = null;
@@ -2156,7 +2264,15 @@ async function bootstrapFirebaseAuth() {
 }
 
 function restartAuthBootstrap() {
-    whenAuthReady = bootstrapFirebaseAuth();
+    if (authPending || restoring || powerupBusy) return whenAuthReady;
+    authPending = true;
+    renderPowerupRow();
+    renderShopIfOpen();
+    whenAuthReady = bootstrapFirebaseAuth().finally(() => {
+        authPending = false;
+        renderPowerupRow();
+        renderShopIfOpen();
+    });
     return whenAuthReady;
 }
 restartAuthBootstrap();
@@ -2198,17 +2314,30 @@ async function promptRecoveryCodeAfterPurchase() {
 
 // recoverFromCode — 코드 입력 → 소스 계정 이전 (force 확인 플로우 포함).
 async function recoverFromCode() {
+    if (restoring || powerupBusy || authPending) return;
     if (!lbAvailable || !fbFns) { toast(L('Recovery is unavailable right now', '지금은 계정을 복구할 수 없어요.', '現在アカウントを復元できません。', '目前無法復原帳號。')); return; }
     const code = window.prompt(L('Enter your recovery code (SNB-XXXX-XXXX-XXXX)', '복구 코드를 입력하세요 (SNB-XXXX-XXXX-XXXX)', '復元コードを入力してください（SNB-XXXX-XXXX-XXXX）', '請輸入復原碼（SNB-XXXX-XXXX-XXXX）'), '');
     if (!code) return;
+    restoring = true;
+    ownerEpoch++;
+    renderPowerupRow();
+    renderShopIfOpen();
+    let restored = false;
     const run = async (force) => {
         try {
             const res = await fbFns.httpsCallable('recoverByCode')({ code, force });
             if (res?.data?.recovered) {
+                // A later automatic bootstrap must not adopt legacy local stock
+                // after explicit account recovery, even after a page reload.
+                if (puCache.slots.local?.adoptable === true) {
+                    puCache.slots.local.adoptable = false;
+                    savePowerups();
+                }
                 if (!res.data.customToken) throw new Error('RECOVERY_TOKEN_MISSING');
                 const signedIn = await fbAuth.signInWithCustomToken(res.data.customToken);
                 const recoveredUid = signedIn?.user?.uid || fbAuth.currentUser?.uid;
-                if (!recoveredUid) throw new Error('RECOVERY_SIGN_IN_FAILED');
+                if (!switchPowerupOwner(recoveredUid, false)) throw new Error('RECOVERY_SIGN_IN_FAILED');
+                restored = true;
                 const bindingKind = requiredBindingKind();
                 const previousBinding = load(AUTH_BINDING_KEY, null);
                 if (bindingKind && previousBinding?.kind === bindingKind) {
@@ -2218,7 +2347,6 @@ async function recoverFromCode() {
                     // 자격증명이 없던 비정상 경로라면 다음 부팅에서 다시 결속을 시도한다.
                     try { LS.removeItem(AUTH_BINDING_KEY); } catch (_) {}
                 }
-                myUid = recoveredUid;
                 if (res.data.name) { state.name = res.data.name; save('sb_name', res.data.name); }
                 toast(L('Restored! Reloading…', '복구 완료! 다시 불러오는 중…', '復元完了！再読み込み中…', '復原完成！正在重新載入…'));
                 setTimeout(() => location.reload(), 1000);
@@ -2226,13 +2354,20 @@ async function recoverFromCode() {
         } catch (e) {
             const c = (e?.code || ''), m = (e?.message || '');
             if (c.includes('already-exists')) {
-                if (confirm(L('This device already has saved data. Overwrite it and restore?', '이 기기에 저장된 데이터가 있어요. 기존 데이터를 덮어쓰고 복구할까요?', 'この端末には保存データがあります。上書きして復元しますか？', '此裝置已有存檔。要覆寫現有資料並復原嗎？'))) run(true);
+                if (confirm(L('This device already has saved data. Overwrite it and restore?', '이 기기에 저장된 데이터가 있어요. 기존 데이터를 덮어쓰고 복구할까요?', 'この端末には保存データがあります。上書きして復元しますか？', '此裝置已有存檔。要覆寫現有資料並復原嗎？'))) await run(true);
             } else if (c.includes('not-found')) toast(L('Code not found', '복구 코드를 찾을 수 없어요.', '復元コードが見つかりません。', '找不到復原碼。'));
             else if (m.includes('SELF_RECOVERY')) toast(L('That code already belongs to this account', '현재 계정의 복구 코드예요.', 'このアカウントの復元コードです。', '這是目前帳號的復原碼。'));
             else toast(L('Restore failed', '복구에 실패했어요.', '復元に失敗しました。', '復原失敗。'));
         }
     };
-    run(false);
+    try { await run(false); }
+    finally {
+        if (!restored) {
+            restoring = false;
+            renderPowerupRow();
+            renderShopIfOpen();
+        }
+    }
 }
 
 // deleteMyData — 서버 유저 데이터(닉네임·점수·잔액·복구 claim) + auth 계정 삭제.
@@ -2361,6 +2496,7 @@ function estimateRunCoins(score, pickupCoins, elapsedSeconds) {
     // 모르는 상태에서 임의로 깎아 실제보다 적게 약속하는 게 더 나쁘다.
     return Number.isFinite(remaining) ? Math.min(base, Math.max(0, remaining)) : base;
 }
+let powerupDebitVersion = 0;
 let economyOnline = false; // 부팅 reconcile 성공 여부. false 면 소비 차단(캐시 읽기전용).
 let _economyRetryTimer = null;  // 복구 자격증명/네트워크가 늦으면 전체 bootstrap 재시도.
 let _economyBooting = false;    // bootEconomy 중복 실행 가드.
@@ -2370,23 +2506,28 @@ let _economyBooting = false;    // bootEconomy 중복 실행 가드.
 // 로컬 낙관값보다 낮게 내리지 않는다(FC5 — 미동기화된 이전 획득 보호). 소비/부팅은 upOnly 없이.
 function applyServerBalance(resp, opts = {}) {
     if (!resp) return;
+    // A status call issued before a confirmed purchase may carry an old balance
+    // and lower cumulative totals. Keep independent config and mission updates.
+    if (opts.statusVersion !== undefined && opts.statusVersion !== powerupDebitVersion) {
+        resp = { ...resp, coins: undefined, gems: undefined, powerups: undefined };
+    }
     const upOnly = !!opts.upOnly;
     if (typeof resp.coins === 'number' && (!upOnly || resp.coins >= state.coins)) state.coins = resp.coins;
     if (typeof resp.gems === 'number' && (!upOnly || resp.gems >= state.gems)) state.gems = resp.gems;
     if (Array.isArray(resp.owned_skins)) state.owned = resp.owned_skins.slice();
-    if (resp.powerups && typeof resp.powerups === 'object') {
-        // 서버는 파워업 "구매"(+1)만 알고 "소모"는 클라만 안다(소모 서버콜 없음).
-        // 서버값으로 무조건 덮으면 사용한 파워업이 부팅 리컨사일마다 되살아나
-        // "1회 구매 = 무한 사용"이 된다. min(local, server)로 조정: 정직한 플레이는
-        // local ≤ server 이라 사용분이 유지되고, local 이 부풀려진 경우 구매 총량으로
-        // 캡된다. (정석 픽스: 소모를 서버에 보고 — economy-migration-design P1.)
-        const sp = resp.powerups;
-        state.powerups = state.powerups || { headstart: 0, magnet: 0, shield: 0 };
-        for (const id of ['headstart', 'magnet', 'shield']) {
-            const local = Number(state.powerups[id]) || 0;
-            const server = Number(sp[id]) || 0;
-            state.powerups[id] = Math.min(local, server);
+    if ((opts.statusVersion !== undefined || opts.purchased) &&
+        resp.powerups && typeof resp.powerups === 'object') {
+        // Server totals are lifetime purchases, not remaining stock. Only the
+        // corresponding completed spend adds one. Status can only lower stock.
+        for (const { id } of POWERUPS) {
+            const total = resp.powerups[id];
+            if (!Object.prototype.hasOwnProperty.call(resp.powerups, id) || !Number.isSafeInteger(total) || total < 0) continue;
+            const local = powerupCount(id);
+            if (!local || !total) state.armed[id] = false;
+            state.powerups[id] = Math.min(local + (opts.purchased === id ? 1 : 0), total);
         }
+        savePowerups();
+        renderPowerupRow();
     }
     // 데일리/미션도 서버가 권위다. 여기서 반영하지 않으면 클라 localStorage 의 streak/claimed
     // 이 서버와 어긋난 채로 영원히 남는다 — UI 는 "Day 7 보상"이라고 약속하는데 서버는 Day 1 을
@@ -2552,10 +2693,14 @@ async function bootEconomy() {
             }
             return;
         }
+        const epoch = ownerEpoch;
+        if (!samePowerupOwner(uid, epoch)) return;
+        const statusVersion = powerupDebitVersion;
         const res = await fbFns.httpsCallable('getEconomyStatus')({
             coins: state.coins, gems: state.gems, owned_skins: state.owned,
         });
-        applyServerBalance(res?.data);   // 부팅은 권위 — down reconcile 허용(치트값 제거)
+        if (!samePowerupOwner(uid, epoch)) return;
+        applyServerBalance(res?.data, { statusVersion });
         economyOnline = true;
         renderShopIfOpen();
         await flushPendingEarns();
@@ -2581,8 +2726,13 @@ async function refreshServerBalance() {
     try {
         const uid = await getUid();
         if (!uid) return;
+        const epoch = ownerEpoch;
+        if (!samePowerupOwner(uid, epoch)) return;
+        const statusVersion = powerupDebitVersion;
         const res = await fbFns.httpsCallable('getEconomyStatus')({});
-        applyServerBalance(res?.data);
+        if (!samePowerupOwner(uid, epoch)) return;
+        applyServerBalance(res?.data, { statusVersion });
+        renderShopIfOpen();
     } catch (e) {}
 }
 
@@ -2590,6 +2740,7 @@ async function refreshServerBalance() {
 // 성공 시 { ok:true, resp }. 오프라인/auth-null/에러 시 toast + { ok:false } — 로컬 지급 없음.
 async function spendCurrency(params, beginSpend) {
     const token = sessionToken;
+    const requestedBy = myUid, epoch = ownerEpoch;
     if (!economyOnline) { await bootEconomy(); }   // 늦은 인증/일시 실패 → 재부팅 1회 시도 후 판단
     if (!economyOnline) { toast(L('Store unavailable — check your connection', '상점에 연결할 수 없어요. 네트워크를 확인해 주세요.', 'ストアに接続できません。通信環境をご確認ください。', '無法連線到商店，請檢查網路連線。')); return { ok: false, offline: true }; }
     if (!lbAvailable || !fbFns) { toast(L('Store unavailable — check your connection', '상점에 연결할 수 없어요. 네트워크를 확인해 주세요.', 'ストアに接続できません。通信環境をご確認ください。', '無法連線到商店，請檢查網路連線。')); return { ok: false, offline: true }; }
@@ -2597,12 +2748,27 @@ async function spendCurrency(params, beginSpend) {
         const uid = await getUid();
         if (!uid) { toast(L('Store unavailable — check your connection', '상점에 연결할 수 없어요. 네트워크를 확인해 주세요.', 'ストアに接続できません。通信環境をご確認ください。', '無法連線到商店，請檢查網路連線。')); return { ok: false, offline: true }; }
         const data = { ...params };
+        const buying = data.reason === 'powerup';
+        const sameBuyer = () => requestedBy === uid && samePowerupOwner(uid, epoch);
+        if (buying && (!sameBuyer() || !POWERUPS.some(p => p.id === data.itemId))) return { ok: false };
         if (params.reason === 'revive') {
             if (!token || token !== sessionToken || !beginSpend?.()) return { ok: false };
             data.sessionToken = token;
         }
         const res = await fbFns.httpsCallable('spendCurrency')(data);
-        applyServerBalance(res?.data);   // 소비는 down reconcile 정상
+        if (buying) {
+            if (!sameBuyer()) return { ok: false };
+            const totals = res?.data?.powerups;
+            const total = totals?.[data.itemId];
+            if (!totals || !Object.prototype.hasOwnProperty.call(totals, data.itemId) ||
+                !Number.isSafeInteger(total) || total <= 0 || res.data.ok === false) {
+                throw new Error('POWERUP_UNCONFIRMED');
+            }
+            powerupDebitVersion++;
+            applyServerBalance(res.data, { purchased: data.itemId });
+        } else {
+            applyServerBalance(res?.data);
+        }
         return { ok: true, resp: res?.data || null };
     } catch (e) {
         const c = (e && e.code) || '';
@@ -3629,6 +3795,11 @@ let didJumpDuringCollision = false;
 let megaBallTimer = 0;
 let preMegaBallSpeed = INITIAL_SPEED;
 let bestScore = 0;
+let cleanBest = null;
+try {
+    const raw = localStorage.getItem('snakeball_clean_best');
+    if (raw && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw))) cleanBest = Number(raw);
+} catch (e) { /* session-only record */ }
 try { bestScore = parseInt(localStorage.getItem('snakeball_best') || '0') || 0; } catch (e) { /* 저장소 차단(사생활 모드 등) — 0 으로 시작 */ }
 
 // ---- Economy / progression run-state ----
@@ -3642,6 +3813,7 @@ let megasThisRun = 0;
 let ballCountPeak = INITIAL_BALL_COUNT;
 let invulnTimer = 0;        // post-revive / shield grace (treat hits as safe)
 let shieldActive = false;   // armed shield power-up: survive one deadly hit
+let runUsedPowerup = false;
 let magnetActive = false;   // armed magnet power-up: auto-collect coins
 let revivesUsed = 0;
 let gemSpendFailed = false;
@@ -4266,6 +4438,37 @@ let records = loadRecords();
 function saveRecords() { try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) {} }
 let maxDistThisRun = 0;
 let deathReason = '';
+let fatalRow = null;
+
+function snapshotFatalRow(hit) {
+    if (!(hit.rowId > 0) || hit.ghost || hit.wipeT > 0) return null;
+    // Camera faces +Z. Higher world X appears on the LEFT of the screen.
+    const screenIndex = c => Math.round((laneToX(NUMBER_OF_LANES - 1) - c.originalPos.x) / LANE_WIDTH);
+    const index = screenIndex(hit);
+    const costs = Array(NUMBER_OF_LANES).fill(null);
+    for (const c of cubes) {
+        if (!c.active || c.rowId !== hit.rowId || c.ghost || c.wipeT > 0) continue;
+        costs[screenIndex(c)] = c.type === IRON_CUBE_TYPE ? -1 : c.hp;
+    }
+    return { index, costs, held: ballCount };
+}
+
+function renderFatalRow({ index, costs, held }) {
+    let escape = -1;
+    for (const i of [index - 1, index + 1]) {
+        if (costs[i] > 0 && costs[i] < held && (escape < 0 || costs[i] < costs[escape])) escape = i;
+    }
+    const cells = costs.map((cost, i) => {
+        const value = cost === null ? '·' : cost < 0 ? '∞' : cost;
+        if (i === index) return '<span class="hit">× ' + value + '</span>';
+        if (i === escape) return '<span class="escape">' + value + '</span>';
+        return '<span>' + value + '</span>';
+    });
+    const direction = escape < 0 ? '' : '<b>' + (escape < index ? '←' : '→') + '</b> ';
+    const alt = escape < 0 ? '' : '<b> −' + costs[escape] + ' = ' + (held - costs[escape]) + '</b>';
+    return '<div class="rx-lanes">' + cells.join('') + '</div><div class="rx-held">' +
+        direction + L('BALLS: ', '공: ', 'ボール: ', '球數: ') + held + alt + '</div>';
+}
 // 판이 끝날 때 한 번. isNew 는 "이전 기록이 있었고 그걸 넘었을 때"만 true — 첫 판은 전부 신기록이라 의미가 없다.
 function commitRecords() {
     const prev = Object.assign({}, records);
@@ -4476,6 +4679,8 @@ function resetF2RunState() {
     stageArch.visible = false;
     maxDistThisRun = 0;
     deathReason = '';
+    fatalRow = null;
+    document.getElementById('result-extra').replaceChildren();
     bestLine.active = records.dist >= BEST_LINE_MIN_DIST;
     bestLine.z = records.dist;
     bestLine.crossed = false;
@@ -4569,6 +4774,7 @@ let nonCollectiblePatternCount = 0;
 let smashRowSeq = 0;
 let passedRowId = 0;
 let lastPatternWasBar = false;
+let previousRoute = null;
 const ROW_MERCY_DIST = 30;   // 줄이 이 거리 안에 들어왔을 때 살 칸이 없으면 하나를 깨 준다
 
 // 줄은 ~5초 앞에서 스폰되므로, 그 사이 공을 잃으면 "싼 칸" 마저 치명이 될 수 있다.
@@ -4944,8 +5150,65 @@ function spawnTower(z, lane, height, level) {
 
 // 반환값 = 이 패턴이 기본 간격 외에 더 차지하는 길이(유닛). 커서가 그만큼 더 전진해
 // 긴 패턴(CASCADE ≈ 50유닛) 위에 다음 패턴이 겹쳐 깔리던 문제를 막는다.
+// Only move values already rolled. The wall's exit takes precedence over a
+// pickup fork, since at top speed a wall can be just 5/28 s before the row.
+function arrangeRouteRow(hps, balls, route, prior) {
+    const slot = route.slot;
+    if (slot === 58 || slot === 59) return; // preserve jump corridors and their coin lanes
+    const beat = slot % 9;
+    if (slot !== 1 && (!prior || prior.slot !== slot - 1)) return;
+    const legal = hps.filter(hp => hp >= 0 && hp < balls).sort((a, b) => a - b);
+    if (!legal.length) return;
+    const minimum = legal[0];
+    const right = hps.indexOf(minimum) % 2 === 1;
+    const fixed = new Set();
+    function place(lane, value) {
+        const src = hps.findIndex((hp, i) => hp === value && !fixed.has(i));
+        if (src < 0) return;
+        [hps[lane], hps[src]] = [hps[src], hps[lane]];
+        fixed.add(lane);
+    }
+    if (slot === 1) {
+        const center = legal.find(hp => hp > minimum);
+        if (center !== undefined) {
+            place(right ? 3 : 1, minimum);
+            place(2, center);
+        }
+        return;
+    }
+    if (beat === 8 && prior.gap !== undefined) {
+        place(prior.gap, minimum);
+        return;
+    }
+    let cheap, spend;
+    if (beat === 4 && prior.pickup !== undefined) {
+        const p = prior.pickup;
+        const q = p + (p === 0 || (p < hps.length - 1 && right) ? 1 : -1);
+        // Use the other end of the shuffle for variation without another RNG draw.
+        const hold = hps.indexOf(legal[legal.length - 1]) % 2 === 1;
+        cheap = hold ? p : q;
+        spend = hold ? q : p;
+        if (prior.gap !== undefined) {
+            if (prior.gap === spend) [cheap, spend] = [spend, cheap];
+            if (prior.gap !== cheap) place(prior.gap, legal.shift());
+        }
+    } else if (beat === 5 && prior.pair) {
+        cheap = prior.pair.spend;
+        spend = prior.pair.cheap;
+    } else return;
+    if (!legal.length) return;
+    route.pair = { cheap, spend };
+    const cost = legal[0];
+    place(cheap, cost);
+    const tier = affordTier(cost, balls);
+    const higher = legal.find(hp => affordTier(hp, balls) > tier) ?? legal.find(hp => hp > cost);
+    if (higher !== undefined) place(spend, higher);
+}
+
 function spawnPatternAt(z) {
     const pattern = generatePattern();
+    const priorRoute = previousRoute;
+    const route = previousRoute = { slot: spawnedPatternCount };
     const d = getDifficulty();
     const level = getCubeLevel();
     let extra = 0;
@@ -4957,6 +5220,7 @@ function spawnPatternAt(z) {
             z += pre;
             extra += pre;
             const hps = rowHPs(ballCount, d);
+            arrangeRouteRow(hps, ballCount, route, priorRoute);
             const rowId = ++smashRowSeq;
             let bigLane = -1, bigHp = 0;
             for (let lane = 0; lane < NUMBER_OF_LANES; lane++) {
@@ -5022,6 +5286,7 @@ function spawnPatternAt(z) {
         }
         case PATTERN_CUBES_WALL: {
             const gap = Math.floor(Math.random() * 5);
+            route.gap = gap;
             for (let i = 0; i < 5; i++) {
                 if (i !== gap) {
                     spawnCube(z, i, undefined, level);
@@ -5031,6 +5296,8 @@ function spawnPatternAt(z) {
         }
         case PATTERN_FREEBALL: {
             const lane = Math.floor(Math.random() * 5);
+            route.pickup = lane;
+            if (priorRoute?.slot === route.slot - 1 && route.slot % 9 === 3) route.gap = priorRoute.gap;
             // Anti-snowball: generous when you're low, stingy when you're flush, so
             // ball count hovers near the danger zone instead of running away.
             const base = 2 + Math.floor(Math.random() * 2);            // 2-3
@@ -5040,6 +5307,8 @@ function spawnPatternAt(z) {
         }
         case PATTERN_MEGABALL: {
             const lane = Math.floor(Math.random() * 5);
+            route.pickup = lane;
+            if (priorRoute?.slot === route.slot - 1 && route.slot % 9 === 3) route.gap = priorRoute.gap;
             spawnMegaBall(z, lane);
             break;
         }
@@ -5346,6 +5615,7 @@ function checkCollisions() {
                     continue;
                 }
                 deathReason = L("Iron cubes can't be smashed — steer around them", '철 큐브는 부술 수 없어요. 옆으로 피하세요', '鉄のキューブは壊せません。横によけよう', '鐵方塊撞不碎，請從旁邊繞過');
+                fatalRow = snapshotFatalRow(cube);
                 playSound('ironCube');
                 cameraShake = 0.5;
                 // 나머지 세 사망 지점(레이저·바 침식·큐브 과충돌)은 전부 파티클을 뿌리는데
@@ -5389,6 +5659,7 @@ function checkCollisions() {
                 // Not enough balls - bounce back, offer revive / game over
                 // (원인 문구는 hp·공 수를 깎기 **전에** 잡는다)
                 deathReason = L('That cube needed ', '이 큐브에 필요한 공 ', '必要なボールは', '撞碎這塊需要 ') + (cube.hp + 1) + L(' balls — you had ', '개 · 보유 ', '個・手持ちは', ' 顆球，你有 ') + ballCount + L('', '개', '個', ' 顆');
+                fatalRow = snapshotFatalRow(cube);
                 cube.hp -= ballCount;
                 ballCount = 0;
                 updateCubeText(cube);
@@ -5740,6 +6011,8 @@ async function reviveVia(method) {
 
 function doRevive() {
     revivesUsed++;
+    fatalRow = null;
+    deathReason = '';
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
     document.getElementById('revive-screen').style.display = 'none';
     pendingDeathHandled = false;
@@ -6418,7 +6691,6 @@ function quitToMenu() {
             score: finalScore, coins: runCoins, cubes: cubesBrokenThisRun,
             megas: megasThisRun, revived: revivesUsed, combo: bestComboThisRun, balls: ballCountPeak,
         });
-        SB.consumeArmed();
         if (earned > 0) SB.toast('🪙 +' + earned + L(' earned', ' 획득', ' 獲得', ' 入袋'));
         // 서버 권위 코인 획득 + 온라인 글로벌 리더보드 점수 제출 (pickupCoins=runCoins)
         // 3번째 인자 = 런 텔레메트리. 서버가 안티치트 통과 후 game_sessions.run 에 기록.
@@ -6431,6 +6703,7 @@ function quitToMenu() {
     }
     // setItem 은 저장소가 꽉 차거나 막혀 있으면 던진다 — 여기서 던지면 goHome() 에 못 가 버튼 없는 화면에 갇힌다.
     if (finalScore > bestScore) { bestScore = finalScore; try { localStorage.setItem('snakeball_best', bestScore.toString()); } catch (e) {} }
+    recordCleanBest(finalScore);
     commitRecords();
     goHome();
 }
@@ -6466,12 +6739,34 @@ function updateUI() {
     updateFeverHUD();
 }
 
+function isCleanRun() { return !runUsedPowerup && revivesUsed === 0; }
+
+function recordCleanBest(finalScore) {
+    if (!isCleanRun() || (cleanBest !== null && finalScore <= cleanBest)) return;
+    cleanBest = finalScore;
+    try { localStorage.setItem('snakeball_clean_best', String(finalScore)); } catch (e) { /* session only */ }
+}
+
+function appendCleanBest(el, showRun) {
+    const row = document.createElement('span');
+    row.className = 'clean-best';
+    const icons = document.createElement('s');
+    icons.textContent = '🚀🧲🛡️💎';
+    row.append(icons, ' ' + L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + (cleanBest ?? '—'));
+    if (showRun) {
+        row.classList.toggle('assisted', !isCleanRun());
+        row.append(isCleanRun() ? ' ✓' : ' ×');
+    }
+    el.append(row);
+}
+
 function updateBestScoreDisplay() {
     const el = document.getElementById('best-score-display');
     if (bestScore > 0) {
         el.textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore
             + (records.stage > 0 ? L(' · STAGE ', ' · 스테이지 ', ' · ステージ ', ' · 關卡 ') + records.stage : '')
             + (records.dist > 0 ? ' · ' + records.dist + ' m' : '');
+        appendCleanBest(el, false);
     } else {
         el.textContent = '';
     }
@@ -6580,6 +6875,7 @@ function resetGameState() {
     smashRowSeq = 0;
     passedRowId = 0;
     lastPatternWasBar = false;
+    previousRoute = null;
     rowMercyCount = 0;
     feverCharge = 0; feversThisRun = 0; feverMegaActive = false;
     coinSoundAt = tierSoundAt = -1; wipeNoteRow = 0;
@@ -6601,7 +6897,8 @@ function resetGameState() {
     resetCombo();
 
     // ---- armed power-ups ----
-    const armed = window.SB ? SB.armedPowerups() : { headstart:false, magnet:false, shield:false };
+    const armed = window.SB ? SB.consumeArmed() : {};
+    runUsedPowerup = !!(armed.headstart || armed.magnet || armed.shield);
     magnetActive = !!armed.magnet;
     shieldActive = !!armed.shield;
     if (armed.headstart) ballCount += 8;
@@ -6694,6 +6991,8 @@ function finalizeGameOver() {
         playSound('gameOver');
     }
     document.getElementById('best-score-result').textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
+    recordCleanBest(finalScore);
+    appendCleanBest(document.getElementById('best-score-result'), true);
 
     // ---- Coin reward: collected coins + score bonus ----
     // 서버(grantRunCoins)와 **같은 식**으로 추정한다 — 예전의 `runCoins + floor(score/10)` 은
@@ -6718,7 +7017,6 @@ function finalizeGameOver() {
             combo: bestComboThisRun,
             balls: ballCountPeak,
         });
-        SB.consumeArmed();
     }
 
     // ---- 서버 권위 코인 획득 + 온라인 글로벌 리더보드 점수 제출 (pickupCoins=runCoins) ----
@@ -6750,6 +7048,7 @@ function finalizeGameOver() {
         touchAreaEl.style.display = 'none';
         tutorialOverlay.style.display = 'none';
         resultScreen.style.display = 'flex';
+        resultScreen.scrollTop = 0;
         if (window.SB) SB.updateBadges();
     // 1500ms 는 죽음 → 결과 사이의 죽은 시간이었다. 공 흩날리는 연출은 앞 0.5s 에
     // 다 읽히고, 부활 화면이 사라진 지금은 이 대기가 그대로 체감 지연이 된다.
@@ -6772,6 +7071,7 @@ function renderResultExtra(finalScore, prevBest, isBest, rec) {
         '<div class="rx-bar ' + cls + '"><div style="width:' + pct + '%"></div></div></div>';
     let html = '';
     if (deathReason) html += '<div class="rx-why">' + deathReason + '</div>';
+    if (fatalRow) html += renderFatalRow(fatalRow);
     if (prevBest > 0) {
         const pct = Math.max(0, Math.min(100, Math.round(finalScore / prevBest * 100)));
         html += isBest
