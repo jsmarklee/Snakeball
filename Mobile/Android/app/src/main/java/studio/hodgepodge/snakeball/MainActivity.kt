@@ -261,6 +261,7 @@ class MainActivity : ComponentActivity() {
             ))
         }
         rootContainer = container
+        SafeGameFrame.attach(container)
         setContentView(container)
 
         // Hardware back: navigate WebView history if possible, otherwise send the task
@@ -448,20 +449,20 @@ class MainActivity : ComponentActivity() {
         val pad = (16 * resources.displayMetrics.density).toInt()
 
         val title = android.widget.TextView(this).apply {
-            text = "Can't connect"
+            text = getString(R.string.offline_title)
             setTextColor(Color.WHITE)
             textSize = 20f
             gravity = android.view.Gravity.CENTER
         }
         val body = android.widget.TextView(this).apply {
-            text = "Check your connection and try again."
+            text = getString(R.string.offline_message)
             setTextColor(Color.parseColor("#8a8aa8"))
             textSize = 14f
             gravity = android.view.Gravity.CENTER
             setPadding(pad, pad / 2, pad, pad)
         }
         val retry = android.widget.Button(this).apply {
-            text = "Retry"
+            text = getString(R.string.offline_retry)
             setOnClickListener {
                 hideOfflineOverlay()
                 webView.reload()

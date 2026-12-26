@@ -1,0 +1,5 @@
+<resources>
+    <string name="offline_title">接続できません</string>
+    <string name="offline_message">接続を確認してから、もう一度お試しください。</string>
+    <string name="offline_retry">再試行</string>
+</resources>

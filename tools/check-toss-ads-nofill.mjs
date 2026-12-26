@@ -249,7 +249,7 @@ ok(/platform === 'toss'\) return !!tossAds && tossAds\.isReady\(\)/.test(gate), 
 const showAd = fnBody('showRewardedAd');
 ok(/if \(!tossAds\) return Promise\.resolve\(false\)/.test(showAd), '[B] showRewardedAd(toss): 컨트롤러 없으면 즉시 false');
 ok(!/loadFullScreenAd\(/.test(html.replace(m[0], '')), '[B] 컨트롤러 밖에서 loadFullScreenAd 를 직접 부르면 안 된다(탭 시 로드 → 멈춤 위험)');
-ok(/r\.reason !== 'dismissed'\) toast\('No ad available right now/.test(showAd), '[B] 광고 못 띄움: 차분한 안내 1줄, 사용자가 닫은 경우는 조용히');
+ok(/r\.reason !== 'dismissed'\) toast\(L\('No ad available right now/.test(showAd), '[B] 광고 못 띄움: 차분한 안내 1줄, 사용자가 닫은 경우는 조용히');
 ok(/import\('@apps-in-toss\/web-framework'\)/.test(html) &&
    /if \(platform === 'toss' && ADS_ENABLED && TOSS_AD_GROUP_ID\) \{\s*\n\s*tossAds = createTossAdController/.test(html),
    '[B] SDK import 는 toss 분기 안에서만');
@@ -284,6 +284,7 @@ function game(overrides = {}) {
     showRewardedAd: async () => true, toast: m => events.push(m), vibrate: () => {}, ...overrides };
   return new Function('document','SB','events','els', `
     const window = { SB };
+    const L = en => en;
     let revivesUsed = 0, gemSpendFailed = false;
     ${reviveOpt}
     let gameState = 'result', lastRunBaseCoins = 10, reviveInterval, reviveShopWatch;

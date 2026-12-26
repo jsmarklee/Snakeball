@@ -1,0 +1,5 @@
+<resources>
+    <string name="offline_title">Can\'t connect</string>
+    <string name="offline_message">Check your connection and try again.</string>
+    <string name="offline_retry">Retry</string>
+</resources>

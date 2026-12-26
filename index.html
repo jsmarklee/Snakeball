@@ -39,6 +39,8 @@ canvas { display: block; width: 100%; height: 100%; }
     border: 2px solid #63f8cf; border-radius: 30px; background: transparent;
     transition: all 0.2s; animation: pulse 1.5s ease-in-out infinite;
 }
+html:lang(ja) #tap-to-play { font-size: clamp(21px, 7vw, 28px); padding-inline: 30px; white-space: nowrap; }
+html:lang(ja) .tab { padding-inline: 3px; }
 #tap-to-play:hover { background: rgba(99, 248, 207, 0.15); transform: scale(1.05); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
 #best-score-display { color: #aaa; font-size: 14px; margin-top: 20px; }
@@ -454,7 +456,8 @@ canvas { display: block; width: 100%; height: 100%; }
     position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
     background: rgba(20,20,40,0.95); border: 1px solid rgba(99,248,207,0.3);
     color: #fff; padding: 12px 22px; border-radius: 24px; font-size: 14px; font-weight: 600;
-    z-index: 100; opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap;
+    z-index: 100; opacity: 0; transition: all 0.3s; pointer-events: none;
+    width: max-content; max-width: calc(100% - 28px); text-align: center; overflow-wrap: anywhere;
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -665,6 +668,13 @@ canvas { display: block; width: 100%; height: 100%; }
             <button class="modal-close" data-close>✕</button>
             <h2>⚙️ Settings</h2>
             <div class="sub" id="settings-platform"></div>
+            <label class="setting-row" for="language-choice">
+                <span>Language<small id="language-note" style="display:block;font-size:11px;color:#aaaac4">Applies next launch</small></span>
+                <select id="language-choice" style="font-size:16px;max-width:50%;background:#191930;color:white;padding:6px;border:1px solid #656580;border-radius:8px">
+                    <option value="">Device</option><option value="en">English</option><option value="ko">한국어</option>
+                    <option value="ja">日本語</option><option value="zh-TW">繁體中文（台灣）</option>
+                </select>
+            </label>
             <div class="setting-row" id="set-name-row" style="cursor:pointer">Nickname<span id="set-name-val" style="color:var(--mint);font-size:14px;font-weight:700">Anonymous</span></div>
             <div class="setting-row">Sound<div class="toggle on" id="set-sound"></div></div>
             <div class="setting-row">Music<div class="toggle" id="set-bgm"></div></div>
@@ -694,6 +704,101 @@ canvas { display: block; width: 100%; height: 100%; }
 
     <div id="toast"></div>
 </div>
+
+<script>
+// Select the UI language once per launch. Reloading from Settings can interrupt a pending score or purchase.
+function L(en, ko, ja, tw) {
+    switch (document.documentElement.lang) {
+        case 'ko': return ko;
+        case 'ja': return ja;
+        case 'zh-TW': return tw;
+        default: return en;
+    }
+}
+(() => {
+    const key = 'sb_language', choice = document.getElementById('language-choice');
+    const language = (navigator.language || '').toLowerCase();
+    const automatic = /^zh-(hant|tw)(-|$)/.test(language) ? 'zh-TW'
+        : /^(ko|ja)(-|$)/.test(language) ? language.slice(0, 2) : 'en';
+    try {
+        const stored = localStorage.getItem(key);
+        if (['en', 'ko', 'ja', 'zh-TW'].includes(stored)) choice.value = stored;
+    } catch (_) {}
+    document.documentElement.lang = choice.value || automatic;
+    choice.options[0].textContent = L('Device', '기기 언어', '端末に合わせる', '依裝置設定');
+    choice.addEventListener('change', () => {
+        try {
+            if (choice.value) localStorage.setItem(key, choice.value);
+            else localStorage.removeItem(key);
+        } catch (_) {
+            choice.value = '';
+            document.getElementById('language-note').textContent = L('Unable to save', '저장할 수 없어요', '保存できません', '無法儲存');
+        }
+    });
+    document.getElementById('pause-btn').setAttribute('aria-label', L('Pause', '일시 정지', '一時停止', '暫停'));
+    document.querySelectorAll('[data-close]').forEach(button =>
+        button.setAttribute('aria-label', L('Close', '닫기', '閉じる', '關閉')));
+    if (document.documentElement.lang === 'en') return;
+    // Only the original menu text nodes. Never inspect user content, prices or names.
+    const labels = new Map([
+        ["Endless Runner", L("Endless Runner", "끝없는 질주", "エンドレスラン", "無盡奔跑")],
+        ["TAP TO PLAY", L("TAP TO PLAY", "터치하여 시작", "タップでスタート", "點一下開始")],
+        ["SHOP", L("SHOP", "상점", "ショップ", "商店")],
+        ["RANK", L("RANK", "순위", "ランキング", "排行")],
+        ["MISSIONS", L("MISSIONS", "미션", "ミッション", "任務")],
+        ["DAILY", L("DAILY", "출석", "毎日", "每日")],
+        ["SETTINGS", L("SETTINGS", "설정", "設定", "設定")],
+        ["FEVER", L("FEVER", "피버", "フィーバー", "狂熱")],
+        ["CONTINUE?", L("CONTINUE?", "계속할까요?", "続けますか？", "要繼續嗎？")],
+        ["Keep your run alive and beat your best!", L("Keep your run alive and beat your best!", "계속 달려서 최고 기록에 도전하세요!", "走り続けて自己ベストを更新しよう！", "繼續挑戰，刷新個人紀錄！")],
+        ["▶  WATCH AD TO REVIVE", L("▶  WATCH AD TO REVIVE", "▶ 광고 보고 부활", "▶ 広告を見て復活", "▶ 看廣告復活")],
+        ["REVIVE NOW", L("REVIVE NOW", "지금 부활", "今すぐ復活", "立即復活")],
+        ["No thanks", L("No thanks", "그만하기", "やめる", "不用了")],
+        ["GAME OVER", L("GAME OVER", "게임 종료", "ゲームオーバー", "遊戲結束")],
+        ["NEW BEST!", L("NEW BEST!", "최고 기록!", "自己ベスト！", "新紀錄！")],
+        ["▶ DOUBLE", L("▶ DOUBLE", "▶ 두 배", "▶ 2倍", "▶ 加倍")],
+        ["PLAY AGAIN", L("PLAY AGAIN", "다시 하기", "もう一度", "再玩一次")],
+        ["HOME", L("HOME", "홈", "ホーム", "首頁")],
+        ["PAUSED", L("PAUSED", "일시 정지", "一時停止", "已暫停")],
+        ["▶  RESUME", L("▶  RESUME", "▶ 계속하기", "▶ 再開", "▶ 繼續")],
+        ["🏠  QUIT TO MENU", L("🏠  QUIT TO MENU", "🏠 홈으로 나가기", "🏠 ホームに戻る", "🏠 回首頁")],
+        ["🛍️ Shop", L("🛍️ Shop", "🛍️ 상점", "🛍️ ショップ", "🛍️ 商店")],
+        ["Spend coins & gems — look good, run further", L("Spend coins & gems — look good, run further", "코인과 젬으로 꾸미고 더 멀리 달리세요", "着せ替えて、もっと遠くへ", "用金幣和寶石換造型，跑得更遠")],
+        ["Skins", L("Skins", "스킨", "スキン", "造型")],
+        ["Power-ups", L("Power-ups", "강화", "強化", "強化道具")],
+        ["Get Coins", L("Get Coins", "코인 구매", "コイン購入", "購買金幣")],
+        ["🎯 Daily Missions", L("🎯 Daily Missions", "🎯 일일 미션", "🎯 デイリーミッション", "🎯 每日任務")],
+        ["Resets every day — come back for more", L("Resets every day — come back for more", "미션은 매일 새로 시작해요", "毎日リセットされます", "每天重設，明天再來挑戰")],
+        ["🎁 Daily Reward", L("🎁 Daily Reward", "🎁 출석 보상", "🎁 ログインボーナス", "🎁 每日獎勵")],
+        ["Log in every day for bigger rewards", L("Log in every day for bigger rewards", "매일 접속하고 더 큰 보상을 받으세요", "毎日ログインして豪華な報酬を獲得", "每天登入，領取更豐富的獎勵")],
+        ["CLAIM", L("CLAIM", "받기", "受け取る", "領取")],
+        ["⚙️ Settings", L("⚙️ Settings", "⚙️ 설정", "⚙️ 設定", "⚙️ 設定")],
+        ["Nickname", L("Nickname", "닉네임", "ニックネーム", "暱稱")],
+        ["Anonymous", L("Anonymous", "익명", "匿名", "匿名")],
+        ["Sound", L("Sound", "효과음", "効果音", "音效")],
+        ["Music", L("Music", "음악", "音楽", "音樂")],
+        ["Haptics", L("Haptics", "진동", "振動", "震動")],
+        ["Privacy Policy", L("Privacy Policy", "개인정보처리방침", "プライバシーポリシー", "隱私權政策")],
+        ["Terms of Service", L("Terms of Service", "이용약관", "利用規約", "服務條款")],
+        ["Support", L("Support", "고객 지원", "サポート", "聯絡客服")],
+        ["More Games", L("More Games", "다른 게임", "ほかのゲーム", "更多遊戲")],
+        ["Recovery Code", L("Recovery Code", "복구 코드", "復元コード", "復原碼")],
+        ["View ›", L("View ›", "보기 ›", "表示 ›", "查看 ›")],
+        ["Restore from Code", L("Restore from Code", "코드로 복구", "コードで復元", "使用復原碼還原")],
+        ["Delete My Data", L("Delete My Data", "내 데이터 삭제", "データを削除", "刪除我的資料")],
+        ["Version", L("Version", "버전", "バージョン", "版本")],
+        ["🏆 Leaderboard", L("🏆 Leaderboard", "🏆 순위표", "🏆 ランキング", "🏆 排行榜")],
+        ["Top 50 worldwide", L("Top 50 worldwide", "전 세계 상위 50명", "世界トップ50", "全球前 50 名")],
+        ["Language", L("Language", "언어", "言語", "語言")],
+        ["Applies next launch", L("Applies next launch", "다음 실행부터 적용", "次回起動時に反映", "下次啟動時生效")],
+    ]);
+    const walker = document.createTreeWalker(document.getElementById('ui-overlay'), NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode, key = node.data.trim();
+        if (labels.has(key)) node.data = node.data.replace(key, labels.get(key));
+    }
+})();
+</script>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 
@@ -840,50 +945,50 @@ function save(key, val) { try { LS.setItem(key, JSON.stringify(val)); } catch (e
 
 // ---------- Catalog ----------
 const SKINS = [
-    { id:'white',   name:'Classic',  desc:'The original.',          cost:{}, color:0xffffff, emissive:0x000000, ei:0,   metal:0.5, rough:0.2 },
-    { id:'mint',    name:'Mint',     desc:'Cool & fresh.',          cost:{coins:300},  color:0x63f7f8, emissive:0x1f868f, ei:0.4, metal:0.4, rough:0.2 },
-    { id:'lime',    name:'Lime',     desc:'Electric green.',        cost:{coins:600},  color:0x22e970, emissive:0x2f8f52, ei:0.5, metal:0.3, rough:0.2 },
-    { id:'coral',   name:'Coral',    desc:'Warm & loud.',           cost:{coins:900},  color:0xe84f24, emissive:0x8f3f2a, ei:0.4, metal:0.3, rough:0.2 },
-    { id:'gold',    name:'Gold',     desc:'Shiny flex.',            cost:{coins:1800}, color:0xffac3f, emissive:0xaa5800, ei:0.5, metal:0.9, rough:0.1 },
-    { id:'ruby',    name:'Ruby',     desc:'Deep red glow.',         cost:{coins:2800}, color:0xff2d55, emissive:0xaa0022, ei:0.7, metal:0.6, rough:0.1 },
-    { id:'galaxy',  name:'Galaxy',   desc:'Cosmic purple.',         cost:{gems:30},    color:0xb347b4, emissive:0x6a2faa, ei:0.8, metal:0.7, rough:0.1 },
-    { id:'rainbow', name:'Rainbow',  desc:'Animated hue cycle.',    cost:{gems:80},    color:0xffffff, emissive:0xff0000, ei:0.9, metal:0.8, rough:0.1, rainbow:true },
+    { id:'white',   name:L('Classic', '클래식', 'クラシック', '經典'),  desc:L('The original.', '원조 흰 공', '定番の白', '原版白球'),          cost:{}, color:0xffffff, emissive:0x000000, ei:0,   metal:0.5, rough:0.2 },
+    { id:'mint',    name:L('Mint', '민트', 'ミント', '薄荷'),     desc:L('Cool & fresh.', '시원하고 상쾌하게', '爽やかな清涼感', '清涼爽快'),          cost:{coins:300},  color:0x63f7f8, emissive:0x1f868f, ei:0.4, metal:0.4, rough:0.2 },
+    { id:'lime',    name:L('Lime', '라임', 'ライム', '萊姆'),     desc:L('Electric green.', '짜릿한 형광 초록', '鮮やかなネオン緑', '搶眼的螢光綠'),        cost:{coins:600},  color:0x22e970, emissive:0x2f8f52, ei:0.5, metal:0.3, rough:0.2 },
+    { id:'coral',   name:L('Coral', '코랄', 'コーラル', '珊瑚'),    desc:L('Warm & loud.', '강렬한 산호색', '鮮やかな珊瑚色', '亮眼的暖色調'),           cost:{coins:900},  color:0xe84f24, emissive:0x8f3f2a, ei:0.4, metal:0.3, rough:0.2 },
+    { id:'gold',    name:L('Gold', '골드', 'ゴールド', '黃金'),     desc:L('Shiny flex.', '눈부신 금빛', 'まばゆい金色', '閃耀金光'),            cost:{coins:1800}, color:0xffac3f, emissive:0xaa5800, ei:0.5, metal:0.9, rough:0.1 },
+    { id:'ruby',    name:L('Ruby', '루비', 'ルビー', '紅寶石'),     desc:L('Deep red glow.', '짙은 붉은빛', '深紅の輝き', '深紅光芒'),         cost:{coins:2800}, color:0xff2d55, emissive:0xaa0022, ei:0.7, metal:0.6, rough:0.1 },
+    { id:'galaxy',  name:L('Galaxy', '은하', '銀河', '銀河'),   desc:L('Cosmic purple.', '우주를 담은 보라색', '宇宙を映す紫', '星空紫'),         cost:{gems:30},    color:0xb347b4, emissive:0x6a2faa, ei:0.8, metal:0.7, rough:0.1 },
+    { id:'rainbow', name:L('Rainbow', '무지개', 'レインボー', '彩虹'),  desc:L('Animated hue cycle.', '계속 바뀌는 빛깔', '変わり続ける色', '七彩變色'),    cost:{gems:80},    color:0xffffff, emissive:0xff0000, ei:0.9, metal:0.8, rough:0.1, rainbow:true },
     // --- Object skins (procedural CanvasTexture, no animation needed — they just roll) ---
-    { id:'beach',     name:'Beach Ball',  desc:'Summer vibes.',        cost:{coins:800},  tex:'beachball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.1, rough:0.55 },
-    { id:'bball',     name:'Basketball',  desc:'Nothing but net.',     cost:{coins:1200}, tex:'basketball', color:0xffffff, emissive:0x000000, ei:0.04, metal:0.0, rough:0.8  },
-    { id:'eightball', name:'8-Ball',      desc:'Corner pocket.',       cost:{coins:1600}, tex:'eightball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.35,rough:0.08 },
-    { id:'melon',     name:'Watermelon',  desc:'Juicy roll.',          cost:{coins:2200}, tex:'watermelon', color:0xffffff, emissive:0x000000, ei:0.05, metal:0.0, rough:0.7  },
-    { id:'eye',       name:'Eyeball',     desc:'A single watching eye.', cost:{gems:25},  tex:'eyeball', color:0xffffff, emissive:0x000000, ei:0.06, metal:0.2, rough:0.25 },
-    { id:'disco',     name:'Disco Ball',  desc:'Flashing lights + beat.',  cost:{gems:45},  tex:'disco',   fx:'disco',   color:0xffffff, emissive:0xffffff, ei:0.35, metal:1.0, rough:0.06 },
+    { id:'beach',     name:L('Beach Ball', '비치볼', 'ビーチボール', '海灘球'),  desc:L('Summer vibes.', '한여름의 바닷가', '夏のビーチ気分', '夏日風情'),        cost:{coins:800},  tex:'beachball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.1, rough:0.55 },
+    { id:'bball',     name:L('Basketball', '농구공', 'バスケットボール', '籃球'),  desc:L('Nothing but net.', '깔끔한 슛!', 'きれいにシュート！', '空心入網！'),     cost:{coins:1200}, tex:'basketball', color:0xffffff, emissive:0x000000, ei:0.04, metal:0.0, rough:0.8  },
+    { id:'eightball', name:L('8-Ball', '8번 공', 'エイトボール', '8 號球'),      desc:L('Corner pocket.', '구석 포켓을 향해', '隅のポケットへ', '瞄準底袋'),       cost:{coins:1600}, tex:'eightball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.35,rough:0.08 },
+    { id:'melon',     name:L('Watermelon', '수박', 'スイカ', '西瓜'),  desc:L('Juicy roll.', '과즙 가득 데굴데굴', 'みずみずしく転がる', '滾動的多汁西瓜'),          cost:{coins:2200}, tex:'watermelon', color:0xffffff, emissive:0x000000, ei:0.05, metal:0.0, rough:0.7  },
+    { id:'eye',       name:L('Eyeball', '눈알', '目玉', '眼球'),     desc:L('A single watching eye.', '지켜보는 외눈', 'じっと見つめる目', '緊盯著你的眼睛'), cost:{gems:25},  tex:'eyeball', color:0xffffff, emissive:0x000000, ei:0.06, metal:0.2, rough:0.25 },
+    { id:'disco',     name:L('Disco Ball', '미러볼', 'ミラーボール', '迪斯可球'),  desc:L('Flashing lights + beat.', '번쩍이는 조명과 비트', '光の点滅とビート', '閃光與節拍'),  cost:{gems:45},  tex:'disco',   fx:'disco',   color:0xffffff, emissive:0xffffff, ei:0.35, metal:1.0, rough:0.06 },
 ];
 
 const POWERUPS = [
-    { id:'headstart', name:'Head Start', em:'🚀', desc:'Begin the run with +8 balls.',     cost:{coins:200} },
-    { id:'magnet',    name:'Coin Magnet', em:'🧲', desc:'Auto-collect coins all run long.', cost:{coins:250} },
-    { id:'shield',    name:'Shield',     em:'🛡️', desc:'Survive one deadly hit.',          cost:{coins:300} },
+    { id:'headstart', name:L('Head Start', '출발 보너스', '球数アップ', '起跑加成'), em:'🚀', desc:L('Begin the run with +8 balls.', '공 8개를 더 갖고 시작해요.', 'ボールを8個追加してスタート。', '開局多 8 顆球。'),     cost:{coins:200} },
+    { id:'magnet',    name:L('Coin Magnet', '코인 자석', 'コイン磁石', '金幣磁鐵'), em:'🧲', desc:L('Auto-collect coins all run long.', '한 판 내내 코인을 자동으로 모아요.', 'そのプレイ中、コインを自動で集めます。', '整局自動收集金幣。'), cost:{coins:250} },
+    { id:'shield',    name:L('Shield', '보호막', 'シールド', '護盾'),     em:'🛡️', desc:L('Survive one deadly hit.', '치명적인 충돌을 한 번 막아요.', '致命的な衝突を1回防ぎます。', '抵擋一次致命撞擊。'),          cost:{coins:300} },
 ];
 
 // IAP products (SKU ids must match native store + Cloud Function PRODUCTS map)
 const STORE = [
-    { id:'coins.5000', kind:'iap', title:'Pouch of Coins', grant:{coins:5000},  price:'$0.99', em:'<span class="coin-ico"></span>' },
-    { id:'coins.30000',   kind:'iap', title:'Chest of Coins',  grant:{coins:30000}, price:'$4.99', em:'<span class="coin-ico"></span>', best:'BEST VALUE' },
-    { id:'gems.small',  kind:'iap', title:'Handful of Gems', grant:{gems:50},     price:'$2.99', em:'💎' },
-    { id:'gems.big',    kind:'iap', title:'Bag of Gems',     grant:{gems:200},    price:'$9.99', em:'💎', best:'BEST VALUE' },
+    { id:'coins.5000', kind:'iap', title:L('Pouch of Coins', '코인 주머니', 'コインの袋', '金幣袋'), grant:{coins:5000},  price:'$0.99', em:'<span class="coin-ico"></span>' },
+    { id:'coins.30000',   kind:'iap', title:L('Chest of Coins', '코인 상자', 'コインの宝箱', '金幣寶箱'),  grant:{coins:30000}, price:'$4.99', em:'<span class="coin-ico"></span>', best:L('BEST VALUE', '최고 혜택', '一番お得', '最划算') },
+    { id:'gems.small',  kind:'iap', title:L('Handful of Gems', '젬 한 줌', 'ひと握りのジェム', '一把寶石'), grant:{gems:50},     price:'$2.99', em:'💎' },
+    { id:'gems.big',    kind:'iap', title:L('Bag of Gems', '젬 주머니', 'ジェムの袋', '寶石袋'),     grant:{gems:200},    price:'$9.99', em:'💎', best:L('BEST VALUE', '최고 혜택', '一番お得', '最划算') },
 ];
 
 const MISSION_POOL = [
-    { id:'games3',  text:'Play 3 games',            type:'games',        target:3,   reward:{coins:150} },
-    { id:'score500',text:'Reach 500 in one run',    type:'bestRunScore', target:500, reward:{coins:200} },
-    { id:'cubes100',text:'Break 100 cubes',         type:'cubes',        target:100, reward:{coins:250} },
-    { id:'coins300',text:'Collect 300 coins',       type:'coins',        target:300, reward:{coins:200} },
-    { id:'mega3',   text:'Grab 3 mega balls',       type:'megas',        target:3,   reward:{gems:5} },
-    { id:'combo15', text:'Land a 15x combo',        type:'bestCombo',    target:15,  reward:{coins:300} },
-    { id:'balls40', text:'Reach 40 balls in a run', type:'bestBalls',    target:40,  reward:{coins:200} },
+    { id:'games3',  text:L('Play 3 games', '3판 플레이하기', '3回プレイする', '玩 3 局'),            type:'games',        target:3,   reward:{coins:150} },
+    { id:'score500',text:L('Reach 500 in one run', '한 판에 500점 달성하기', '1回のプレイで500点に到達', '單局達到 500 分'),    type:'bestRunScore', target:500, reward:{coins:200} },
+    { id:'cubes100',text:L('Break 100 cubes', '큐브 100개 깨기', 'キューブを100個壊す', '擊碎 100 個方塊'),         type:'cubes',        target:100, reward:{coins:250} },
+    { id:'coins300',text:L('Collect 300 coins', '코인 300개 모으기', 'コインを300枚集める', '收集 300 枚金幣'),       type:'coins',        target:300, reward:{coins:200} },
+    { id:'mega3',   text:L('Grab 3 mega balls', '메가볼 3개 모으기', 'メガボールを3個集める', '收集 3 顆巨型球'),       type:'megas',        target:3,   reward:{gems:5} },
+    { id:'combo15', text:L('Land a 15x combo', '15콤보 달성하기', '15コンボを決める', '達成 15 連擊'),        type:'bestCombo',    target:15,  reward:{coins:300} },
+    { id:'balls40', text:L('Reach 40 balls in a run', '한 판에 공 40개 보유하기', '1回のプレイでボールを40個にする', '單局持有 40 顆球'), type:'bestBalls',    target:40,  reward:{coins:200} },
     // needsAds — 보상형 광고가 꺼져 있으면(ADS_ENABLED=false / web / Toss adGroupId 미주입)
     // 부활 수단이 젬뿐이라 신규 유저(젬 0)는 이 미션을 영영 0/1 로 둔 채 슬롯만 날린다.
     // ensureMissions 가 로테이션 풀에서 제외한다. 정의 자체는 남겨야 어제 이미 뽑힌
     // 진행중 미션의 missionDef 조회가 깨지지 않는다(다음 KST 리셋에 자연히 빠짐).
-    { id:'revive1', text:'Revive once',             type:'revives',      target:1,   reward:{coins:150}, needsAds:true },
+    { id:'revive1', text:L('Revive once', '한 번 부활하기', '1回復活する', '復活 1 次'),             type:'revives',      target:1,   reward:{coins:150}, needsAds:true },
 ];
 
 // 7-day login streak rewards
@@ -1193,7 +1298,7 @@ function showRewardedAd(adToken) {
     // Web / dev: simulate a successful short ad.
     if (platform === 'web') {
         return new Promise((resolve) => {
-            toast('▶ (demo ad)…');
+            toast(L('▶ (demo ad)…', '▶ (광고 체험)…', '▶（デモ広告）…', '▶（廣告示範）…'));
             setTimeout(() => resolve(true), 700);
         });
     }
@@ -1202,7 +1307,7 @@ function showRewardedAd(adToken) {
         if (!tossAds) return Promise.resolve(false);
         return tossAds.show().then((r) => {
             // 광고 자체를 못 띄운 경우만 차분한 안내. 사용자가 중간에 닫은 경우는 조용히.
-            if (!r.rewarded && r.reason !== 'dismissed') toast('No ad available right now — try again later');
+            if (!r.rewarded && r.reason !== 'dismissed') toast(L('No ad available right now — try again later', '지금은 광고가 없어요. 나중에 다시 시도해 주세요.', '現在広告はありません。しばらくしてからお試しください。', '目前沒有廣告，請稍後再試。'));
             return r.rewarded;
         });
     }
@@ -1315,7 +1420,7 @@ async function ensureTossLogin({ silent = false } = {}) {
             if (customToken) await fbAuth.signInWithCustomToken(customToken);
             return result?.data?.linked === true;
         } catch (e) {
-            if (!silent) toast('Toss login is required for purchases');
+            if (!silent) toast(L('Toss login is required for purchases', '구매하려면 토스에 로그인해 주세요.', '購入にはTossへのログインが必要です。', '請先登入 Toss 再購買。'));
             return false;
         } finally {
             tossLoginPromise = null;
@@ -1354,12 +1459,12 @@ async function tossCompleteOrder(orderId) {
 async function verifyAndGrant({ platform: plat, productId, transactionId, purchaseToken }, opts = {}) {
     const silent = !!opts.silent;
     if (!lbAvailable || !fbFns) {
-        if (!silent) toast('Store unavailable — try again later');
+        if (!silent) toast(L('Store unavailable — try again later', '상점을 열 수 없어요. 나중에 다시 시도해 주세요.', '現在ストアを利用できません。しばらくしてからお試しください。', '商店暫時無法使用，請稍後再試。'));
         return { ok: false, terminal: false };   // 서버 미가용 → 트랜지언트
     }
     try {
         const uid = await getUid();
-        if (!uid) { if (!silent) toast('Store unavailable — try again later'); return { ok: false, terminal: false }; }
+        if (!uid) { if (!silent) toast(L('Store unavailable — try again later', '상점을 열 수 없어요. 나중에 다시 시도해 주세요.', '現在ストアを利用できません。しばらくしてからお試しください。', '商店暫時無法使用，請稍後再試。')); return { ok: false, terminal: false }; }
         const res = await fbFns.httpsCallable('verifyAndFulfillPurchase')({
             platform: plat, productId, transactionId, purchaseToken,
         });
@@ -1375,12 +1480,12 @@ async function verifyAndGrant({ platform: plat, productId, transactionId, purcha
             }
             return { ok: true, terminal: false };
         }
-        if (!silent) toast('Purchase could not be verified');
+        if (!silent) toast(L('Purchase could not be verified', '구매 내역을 확인할 수 없어요.', '購入を確認できませんでした。', '無法確認購買紀錄。'));
         return { ok: false, terminal: false };
     } catch (e) {
         // permission-denied(검증 실패/환불/무효상태)·invalid-argument(무효 상품/매핑없음)·
         // unimplemented 등은 재시도 무의미 → terminal. unavailable/internal/네트워크만 유지.
-        if (!silent) toast('Purchase verification failed');
+        if (!silent) toast(L('Purchase verification failed', '구매 검증에 실패했어요.', '購入の確認に失敗しました。', '購買驗證失敗。'));
         return { ok: false, terminal: !isTransientEarnError(e) };
     }
 }
@@ -1391,7 +1496,7 @@ async function purchase(productId) {
 
     if (platform === 'web') {
         // dev mock — instant local grant (no server verification on web)
-        toast('💳 (demo purchase)…');
+        toast(L('💳 (demo purchase)…', '💳 (구매 체험)…', '💳（デモ購入）…', '💳（購買示範）…'));
         await new Promise(r => setTimeout(r, 500));
         grant(product.grant);
         return true;
@@ -1399,7 +1504,7 @@ async function purchase(productId) {
     if (platform === 'toss') {
         // 실제 SDK API: IAP.createOneTimePurchaseOrder({options:{sku,processProductGrant},onEvent,onError}).
         const sku = TOSS_SKU_BY_ID[productId];
-        if (!sku) { toast('Store unavailable — try again later'); return false; } // SKU 미매핑 → fail-closed
+        if (!sku) { toast(L('Store unavailable — try again later', '상점을 열 수 없어요. 나중에 다시 시도해 주세요.', '現在ストアを利用できません。しばらくしてからお試しください。', '商店暫時無法使用，請稍後再試。')); return false; } // SKU 미매핑 → fail-closed
         if (!(await ensureTossLogin())) return false;
         try {
             const { IAP } = await import('@apps-in-toss/web-framework');
@@ -1603,7 +1708,7 @@ async function claimMission(id) {
     vibrate('success');
     persist();
     renderMissions(); updateBadges();
-    toast('Mission complete! ' + rewardText(def.reward));
+    toast(L('Mission complete! ', '미션 완료! ', 'ミッション達成！ ', '任務完成！ ') + rewardText(def.reward));
     await submitEarn('claimMission', 'claimMission', { missionId: id });
 }
 
@@ -1617,7 +1722,7 @@ async function claimDaily() {
     vibrate('success');
     persist();
     renderDaily(); updateBadges();
-    toast('Day ' + streak + ' reward! ' + rewardText(reward));
+    toast(L(`Day ${streak} reward! `, `${streak}일 차 보상! `, `${streak}日目の報酬！ `, `第 ${streak} 天獎勵！ `) + rewardText(reward));
     await submitEarn('claimDaily', 'claimDaily', {});
 }
 
@@ -1641,7 +1746,7 @@ function rewardHtml(r) {          // innerHTML 전용
 function costText(c) {            // 호출부가 전부 innerHTML 이다
     if (c.coins) return COIN_ICO + ' ' + c.coins;
     if (c.gems) return '💎 ' + c.gems;
-    return 'FREE';
+    return L('FREE', '무료', '無料', '免費');
 }
 
 // ============================================================
@@ -1675,7 +1780,7 @@ function renderPowerupRow() {
         const armed = state.armed[p.id] && owned > 0;
         const slot = document.createElement('div');
         slot.className = 'pu-slot' + (armed ? ' armed' : '');
-        slot.innerHTML = `<span class="em">${p.em}</span><span>${p.name.split(' ')[0]}</span>` +
+        slot.innerHTML = `<span class="em">${p.em}</span><span>${L(p.name.split(' ')[0], p.id === 'magnet' ? '자석' : p.name, p.name, p.name)}</span>` +
             (owned > 0 ? `<span class="cnt">${owned}</span>` : '');
         slot.onclick = () => {
             if (owned > 0) {
@@ -1717,8 +1822,8 @@ function renderShop() {
                     : `background:${hex}`;
             const swInner = s.tex ? (TEX_EMOJI[s.tex] || '') : '';
             let btn;
-            if (equipped) btn = `<button class="buy-btn owned" disabled>EQUIPPED</button>`;
-            else if (owned) btn = `<button class="buy-btn owned" data-equip="${s.id}">EQUIP</button>`;
+            if (equipped) btn = `<button class="buy-btn owned" disabled>${L('EQUIPPED', '착용 중', '装備中', '已裝備')}</button>`;
+            else if (owned) btn = `<button class="buy-btn owned" data-equip="${s.id}">${L('EQUIP', '착용', '装備', '裝備')}</button>`;
             else {
                 const gem = s.cost.gems ? ' gem' : '';
                 const afford = canAfford(s.cost);
@@ -1747,7 +1852,7 @@ function renderShop() {
         }
         const hint = document.createElement('div');
         hint.style.cssText = 'color:#8a8aa8;font-size:12px;text-align:center;margin-top:14px';
-        hint.textContent = 'Tip: tap a power-up on the home screen to arm it for your next run.';
+        hint.textContent = L('Tip: tap a power-up on the home screen to arm it for your next run.', '홈 화면에서 아이템을 누르면 다음 판에 사용해요.', 'ホームでアイテムをタップすると、次のプレイで使えます。', '在首頁點選道具，即可在下一局使用。');
         body.appendChild(hint);
     } else {
         // 이 플랫폼에서 실제 결제 가능한 상품만 노출(죽은 버튼 방지). Toss SKU 미매핑/web =
@@ -1756,7 +1861,7 @@ function renderShop() {
         if (!buyable.length) {
             const note = document.createElement('div');
             note.style.cssText = 'color:#8a8aa8;font-size:13px;text-align:center;margin-top:24px';
-            note.textContent = 'Store coming soon.';
+            note.textContent = L('Store coming soon.', '상점 오픈 예정', 'ストアは近日公開', '商店即將開放');
             body.appendChild(note);
         }
         for (const p of buyable) {
@@ -1768,18 +1873,18 @@ function renderShop() {
             const grantTxt = [
                 p.grant.coins ? COIN_ICO + ' ' + p.grant.coins.toLocaleString() : '',
                 p.grant.gems ? '💎 ' + p.grant.gems : '',
-                p.grant.skin ? '🎨 ' + p.grant.skin + ' skin' : '',
+                p.grant.skin ? '🎨 ' + p.grant.skin + L(' skin', ' 스킨', 'スキン', '造型') : '',
             ].filter(Boolean).join('  ');
             const isOwnedNoncon = false;   // no non-consumable IAPs anymore (coins/gems only)
             const cashLabel = platform === 'toss'
-                ? (tossProductMetaById[p.id]?.displayAmount || 'BUY')
-                : 'BUY';
+                ? (tossProductMetaById[p.id]?.displayAmount || L('BUY', '구매', '購入', '購買'))
+                : L('BUY', '구매', '購入', '購買');
             card.innerHTML =
                 `<div style="font-size:32px">${p.em}</div>` +
                 `<div style="flex:1"><div class="name">${p.title} ${p.best?`<span style="color:var(--gold);font-size:10px">${p.best}</span>`:''}</div>` +
                 `<div class="desc" style="min-height:auto">${grantTxt}</div></div>` +
                 (isOwnedNoncon
-                    ? `<button class="buy-btn owned" disabled>OWNED</button>`
+                    ? `<button class="buy-btn owned" disabled>${L('OWNED', '보유 중', '所持済み', '已擁有')}</button>`
                     // Toss는 SDK의 displayAmount를 표시하고, iOS/Android는 결제 시트가
                     // 현지화 가격의 최종 원천이다. STORE의 달러 fallback은 노출하지 않는다.
                     : `<button class="buy-btn cash" style="width:auto;padding:8px 14px" data-buyiap="${p.id}">${cashLabel}</button>`);
@@ -1793,27 +1898,27 @@ function renderShop() {
     body.querySelectorAll('[data-buyskin]').forEach(b => b.onclick = async () => {
         const s = SKINS.find(x => x.id === b.dataset.buyskin);
         if (!s) return;
-        if (!canAfford(s.cost)) { toast('Not enough ' + (s.cost.gems ? 'gems' : 'coins')); return; }
+        if (!canAfford(s.cost)) { toast(s.cost.gems ? L('Not enough gems', '젬이 부족해요.', 'ジェムが足りません。', '寶石不足。') : L('Not enough coins', '코인이 부족해요.', 'コインが足りません。', '金幣不足。')); return; }
         b.disabled = true;
         const r = await spendCurrency({ reason: 'skin', itemId: s.id });
         b.disabled = false;
-        if (r.ok) { state.skin = s.id; persist(); vibrate('success'); renderShop(); applySkinHook(); toast('Unlocked ' + s.name + '!'); }
+        if (r.ok) { state.skin = s.id; persist(); vibrate('success'); renderShop(); applySkinHook(); toast(L(`Unlocked ${s.name}!`, `${s.name} 잠금 해제!`, `${s.name}を解放！`, `已解鎖${s.name}！`)); }
     });
     body.querySelectorAll('[data-buypu]').forEach(b => b.onclick = async () => {
         const p = POWERUPS.find(x => x.id === b.dataset.buypu);
         if (!p) return;
-        if (!canAfford(p.cost)) { toast('Not enough coins'); return; }
+        if (!canAfford(p.cost)) { toast(L('Not enough coins', '코인이 부족해요.', 'コインが足りません。', '金幣不足。')); return; }
         b.disabled = true;
         const r = await spendCurrency({ reason: 'powerup', itemId: p.id });
         b.disabled = false;
-        if (r.ok) { vibrate('success'); renderShop(); renderPowerupRow(); toast('Got ' + p.name + '!'); }
+        if (r.ok) { vibrate('success'); renderShop(); renderPowerupRow(); toast(L(`Got ${p.name}!`, `${p.name} 획득!`, `${p.name}を獲得！`, `獲得${p.name}！`)); }
     });
     body.querySelectorAll('[data-buyiap]').forEach(b => b.onclick = async () => {
         b.disabled = true;
         const ok = await purchase(b.dataset.buyiap);
         b.disabled = false;
-        if (ok) { vibrate('success'); renderShop(); refreshHUD(); toast('Purchase complete!'); promptRecoveryCodeAfterPurchase(); }
-        else toast('Purchase cancelled');
+        if (ok) { vibrate('success'); renderShop(); refreshHUD(); toast(L('Purchase complete!', '구매 완료!', '購入完了！', '購買完成！')); promptRecoveryCodeAfterPurchase(); }
+        else toast(L('Purchase cancelled', '구매가 취소됐어요.', '購入をキャンセルしました。', '已取消購買。'));
     });
 }
 
@@ -1833,8 +1938,8 @@ function renderMissions() {
             `<div class="pbar"><div style="width:${pct}%"></div></div>` +
             `<div class="pmeta"><span class="pcount">${Math.min(entry.progress, def.target)} / ${def.target}</span>` +
             (entry.claimed
-                ? `<button class="claim-btn done" disabled>CLAIMED ✓</button>`
-                : `<button class="claim-btn" data-claim="${entry.id}" ${done?'':'disabled'}>${done?'CLAIM':'LOCKED'}</button>`) +
+                ? `<button class="claim-btn done" disabled>${L('CLAIMED ✓', '받음 ✓', '受取済 ✓', '已領取 ✓')}</button>`
+                : `<button class="claim-btn" data-claim="${entry.id}" ${done?'':'disabled'}>${done?L('CLAIM', '받기', '受取', '領取'):L('LOCKED', '미완료', '未達成', '未完成')}</button>`) +
             `</div>`;
         body.appendChild(row);
     }
@@ -1856,7 +1961,7 @@ function renderDaily() {
         const isToday = !claimedToday && dayNum === nextStreak;
         const cell = document.createElement('div');
         cell.className = 'day' + (i === 6 ? ' bonus' : '') + (isClaimed ? ' claimed' : '') + (isToday ? ' today' : '');
-        cell.innerHTML = `<div class="dlabel">DAY ${dayNum}</div><div class="dval">${rewardHtml(r)}</div>`;
+        cell.innerHTML = `<div class="dlabel">${L(`DAY ${dayNum}`, `${dayNum}일 차`, `${dayNum}日目`, `第 ${dayNum} 天`)}</div><div class="dval">${rewardHtml(r)}</div>`;
         grid.appendChild(cell);
     }
     const btn = $('daily-claim');
@@ -1864,16 +1969,16 @@ function renderDaily() {
         const avail = dailyAvailable();
         btn.disabled = false;                       // when already claimed, the button dismisses the modal
         btn.classList.toggle('ghost', !avail);      // show it as a subtle "dismiss" once claimed
-        btn.textContent = avail ? 'CLAIM TODAY' : 'COME BACK TOMORROW';
+        btn.textContent = avail ? L('CLAIM TODAY', '오늘 보상 받기', '今日の報酬を受け取る', '領取今日獎勵') : L('COME BACK TOMORROW', '내일 또 만나요', 'また明日！', '明天再來！');
     }
 }
 
 // --- Settings ---
 function renderSettings() {
-    const names = { ios:'iOS', android:'Android', toss:'Apps in Toss', web:'Web' };
-    if ($('settings-platform')) $('settings-platform').textContent = 'Platform: ' + (names[platform] || platform);
+    const names = { ios:'iOS', android:'Android', toss:'Apps in Toss', web:L('Web', '웹', 'ウェブ', '網頁') };
+    if ($('settings-platform')) $('settings-platform').textContent = L('Platform: ', '플랫폼: ', 'プラットフォーム: ', '平台：') + (names[platform] || platform);
     if ($('set-version-val')) $('set-version-val').textContent = 'v' + APP_VERSION;
-    if ($('set-name-val')) $('set-name-val').textContent = state.name || 'Anonymous';
+    if ($('set-name-val')) $('set-name-val').textContent = state.name || L('Anonymous', '익명', '匿名', '匿名');
     if ($('set-sound')) $('set-sound').classList.toggle('on', state.settings.sound);
     if ($('set-bgm')) $('set-bgm').classList.toggle('on', !!state.settings.bgm);
     if ($('set-haptics')) $('set-haptics').classList.toggle('on', state.settings.haptics);
@@ -2065,20 +2170,20 @@ async function getUid() {
 // showRecoveryCode — 복구 코드 발급 + 자동 클립보드 복사 + 표시.
 // message로 안내 문구를 바꿀 수 있다(결제 직후 프롬프트용).
 async function showRecoveryCode(message) {
-    if (!lbAvailable || !fbFns) { toast('Recovery is unavailable right now'); return; }
+    if (!lbAvailable || !fbFns) { toast(L('Recovery is unavailable right now', '지금은 계정을 복구할 수 없어요.', '現在アカウントを復元できません。', '目前無法復原帳號。')); return; }
     try {
         const uid = await getUid();
-        if (!uid) { toast('Recovery is unavailable right now'); return; }
+        if (!uid) { toast(L('Recovery is unavailable right now', '지금은 계정을 복구할 수 없어요.', '現在アカウントを復元できません。', '目前無法復原帳號。')); return; }
         const res = await fbFns.httpsCallable('generateRecoveryCode')();
         const code = res?.data?.code;
-        if (!code) { toast('Could not create a code'); return; }
+        if (!code) { toast(L('Could not create a code', '복구 코드를 만들 수 없어요.', '復元コードを作成できませんでした。', '無法產生復原碼。')); return; }
         save('sb_recovery_prompted', true);   // 코드를 본 적 있음 → 결제 후 프롬프트 생략
         let copied = false;
         try { await navigator.clipboard.writeText(code); copied = true; } catch (_) {}
         const el = $('recovery-code-val'); if (el) el.textContent = code;
-        alert((copied ? 'Recovery code copied:\n\n' : 'Recovery code:\n\n') + code +
-            '\n\n' + (message || 'Use this code to restore your account on a new device. Keep it somewhere safe!'));
-    } catch (e) { toast('Could not create a code'); }
+        alert((copied ? L('Recovery code copied:\n\n', '복구 코드를 복사했어요.\n\n', '復元コードをコピーしました。\n\n', '已複製復原碼。\n\n') : L('Recovery code:\n\n', '복구 코드:\n\n', '復元コード：\n\n', '復原碼：\n\n')) + code +
+            '\n\n' + (message || L('Use this code to restore your account on a new device. Keep it somewhere safe!', '새 기기에서 계정을 복구할 때 필요한 코드예요. 안전하게 보관하세요.', '新しい端末でアカウントを復元する際に必要です。大切に保管してください。', '在新裝置上復原帳號時需要這組代碼，請妥善保管。')));
+    } catch (e) { toast(L('Could not create a code', '복구 코드를 만들 수 없어요.', '復元コードを作成できませんでした。', '無法產生復原碼。')); }
 }
 
 // promptRecoveryCodeAfterPurchase — 첫 실결제 성공 직후 1회, 복구 코드를 발급해
@@ -2088,13 +2193,13 @@ async function promptRecoveryCodeAfterPurchase() {
     if (platform === 'web') return;                    // 웹은 데모 결제 — 대상 아님
     if (load('sb_recovery_prompted', false)) return;   // 기기당 1회 (코드를 이미 봤으면 생략)
     if (!lbAvailable || !fbFns) return;                // 오프라인이면 조용히 스킵 (설정 메뉴는 그대로)
-    await showRecoveryCode('Save this code to keep your purchases if you switch devices!');
+    await showRecoveryCode(L('Save this code to keep your purchases if you switch devices!', '기기를 바꿔도 구매 내역을 유지하려면 이 코드를 보관하세요.', '機種変更後も購入内容を引き継げるよう、このコードを保管してください。', '請保留這組代碼，以便換裝置時保留已購買的內容。'));
 }
 
 // recoverFromCode — 코드 입력 → 소스 계정 이전 (force 확인 플로우 포함).
 async function recoverFromCode() {
-    if (!lbAvailable || !fbFns) { toast('Recovery is unavailable right now'); return; }
-    const code = window.prompt('Enter your recovery code (SNB-XXXX-XXXX-XXXX)', '');
+    if (!lbAvailable || !fbFns) { toast(L('Recovery is unavailable right now', '지금은 계정을 복구할 수 없어요.', '現在アカウントを復元できません。', '目前無法復原帳號。')); return; }
+    const code = window.prompt(L('Enter your recovery code (SNB-XXXX-XXXX-XXXX)', '복구 코드를 입력하세요 (SNB-XXXX-XXXX-XXXX)', '復元コードを入力してください（SNB-XXXX-XXXX-XXXX）', '請輸入復原碼（SNB-XXXX-XXXX-XXXX）'), '');
     if (!code) return;
     const run = async (force) => {
         try {
@@ -2115,16 +2220,16 @@ async function recoverFromCode() {
                 }
                 myUid = recoveredUid;
                 if (res.data.name) { state.name = res.data.name; save('sb_name', res.data.name); }
-                toast('Restored! Reloading…');
+                toast(L('Restored! Reloading…', '복구 완료! 다시 불러오는 중…', '復元完了！再読み込み中…', '復原完成！正在重新載入…'));
                 setTimeout(() => location.reload(), 1000);
             }
         } catch (e) {
             const c = (e?.code || ''), m = (e?.message || '');
             if (c.includes('already-exists')) {
-                if (confirm('This device already has saved data. Overwrite it and restore?')) run(true);
-            } else if (c.includes('not-found')) toast('Code not found');
-            else if (m.includes('SELF_RECOVERY')) toast('That code already belongs to this account');
-            else toast('Restore failed');
+                if (confirm(L('This device already has saved data. Overwrite it and restore?', '이 기기에 저장된 데이터가 있어요. 기존 데이터를 덮어쓰고 복구할까요?', 'この端末には保存データがあります。上書きして復元しますか？', '此裝置已有存檔。要覆寫現有資料並復原嗎？'))) run(true);
+            } else if (c.includes('not-found')) toast(L('Code not found', '복구 코드를 찾을 수 없어요.', '復元コードが見つかりません。', '找不到復原碼。'));
+            else if (m.includes('SELF_RECOVERY')) toast(L('That code already belongs to this account', '현재 계정의 복구 코드예요.', 'このアカウントの復元コードです。', '這是目前帳號的復原碼。'));
+            else toast(L('Restore failed', '복구에 실패했어요.', '復元に失敗しました。', '復原失敗。'));
         }
     };
     run(false);
@@ -2134,17 +2239,17 @@ async function recoverFromCode() {
 // Apple 5.1.1(v) / Play Data Safety "데이터 삭제" 경로. 파괴적이라 confirm 후에만.
 // 성공하면 로컬 캐시도 비우고 새로 시작한다.
 async function deleteMyData() {
-    if (!lbAvailable || !fbFns) { toast('Cannot delete right now'); return; }
-    if (!confirm('Delete all your data (nickname, scores, coins, gems)?\nThis cannot be undone.')) return;
+    if (!lbAvailable || !fbFns) { toast(L('Cannot delete right now', '지금은 삭제할 수 없어요.', '現在削除できません。', '目前無法刪除。')); return; }
+    if (!confirm(L('Delete all your data (nickname, scores, coins, gems)?\nThis cannot be undone.', '모든 데이터(닉네임, 점수, 코인, 젬)를 삭제할까요?\n삭제하면 되돌릴 수 없어요.', 'すべてのデータ（ニックネーム、スコア、コイン、ジェム）を削除しますか？\nこの操作は取り消せません。', '要刪除所有資料（暱稱、分數、金幣、寶石）嗎？\n刪除後無法復原。'))) return;
     try {
         const uid = await getUid();
-        if (!uid) { toast('Cannot delete right now'); return; }
+        if (!uid) { toast(L('Cannot delete right now', '지금은 삭제할 수 없어요.', '現在削除できません。', '目前無法刪除。')); return; }
         await fbFns.httpsCallable('deleteMyData')();
         try { await fbAuth.signOut(); } catch (_) {}
         try { LS.clear(); } catch (_) {}
-        toast('Deleted. Reloading…');
+        toast(L('Deleted. Reloading…', '삭제 완료. 다시 불러오는 중…', '削除しました。再読み込み中…', '已刪除。正在重新載入…'));
         setTimeout(() => location.reload(), 1000);
-    } catch (e) { toast('Delete failed — please try again later'); }
+    } catch (e) { toast(L('Delete failed — please try again later', '삭제에 실패했어요. 나중에 다시 시도해 주세요.', '削除できませんでした。しばらくしてからお試しください。', '刪除失敗，請稍後再試。')); }
 }
 
 // startRun — 게임 시작 시 세션 발급 (fire-and-forget, 에러 무시).
@@ -2486,11 +2591,11 @@ async function refreshServerBalance() {
 async function spendCurrency(params, beginSpend) {
     const token = sessionToken;
     if (!economyOnline) { await bootEconomy(); }   // 늦은 인증/일시 실패 → 재부팅 1회 시도 후 판단
-    if (!economyOnline) { toast('Store unavailable — check your connection'); return { ok: false, offline: true }; }
-    if (!lbAvailable || !fbFns) { toast('Store unavailable — check your connection'); return { ok: false, offline: true }; }
+    if (!economyOnline) { toast(L('Store unavailable — check your connection', '상점에 연결할 수 없어요. 네트워크를 확인해 주세요.', 'ストアに接続できません。通信環境をご確認ください。', '無法連線到商店，請檢查網路連線。')); return { ok: false, offline: true }; }
+    if (!lbAvailable || !fbFns) { toast(L('Store unavailable — check your connection', '상점에 연결할 수 없어요. 네트워크를 확인해 주세요.', 'ストアに接続できません。通信環境をご確認ください。', '無法連線到商店，請檢查網路連線。')); return { ok: false, offline: true }; }
     try {
         const uid = await getUid();
-        if (!uid) { toast('Store unavailable — check your connection'); return { ok: false, offline: true }; }
+        if (!uid) { toast(L('Store unavailable — check your connection', '상점에 연결할 수 없어요. 네트워크를 확인해 주세요.', 'ストアに接続できません。通信環境をご確認ください。', '無法連線到商店，請檢查網路連線。')); return { ok: false, offline: true }; }
         const data = { ...params };
         if (params.reason === 'revive') {
             if (!token || token !== sessionToken || !beginSpend?.()) return { ok: false };
@@ -2501,10 +2606,10 @@ async function spendCurrency(params, beginSpend) {
         return { ok: true, resp: res?.data || null };
     } catch (e) {
         const c = (e && e.code) || '';
-        if (c.includes('failed-precondition')) toast('Not enough — ' + (params.reason === 'revive' ? 'gems' : 'coins'));
-        else if (c.includes('already-exists')) toast('Already owned');
-        else if (params.reason === 'revive') toast('Revive unconfirmed — check your balance');
-        else toast('Purchase failed — try again');
+        if (c.includes('failed-precondition')) toast(params.reason === 'revive' ? L('Not enough — gems', '젬이 부족해요.', 'ジェムが足りません。', '寶石不足。') : L('Not enough — coins', '코인이 부족해요.', 'コインが足りません。', '金幣不足。'));
+        else if (c.includes('already-exists')) toast(L('Already owned', '이미 보유 중이에요.', 'すでに持っています。', '已擁有此物品。'));
+        else if (params.reason === 'revive') toast(L('Revive unconfirmed — check your balance', '부활을 확인할 수 없어요. 젬 잔액을 확인해 주세요.', '復活を確認できません。ジェム残高をご確認ください。', '無法確認是否復活，請查看寶石餘額。'));
+        else toast(L('Purchase failed — try again', '구매에 실패했어요. 다시 시도해 주세요.', '購入できませんでした。もう一度お試しください。', '購買失敗，請再試一次。'));
         return { ok: false, error: e };
     }
 }
@@ -2562,7 +2667,7 @@ async function fetchLeaderboard(n = 50) {
             8000, 'leaderboard');
         const rows = snap.docs.map(d => {
             const v = d.data() || {};
-            return { uid: v.uid || d.id, name: v.name || 'Anonymous', score: v.score || 0 };
+            return { uid: v.uid || d.id, name: v.name || L('Anonymous', '익명', '匿名', '匿名'), score: v.score || 0 };
         });
         _lbCache = { at: Date.now(), n, rows };
         return rows;
@@ -2571,10 +2676,10 @@ async function fetchLeaderboard(n = 50) {
 
 // setPlayerName — 닉네임 설정/변경. 성공 시 state.name 저장, 정리된 이름 반환.
 async function setPlayerName(name) {
-    if (!lbAvailable || !fbFns) { toast('Leaderboard unavailable'); return null; }
+    if (!lbAvailable || !fbFns) { toast(L('Leaderboard unavailable', '순위표를 불러올 수 없어요.', 'ランキングを表示できません。', '無法顯示排行榜。')); return null; }
     try {
         const uid = await getUid();
-        if (!uid) { toast('Leaderboard unavailable'); return null; }
+        if (!uid) { toast(L('Leaderboard unavailable', '순위표를 불러올 수 없어요.', 'ランキングを表示できません。', '無法顯示排行榜。')); return null; }
         const res = await fbFns.httpsCallable('setName')({ name });
         const clean = res?.data?.name;
         if (clean) {
@@ -2587,9 +2692,9 @@ async function setPlayerName(name) {
         // Map the error code locally instead of echoing e.message — the Cloud Function's
         // validation messages are Korean, and this is an English-language build.
         const c = (e && e.code) || '';
-        toast(c.includes('invalid-argument') ? 'That nickname can’t be used'
-            : c.includes('resource-exhausted') ? 'Too many changes — try again later'
-            : 'Could not save your name');
+        toast(c.includes('invalid-argument') ? L('That nickname can’t be used', '사용할 수 없는 닉네임이에요.', 'そのニックネームは使えません。', '無法使用此暱稱。')
+            : c.includes('resource-exhausted') ? L('Too many changes — try again later', '변경 횟수를 초과했어요. 나중에 다시 시도해 주세요.', '変更回数が多すぎます。しばらくしてからお試しください。', '變更次數過多，請稍後再試。')
+            : L('Could not save your name', '닉네임을 저장할 수 없어요.', 'ニックネームを保存できませんでした。', '無法儲存暱稱。'));
         return null;
     }
 }
@@ -2602,19 +2707,19 @@ function renderLeaderboardName() {
     if (state.name) {
         const row = document.createElement('div');
         row.className = 'lb-you';
-        row.innerHTML = `<span>You: ${escapeHtml(state.name)}</span><span class="lb-edit">Edit</span>`;
+        row.innerHTML = `<span>${L('You: ', '나: ', '自分：', '我：')}${escapeHtml(state.name)}</span><span class="lb-edit">${L('Edit', '변경', '編集', '編輯')}</span>`;
         row.querySelector('.lb-edit').onclick = () => promptName();
         head.appendChild(row);
     } else {
         const row = document.createElement('div');
         row.className = 'lb-name-row';
-        row.innerHTML = `<input id="lb-name-input" maxlength="16" placeholder="Nickname (1-16 characters)"><button id="lb-name-save">Save</button>`;
+        row.innerHTML = `<input id="lb-name-input" maxlength="16" placeholder="${L('Nickname (1-16 characters)', '닉네임 (1~16자)', 'ニックネーム（1～16文字）', '暱稱（1 至 16 個字）')}"><button id="lb-name-save">${L('Save', '저장', '保存', '儲存')}</button>`;
         head.appendChild(row);
         row.querySelector('#lb-name-save').onclick = async () => {
             const val = (row.querySelector('#lb-name-input').value || '').trim();
-            if (!val) { toast('Enter a nickname'); return; }
+            if (!val) { toast(L('Enter a nickname', '닉네임을 입력해 주세요.', 'ニックネームを入力してください。', '請輸入暱稱。')); return; }
             const clean = await setPlayerName(val);
-            if (clean) { toast('Nickname saved!'); renderLeaderboardName(); renderSettings(); }
+            if (clean) { toast(L('Nickname saved!', '닉네임 저장 완료!', 'ニックネームを保存しました！', '已儲存暱稱！')); renderLeaderboardName(); renderSettings(); }
         };
     }
 }
@@ -2637,13 +2742,13 @@ async function renderLeaderboard() {
     renderLeaderboardName();
     const body = $('leaderboard-body'); if (!body) return;
     if (!lbAvailable) {
-        body.innerHTML = `<div class="lb-state">Couldn't load the leaderboard - try again shortly</div>`;
+        body.innerHTML = `<div class="lb-state">${L("Couldn't load the leaderboard - try again shortly", '순위표를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.', 'ランキングを読み込めませんでした。しばらくしてからお試しください。', '無法載入排行榜，請稍後再試。')}</div>`;
         return;
     }
-    body.innerHTML = `<div class="lb-state">Loading…</div>`;
+    body.innerHTML = `<div class="lb-state">${L('Loading…', '불러오는 중…', '読み込み中…', '載入中…')}</div>`;
     const list = await fetchLeaderboard(50);
     if (!list.length) {
-        body.innerHTML = `<div class="lb-state">No scores yet - be the first!<br><span style="font-size:12px;opacity:0.7">(or try again in a moment)</span></div>`;
+        body.innerHTML = `<div class="lb-state">${L('No scores yet - be the first!', '아직 기록이 없어요. 첫 기록을 남겨 보세요!', 'まだ記録がありません。最初のスコアを残そう！', '還沒有紀錄，快來搶頭香！')}<br><span style="font-size:12px;opacity:0.7">${L('(or try again in a moment)', '(또는 잠시 후 다시 시도해 주세요)', '（または、少し待ってからお試しください）', '（或稍後再試）')}</span></div>`;
         return;
     }
     let html = '<div class="lb-list">';
@@ -2656,7 +2761,7 @@ async function renderLeaderboard() {
     // 내 기록이 top50 밖이면 별도로 핀 고정.
     if (!meInTop && myStanding && Number.isFinite(myStanding.rank)) {
         html += `</div><div class="lb-pinned-divider">⋯</div><div class="lb-list">`;
-        html += lbRowHtml(myStanding.rank, state.name || 'You', myStanding.best, true);
+        html += lbRowHtml(myStanding.rank, state.name || L('You', '나', '自分', '我'), myStanding.best, true);
     }
     html += '</div>';
     body.innerHTML = html;
@@ -2687,7 +2792,7 @@ function renderNativeLeaderboardButton() {
     const host = $('leaderboard-native');
     if (!host) return;
     if ((platform === 'ios' || platform === 'android') && nativeLeaderboardReady()) {
-        const label = platform === 'ios' ? '🎮 Game Center' : '🎮 Play Games';
+        const label = platform === 'ios' ? '🎮 Game Center' : L('🎮 Play Games', '🎮 Play 게임', '🎮 Play ゲーム', '🎮 Play 遊戲');
         host.innerHTML =
             '<button class="big-btn ghost" id="lb-native-btn" style="margin:0 0 12px">' + label + '</button>';
         const btn = $('lb-native-btn');
@@ -2700,12 +2805,12 @@ function renderNativeLeaderboardButton() {
 // 인라인 prompt 로 닉네임 변경 (설정/리더보드 공용).
 async function promptName() {
     const cur = state.name || '';
-    const val = window.prompt('Nickname (1-16 characters)', cur);
+    const val = window.prompt(L('Nickname (1-16 characters)', '닉네임 (1~16자)', 'ニックネーム（1～16文字）', '暱稱（1 至 16 個字）'), cur);
     if (val === null) return;
     const trimmed = val.trim();
-    if (!trimmed) { toast('Enter a nickname'); return; }
+    if (!trimmed) { toast(L('Enter a nickname', '닉네임을 입력해 주세요.', 'ニックネームを入力してください。', '請輸入暱稱。')); return; }
     const clean = await setPlayerName(trimmed);
-    if (clean) { toast('Nickname saved!'); renderSettings(); renderLeaderboardName(); }
+    if (clean) { toast(L('Nickname saved!', '닉네임 저장 완료!', 'ニックネームを保存しました！', '已儲存暱稱！')); renderSettings(); renderLeaderboardName(); }
 }
 
 // ============================================================
@@ -2903,7 +3008,7 @@ async function xpromoOnResume() {
                     // 서버 권위 잔액 반영(로컬 addCoins 아님). up-only 로 미동기화 획득 보호.
                     applyServerBalance({ coins: result.coins }, { upOnly: true });
                     vibrate('success');
-                    toast('🎉 Install reward +' + result.reward + ' 🪙');
+                    toast(L('🎉 Install reward +', '🎉 설치 보상 +', '🎉 インストール報酬 +', '🎉 安裝獎勵 +') + result.reward + ' 🪙');
                 }
                 renderXpromoGames();
             } else if (result.alreadyClaimed || result.notEligible) {
@@ -3103,10 +3208,10 @@ window.SB = {
 (function () {
     if (typeof THREE !== 'undefined') return;
     var sub = document.querySelector('#main-menu .subtitle');
-    if (sub) { sub.textContent = 'Could not load — check your connection'; sub.style.color = '#e87352'; }
+    if (sub) { sub.textContent = L('Could not load — check your connection', '불러오지 못했어요. 연결을 확인해 주세요', '読み込めません。通信状態を確認してください', '載入失敗，請檢查網路連線'); sub.style.color = '#e87352'; }
     var btn = document.getElementById('tap-to-play');
     if (btn) {
-        btn.textContent = 'RETRY';
+        btn.textContent = L('RETRY', '다시 시도', '再試行', '重試');
         btn.addEventListener('click', function () { location.reload(); });
     }
     var pr = document.getElementById('powerup-row');   // needs the 3D scene; hide it
@@ -3369,6 +3474,12 @@ document.body.prepend(renderer.domElement);
 // 배경이 끝없이 이어져 1분을 달려도 화면이 같았다. 25초마다 팔레트를 돌린다.
 // ------------------------------------------------------------
 const STAGE_SECONDS = 25;
+const stageNames = {
+    'NEON CITY': L('NEON CITY', '네온 도시', 'ネオン街', '霓虹城市'),
+    'SUNSET': L('SUNSET', '노을', '夕焼け', '夕陽'),
+    'TOXIC': L('TOXIC', '독안개', '毒霧', '毒霧'),
+    'GLACIER': L('GLACIER', '빙하', '氷河', '冰河'),
+};
 const PALETTES = [
     { name: 'NEON CITY', top: 0x0b0630, horizon: 0x7a1fa8, lane: 0x4be1ff, border: 0xb4ecd7, accent: 0x63f8cf },
     { name: 'SUNSET',    top: 0x1a0626, horizon: 0xff6a3d, lane: 0xffb347, border: 0xf75a84, accent: 0xff4d8d },
@@ -3547,9 +3658,9 @@ function reducedMotion() { return !!(_reducedMotionMQ && _reducedMotionMQ.matche
 // Tutorial
 let tutorialStep = 0;
 const tutorialMessages = [
-    "SWIPE RIGHT →",
-    "← SWIPE LEFT",
-    "SWIPE UP ↑ TO JUMP"
+    L("SWIPE RIGHT →", '오른쪽으로 밀기 →', '右にスワイプ →', '向右滑 →'),
+    L("← SWIPE LEFT", '← 왼쪽으로 밀기', '← 左にスワイプ', '← 向左滑'),
+    L("SWIPE UP ↑ TO JUMP", '위로 밀어 ↑ 점프', '上にスワイプ ↑ ジャンプ', '向上滑 ↑ 跳躍')
 ];
 let tutorialWaiting = true;
 
@@ -3903,12 +4014,12 @@ for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
 // 30 은 절반쯤, 46 은 드물게, 56 은 아직 아무도 못 간 목표.
 const SIZE_TIERS = [
     { min: 1,  scale: 1.0,  name: '' },
-    { min: 14, scale: 1.12, name: 'BIG' },
-    { min: 22, scale: 1.24, name: 'HUGE' },
-    { min: 30, scale: 1.36, name: 'GIANT' },
-    { min: 38, scale: 1.48, name: 'TITAN' },
-    { min: 46, scale: 1.6,  name: 'COLOSSUS' },
-    { min: 56, scale: 1.6,  name: 'BALLDOZER' },   // 스케일 상한 — 금색 입자로 구분
+    { min: 14, scale: 1.12, name: L('BIG', '대형', '大', '大球') },
+    { min: 22, scale: 1.24, name: L('HUGE', '초대형', '特大', '超大球') },
+    { min: 30, scale: 1.36, name: L('GIANT', '거인', '巨大', '巨人') },
+    { min: 38, scale: 1.48, name: L('TITAN', '타이탄', 'タイタン', '泰坦') },
+    { min: 46, scale: 1.6,  name: L('COLOSSUS', '거신', '巨神', '巨神') },
+    { min: 56, scale: 1.6,  name: L('BALLDOZER', '볼도저', 'ボールドーザー', '推土巨球') },   // 스케일 상한 — 금색 입자로 구분
 ];
 const SIZE_TIER_DOWN_HYST = 3;       // 내려갈 때는 (구간 하한 − 3) 미만이어야 → 경계에서 깜빡이지 않는다
 const BALL_VISUAL_MAX_SCALE = 1.7;   // 0.35 × 1.7 = 0.595 < 옆 칸 큐브 모서리 0.6 (펀치 포함 상한)
@@ -4207,9 +4318,9 @@ function setLabel(label, text, cssColor) {
     ctx.font = '900 40px Arial';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 8;
-    ctx.strokeText(text, 128, 34);
+    ctx.strokeText(text, 128, 34, 244);
     ctx.fillStyle = cssColor;
-    ctx.fillText(text, 128, 34);
+    ctx.fillText(text, 128, 34, 244);
     label.texture.needsUpdate = true;
 }
 const archLabel = makeLabelSprite(3.6, 0.9);
@@ -4300,7 +4411,7 @@ function updateRunMarkers() {
             stageGate.z = playerWorldZ + velocity.z * Math.max(0.5, remain);
             const pal = PALETTES[stageGate.idx % PALETTES.length];
             for (const m of [archMat, archBeamMat]) { m.color.set(pal.accent); m.emissive.set(pal.accent); }
-            setLabel(archLabel, 'STAGE ' + (stageGate.idx + 1), '#ffffff');
+            setLabel(archLabel, L('STAGE ', '스테이지 ', 'ステージ ', '關卡 ') + (stageGate.idx + 1), '#ffffff');
             stageArch.position.set(0, 0, stageGate.z);
             stageArch.visible = true;
             stageGate.comboY = ballCountDisplay.getBoundingClientRect().bottom + 42;   // 공 수 줄 아래 여백 10 + 콤보 줄 높이
@@ -4325,7 +4436,7 @@ function updateRunMarkers() {
             if (gain >= 1) {   // 기록은 floor(maxDist) > prev 일 때만 갱신 → 1m 넘어야 실제 신기록
                 bestLine.crossed = true;
                 bestLineGroup.visible = false;
-                showBanner('NEW RECORD!', 'FARTHEST RUN', '#ffd23f');
+                showBanner(L('NEW RECORD!', '신기록!', '新記録！', '新紀錄！'), L('FARTHEST RUN', '최장 거리', '最長距離', '最遠距離'), '#ffd23f');
                 playSound('highscore');
                 spawnParticles(mainBallGroup.position, GOLD_COLOR, 12);
                 if (window.SB) SB.vibrate('success');
@@ -4370,7 +4481,7 @@ function resetF2RunState() {
     bestLine.crossed = false;
     bestLineGroup.visible = false;
     bestLineGroup.position.set(0, 0, bestLine.z);
-    if (bestLine.active) setLabel(bestLabel, 'BEST ' + records.dist + 'm', '#ffd23f');
+    if (bestLine.active) setLabel(bestLabel, L('BEST ', '최장 ', '最長 ', '最遠 ') + records.dist + 'm', '#ffd23f');
     setChaseHUD('');
     scoreDisplay.classList.remove('best');
 }
@@ -5234,7 +5345,7 @@ function checkCollisions() {
                     consumeShield(cube);
                     continue;
                 }
-                deathReason = "Iron cubes can't be smashed — steer around them";
+                deathReason = L("Iron cubes can't be smashed — steer around them", '철 큐브는 부술 수 없어요. 옆으로 피하세요', '鉄のキューブは壊せません。横によけよう', '鐵方塊撞不碎，請從旁邊繞過');
                 playSound('ironCube');
                 cameraShake = 0.5;
                 // 나머지 세 사망 지점(레이저·바 침식·큐브 과충돌)은 전부 파티클을 뿌리는데
@@ -5277,7 +5388,7 @@ function checkCollisions() {
             } else {
                 // Not enough balls - bounce back, offer revive / game over
                 // (원인 문구는 hp·공 수를 깎기 **전에** 잡는다)
-                deathReason = 'That cube needed ' + (cube.hp + 1) + ' balls — you had ' + ballCount;
+                deathReason = L('That cube needed ', '이 큐브에 필요한 공 ', '必要なボールは', '撞碎這塊需要 ') + (cube.hp + 1) + L(' balls — you had ', '개 · 보유 ', '個・手持ちは', ' 顆球，你有 ') + ballCount + L('', '개', '個', ' 顆');
                 cube.hp -= ballCount;
                 ballCount = 0;
                 updateCubeText(cube);
@@ -5394,7 +5505,7 @@ function checkCollisions() {
         bar.hit = true; // debounce so one contact doesn't fire every frame
         if (bar.deadly) {
             // Laser — instant death.
-            deathReason = 'Lasers are deadly — jump over, or pass while dark';
+            deathReason = L('Lasers are deadly — jump over, or pass while dark', '레이저에 닿으면 끝! 뛰어넘거나 꺼질 때 지나가세요', 'レーザーに触れたら即終了！飛び越すか、消えた隙に通ろう', '碰到雷射就出局！跳過去或等雷射熄滅再通過');
             playSound('ironCube');
             cameraShake = 0.5;
             spawnParticles(ballPos.clone(), new THREE.Color(1, 0.2, 0.2), 14);
@@ -5403,10 +5514,10 @@ function checkCollisions() {
             return;
         }
         // Erosion hazard: peel off a big chunk of balls + shove back. Empties → death.
-        deathReason = bar.kind === BAR_HURDLE ? 'Jump the yellow hurdles — a hit costs 45% of your balls (at least 4)'
-            : bar.kind === BAR_SWEEPER ? 'The sliding bar costs 45% of your balls (at least 4) — slip past its open side'
-            : bar.rowId ? 'Jumping a smash row costs 45% of your balls (at least 4) — smash a cube instead'
-            : 'Stay low under pink bars — a hit costs 45% of your balls (at least 4)';
+        deathReason = bar.kind === BAR_HURDLE ? L('Jump the yellow hurdles — a hit costs 45% of your balls (at least 4)', '노란 허들은 뛰어넘으세요. 닿으면 공 45%(최소 4개)를 잃어요', '黄色いハードルは飛び越そう。ぶつかるとボールを45%（最低4個）失います', '跳過黃色跨欄。撞到會損失 45% 的球（至少 4 顆）')
+            : bar.kind === BAR_SWEEPER ? L('The sliding bar costs 45% of your balls (at least 4) — slip past its open side', '움직이는 막대는 빈 쪽으로 피하세요. 닿으면 공 45%(최소 4개)를 잃어요', '動くバーは空いた側を通ろう。触れるとボールを45%（最低4個）失います', '從移動橫桿的空隙穿過。撞到會損失 45% 的球（至少 4 顆）')
+            : bar.rowId ? L('Jumping a smash row costs 45% of your balls (at least 4) — smash a cube instead', '이 줄에선 점프하면 공 45%(최소 4개)를 잃어요. 큐브를 부수세요', 'この列で跳ぶとボールを45%（最低4個）失います。キューブを壊そう', '跳過這排會損失 45% 的球（至少 4 顆）。直接撞碎方塊吧')
+            : L('Stay low under pink bars — a hit costs 45% of your balls (at least 4)', '분홍 막대 아래로 지나가세요. 닿으면 공 45%(최소 4개)를 잃어요', 'ピンクのバーは下を通ろう。触れるとボールを45%（最低4個）失います', '從粉紅橫桿下方通過。撞到會損失 45% 的球（至少 4 顆）');
         showWorldPopup('−' + Math.min(ballCount, erosionLoss), '#ff2d55', 'cost');
         settleFlyers();
         ballCount = Math.max(0, ballCount - erosionLoss);
@@ -5463,7 +5574,7 @@ function consumeShield(cube) {
     invulnTimer = 1.2;
     cameraShake = 0.25;
     playSound('breakCube');
-    if (window.SB) { SB.vibrate('heavy'); SB.toast('🛡️ Shield saved you!'); }
+    if (window.SB) { SB.vibrate('heavy'); SB.toast(L('🛡️ Shield saved you!', '🛡️ 보호막이 막아 줬어요!', '🛡️ シールドで防いだ！', '🛡️ 護盾擋住了！')); }
     updateUI();
     updateFollowingBalls();
 }
@@ -5475,7 +5586,7 @@ function consumeBarShield(bar) {
     invulnTimer = 1.2;
     cameraShake = 0.25;
     playSound('breakCube');
-    if (window.SB) { SB.vibrate('heavy'); SB.toast('🛡️ Shield saved you!'); }
+    if (window.SB) { SB.vibrate('heavy'); SB.toast(L('🛡️ Shield saved you!', '🛡️ 보호막이 막아 줬어요!', '🛡️ シールドで防いだ！', '🛡️ 護盾擋住了！')); }
     updateUI();
     updateFollowingBalls();
 }
@@ -5543,8 +5654,8 @@ function showReviveScreen() {
     gemBtn.style.display = (opt.gemOk || opt.gemUpsell) ? '' : 'none';
     gemBtn.disabled = false;
     gemBtn.innerHTML = opt.gemOk
-        ? '<span>💎 <span id="revive-gem-cost">' + gemCost + '</span> REVIVE NOW</span>'
-        : '<span>💎 GET GEMS · NEED <span id="revive-gem-cost">' + gemCost + '</span></span>';
+        ? '<span>💎 <span id="revive-gem-cost">' + gemCost + '</span> ' + L('REVIVE NOW', '즉시 부활', '今すぐ復活', '立即復活') + '</span>'
+        : '<span>💎 ' + L('GET GEMS · NEED ', '젬 얻기 · 필요 수량 ', 'ジェム入手・必要数 ', '取得寶石・需要 ') + '<span id="revive-gem-cost">' + gemCost + '</span></span>';
     // Rewarded revive stays available even for "remove forced ads" buyers —
     // it's opt-in, not a forced interstitial. But hide it entirely when ads are
     // off/unavailable so there's no dead button — gem revive remains. (21 §9-6)
@@ -5677,7 +5788,7 @@ function doRevive() {
     }
     updateFollowingBalls();
     updateUI();
-    if (window.SB) { SB.vibrate('success'); SB.toast('Revived! Keep going!'); }
+    if (window.SB) { SB.vibrate('success'); SB.toast(L('Revived! Keep going!', '부활! 계속 달리세요!', '復活！そのまま進もう！', '復活了！繼續衝！')); }
 }
 
 function declineRevive() {
@@ -5985,7 +6096,7 @@ function addRowGain(row, add) {
 function showRowGain() {
     const max = gain.max && !feverMaxShown;
     if (max) feverMaxShown = true;
-    const text = gain.n > 0 ? '+' + gain.n + (max ? ' MAX' : '') : max ? 'MAX' : '';
+    const text = gain.n > 0 ? '+' + gain.n + (max ? L(' MAX', ' 최대', ' 最大', ' 滿') : '') : max ? L('MAX', '최대', '最大', '滿') : '';
     if (text) showWorldPopup(text, '#3dff8a', 'gain');
     gain.n = 0; gain.t = 0; gain.max = false;
 }
@@ -6308,7 +6419,7 @@ function quitToMenu() {
             megas: megasThisRun, revived: revivesUsed, combo: bestComboThisRun, balls: ballCountPeak,
         });
         SB.consumeArmed();
-        if (earned > 0) SB.toast('🪙 +' + earned + ' earned');
+        if (earned > 0) SB.toast('🪙 +' + earned + L(' earned', ' 획득', ' 獲得', ' 入袋'));
         // 서버 권위 코인 획득 + 온라인 글로벌 리더보드 점수 제출 (pickupCoins=runCoins)
         // 3번째 인자 = 런 텔레메트리. 서버가 안티치트 통과 후 game_sessions.run 에 기록.
         SB.submitScore && SB.submitScore(finalScore, runCoins, {
@@ -6344,7 +6455,7 @@ function updateUI() {
     setTextIfChanged(scoreDisplay, '' + currentScore);
     // 피버·메가 중 공이 상한이면 늘지 않는 그 숫자 옆에 이유를 쓴다(크기 이름보다 먼저)
     const full = FEVER_BALLS_PER_CUBE > 0 && megaBallTimer > 0 && shownBalls() >= FEVER_BALL_CAP;
-    setTextIfChanged(ballCountDisplay, 'BALLS: ' + shownBalls() + (full ? ' FULL' : tierNoteT > 0 ? ' ' + tierNote + '!' : ''));
+    setTextIfChanged(ballCountDisplay, L('BALLS: ', '공: ', 'ボール: ', '球數: ') + shownBalls() + (full ? L(' FULL', ' 가득', ' 満タン', ' 已滿') : tierNoteT > 0 ? ' ' + tierNote + '!' : ''));
     setClassIfChanged(ballCountDisplay, 'tier', full || tierNoteT > 0);
     setClassIfChanged(ballCountDisplay, 'gain', countFlashT > 0);
     setStyleIfChanged(ballCountDisplay, 'display', '');
@@ -6358,8 +6469,8 @@ function updateUI() {
 function updateBestScoreDisplay() {
     const el = document.getElementById('best-score-display');
     if (bestScore > 0) {
-        el.textContent = 'BEST: ' + bestScore
-            + (records.stage > 0 ? ' · STAGE ' + records.stage : '')
+        el.textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore
+            + (records.stage > 0 ? L(' · STAGE ', ' · 스테이지 ', ' · ステージ ', ' · 關卡 ') + records.stage : '')
             + (records.dist > 0 ? ' · ' + records.dist + ' m' : '');
     } else {
         el.textContent = '';
@@ -6379,9 +6490,9 @@ function showFirstRunHint() {
     // v4: 조향이 스와이프(1회=1칸)로 바뀌어 드래그에 익은 기존 유저에게도 1회 재노출.
     try { if (localStorage.getItem('sb_hintSeen_v4')) return; } catch (e) {}
     try { localStorage.setItem('sb_hintSeen_v4', '1'); } catch (e) {}
-    tutorialText.innerHTML = '◀ Swipe = one lane ▶' +
-        '<br><span style="font-size:15px;opacity:0.9">Bigger smash = more <b style="color:#ff8a2a">FEVER</b></span>' +
-        '<br><span style="font-size:13px;opacity:0.75">Avoid <b style="color:#ff2d55">striped red</b> · flick ▲ jump · ▼ drop</span>';
+    tutorialText.innerHTML = L('◀ Swipe = one lane ▶', '◀ 한 번 밀면 한 칸 ▶', '◀ スワイプで1列移動 ▶', '◀ 滑一次移一格 ▶') +
+        '<br><span style="font-size:15px;opacity:0.9">' + L('Bigger smash = more ', '큰 수를 부술수록 ', '大きい数字ほど', '撞碎的數字越大，') + '<b style="color:#ff8a2a">' + L('FEVER', '피버', 'フィーバー', '狂熱') + '</b>' + L('', ' 충전량 증가', 'がたまる', '累積越快') + '</span>' +
+        '<br><span style="font-size:13px;opacity:0.75">' + L('Avoid ', '', '', '避開') + '<b style="color:#ff2d55">' + L('striped red', '빨간 줄무늬', '赤いしま模様', '紅色條紋') + '</b>' + L(' · flick ▲ jump · ▼ drop', ' 피하기 · ▲ 점프 · ▼ 급강하', 'を避ける · ▲ ジャンプ · ▼ 急降下', ' · ▲ 跳躍 · ▼ 速降') + '</span>';
     tutorialOverlay.style.display = 'block';
     if (_hintTimeout) clearTimeout(_hintTimeout);
     _hintTimeout = setTimeout(hideFirstRunHint, 5000);
@@ -6542,7 +6653,7 @@ window.__reconcileRunCoins = (earned, epoch) => {
     if (dbl) {
         // 지급이 0이면(일일 캡 소진) 두 배로 줄 것도 없다 → 죽은 버튼이 되지 않게 숨긴다.
         dbl.style.display = canOfferDouble() ? '' : 'none';
-        dbl.innerHTML = '<span>▶ DOUBLE <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
+        dbl.innerHTML = '<span>▶ ' + L('DOUBLE', '2배 받기', '2倍にする', '領取雙倍') + ' <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
     }
 };
 let coinsDoubled = false;
@@ -6582,7 +6693,7 @@ function finalizeGameOver() {
         document.getElementById('new-best').style.display = 'none';
         playSound('gameOver');
     }
-    document.getElementById('best-score-result').textContent = 'BEST: ' + bestScore;
+    document.getElementById('best-score-result').textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
 
     // ---- Coin reward: collected coins + score bonus ----
     // 서버(grantRunCoins)와 **같은 식**으로 추정한다 — 예전의 `runCoins + floor(score/10)` 은
@@ -6630,7 +6741,7 @@ function finalizeGameOver() {
     // Whole label inside ONE span: .big-btn is display:flex, so leaving the pieces as
     // bare siblings made "▶ DOUBLE " its own flex item, which hit its min-content floor
     // and broke at the internal space — orphaning ▶ on a line by itself.
-    dbl.innerHTML = '<span>▶ DOUBLE <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
+    dbl.innerHTML = '<span>▶ ' + L('DOUBLE', '2배 받기', '2倍にする', '領取雙倍') + ' <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
 
     // Delay showing result screen (let the throw animation play)
     setTimeout(() => {
@@ -6651,7 +6762,7 @@ const SO_CLOSE_RATIO = 0.85, SO_CLOSE_MIN_BEST = 50;
 function renderResultExtra(finalScore, prevBest, isBest, rec) {
     const h2 = resultScreen.querySelector('h2');
     const nearBest = !isBest && prevBest >= SO_CLOSE_MIN_BEST && finalScore >= prevBest * SO_CLOSE_RATIO;
-    if (h2) h2.textContent = isBest ? 'NEW BEST!' : rec.isNew.dist ? 'FARTHEST RUN!' : nearBest ? 'SO CLOSE!' : 'GAME OVER';
+    if (h2) h2.textContent = isBest ? L('NEW BEST!', '최고 점수 경신!', '最高得点更新！', '刷新最高分！') : rec.isNew.dist ? L('FARTHEST RUN!', '최장 거리 경신!', '最長距離更新！', '刷新最遠距離！') : nearBest ? L('SO CLOSE!', '아깝다!', 'あと少し！', '差一點！') : L('GAME OVER', '게임 종료', 'ゲームオーバー', '遊戲結束');
     const nb = document.getElementById('new-best');
     if (nb && isBest) nb.style.display = 'none';   // 제목이 이미 말한다 — 같은 문구 두 번 금지
     const extra = document.getElementById('result-extra');
@@ -6664,19 +6775,19 @@ function renderResultExtra(finalScore, prevBest, isBest, rec) {
     if (prevBest > 0) {
         const pct = Math.max(0, Math.min(100, Math.round(finalScore / prevBest * 100)));
         html += isBest
-            ? bar('', 100, '🏆 +' + (finalScore - prevBest) + ' over your old best', '')
-            : bar('', pct, (prevBest - finalScore + 1) + ' more to beat your best', pct + '%');
+            ? bar('', 100, '🏆 +' + (finalScore - prevBest) + L(' over your old best', '점 경신', '点 更新', ' 分，刷新紀錄'), '')
+            : bar('', pct, L('', '신기록까지 ', '記録更新まであと', '再得 ') + (prevBest - finalScore + 1) + L(' more to beat your best', '점', '点', ' 分就破紀錄'), pct + '%');
     }
     // 아치는 경계 시각 ±1초쯤에 지나므로 통과 전에는 99% 에서 멈춘다("100% 인데 STAGE 1" 방지).
     const stagePct = Math.min(99, Math.round(Math.max(0, (gameTimer - STAGE_SECONDS * stageIndex) / STAGE_SECONDS) * 100));
-    html += bar('stage', stagePct, 'STAGE ' + rec.cur.stage + ' · ' + rec.cur.dist + ' m', stagePct + '% to STAGE ' + (rec.cur.stage + 1));
+    html += bar('stage', stagePct, L('STAGE ', '스테이지 ', 'ステージ ', '關卡 ') + rec.cur.stage + ' · ' + rec.cur.dist + ' m', L(stagePct + '% to STAGE ' + (rec.cur.stage + 1), '스테이지 ' + (rec.cur.stage + 1) + '까지 ' + stagePct + '%', 'ステージ' + (rec.cur.stage + 1) + 'へ ' + stagePct + '%', '前往第 ' + (rec.cur.stage + 1) + ' 關 ' + stagePct + '%'));
     const chips = [];
-    if (rec.isNew.dist) chips.push('FARTHEST ' + rec.cur.dist + ' m');
-    if (rec.isNew.stage) chips.push('STAGE ' + rec.cur.stage);
-    if (rec.isNew.combo) chips.push('COMBO ' + rec.cur.combo + 'x');
-    if (rec.isNew.balls) chips.push(rec.cur.balls + ' BALLS');
-    if (rec.isNew.cubes) chips.push(rec.cur.cubes + ' CUBES');
-    if (chips.length) html += '<div class="rx-chips">' + chips.map(c => '<span class="rx-chip">NEW · ' + c + '</span>').join('') + '</div>';
+    if (rec.isNew.dist) chips.push(L('FARTHEST ', '최장 ', '最長 ', '最遠 ') + rec.cur.dist + ' m');
+    if (rec.isNew.stage) chips.push(L('STAGE ', '스테이지 ', 'ステージ ', '關卡 ') + rec.cur.stage);
+    if (rec.isNew.combo) chips.push(L('COMBO ', '콤보 ', 'コンボ ', '連擊 ') + rec.cur.combo + 'x');
+    if (rec.isNew.balls) chips.push(L('', '공 ', 'ボール', '') + rec.cur.balls + L(' BALLS', '개', '個', ' 顆球'));
+    if (rec.isNew.cubes) chips.push(L('', '큐브 ', 'キューブ', '') + rec.cur.cubes + L(' CUBES', '개', '個', ' 個方塊'));
+    if (chips.length) html += '<div class="rx-chips">' + chips.map(c => '<span class="rx-chip">' + L('NEW', '신기록', '新記録', '新紀錄') + ' · ' + c + '</span>').join('') + '</div>';
     extra.innerHTML = html;
 }
 
@@ -6693,17 +6804,17 @@ async function doubleCoins() {
         if (!current() || !rewarded) return;
         const r = await SB.rewardFromAd(adToken, 'double_coins', current);
         if (!current()) return;
-        if (!r.ok) { SB.toast('Reward failed — try again'); return; }
+        if (!r.ok) { SB.toast(L('Reward failed — try again', '보상 지급 실패. 다시 시도해 주세요', '報酬を受け取れませんでした。再試行してください', '領取失敗，請再試一次')); return; }
         coinsDoubled = true; // consume the offer even on an idempotent acknowledgement
         if (r.alreadyGranted || !Number.isSafeInteger(r.granted) || r.granted <= 0) {
-            SB.toast(r.alreadyGranted ? 'Reward already claimed' : 'No bonus coins granted');
+            SB.toast(r.alreadyGranted ? L('Reward already claimed', '이미 받은 보상이에요', '受け取り済みです', '已領取獎勵') : L('No bonus coins granted', '추가 코인이 지급되지 않았어요', 'ボーナスコインは付与されませんでした', '未獲得額外金幣'));
             return;
         }
         document.getElementById('result-coins-amount').textContent = lastRunBaseCoins + r.granted;
         SB.vibrate('success');
-        SB.toast('🪙 Bonus +' + r.granted);
+        SB.toast(L('🪙 Bonus +', '🪙 보너스 +', '🪙 ボーナス +', '🪙 額外金幣 +') + r.granted);
     } catch (e) {
-        if (current()) SB.toast('Reward unavailable');
+        if (current()) SB.toast(L('Reward unavailable', '지금은 보상을 받을 수 없어요', '現在報酬を受け取れません', '目前無法領取獎勵'));
     } finally {
         if (current()) {
             doubleBusy = dbl.disabled = false;
@@ -7002,7 +7113,7 @@ function addCombo(tone = true) {
             el.style.display = 'block';
             el.style.color = t.color;
             el.style.textShadow = 'var(--outline), ' + t.glow;
-            el.innerHTML = combo + '<span class="mult"> COMBO  x' + comboMultiplier().toFixed(1) + '</span>';
+            el.innerHTML = combo + '<span class="mult"> ' + L('COMBO', '콤보', 'コンボ', '連擊') + '  x' + comboMultiplier().toFixed(1) + '</span>';
             const pop = combo >= 10 ? 1.4 : 1.25;   // bigger punch at high combos
             el.style.transform = 'translateX(-50%) scale(' + pop + ')';
             requestAnimationFrame(() => { el.style.transition = 'transform 0.18s'; el.style.transform = 'translateX(-50%) scale(1)'; });
@@ -7053,7 +7164,7 @@ const gaugeFlash = { from: 0, to: 0, t: 0 };                                // �
 const CHARGE_NOTE_TIME = 0.6;
 const chargeNote = { text: '', color: '', t: 0 };                          // 방금 부순 칸의 충전량(+1 · +2 · +5)
 const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false, need: -1, subKind: '', sub: null };   // 마지막으로 DOM 에 쓴 상태
-const READY_TEXT = ['HIT ANY', 'HIT YELLOW+', 'HIT ORANGE'];   // 초록 · 노랑 · 주황 이상이면 가득. 앞의 견본 칸과 테두리가 칸 색을 보여 준다
+const READY_TEXT = [L('HIT ANY', '아무 큐브', 'どれでも', '撞任一塊'), L('HIT YELLOW+', '노랑 이상', '黄以上', '撞黃或橘'), L('HIT ORANGE', '주황 파괴', 'オレンジ', '撞橘色')];   // 초록 · 노랑 · 주황 이상이면 가득. 앞의 견본 칸과 테두리가 칸 색을 보여 준다
 function enoughCharge(n) { return feverCharge + n >= FEVER_CHARGE; }
 function updateFeverHUD() {
     if (!gaugeEl) return;
@@ -7066,8 +7177,8 @@ function updateFeverHUD() {
     const warn = mega && megaBallTimer <= 1 && (reducedMotion() || Math.floor(megaBallTimer * 6) % 2 === 0);   // 동작 줄이기면 깜빡이지 않고 경고색 고정
     // 보조 글은 한 줄: 방금 찬 양 > 곧 끝남 > 지급 비활성 > 상한 > 칸 파괴 보상 / 한 방 전 지시
     const [subKind, sub] = chargeNote.t > 0 ? ['plus', chargeNote.text]
-        : mega && megaBallTimer <= 1 ? ['end', 'ENDING!']
-        : mega ? ['', FEVER_BALLS_PER_CUBE <= 0 ? 'SMASH!' : ballCount >= FEVER_BALL_CAP ? 'BALLS FULL' : 'CUBES → BALLS']
+        : mega && megaBallTimer <= 1 ? ['end', L('ENDING!', '곧 종료!', '終了間近！', '即將結束！')]
+        : mega ? ['', FEVER_BALLS_PER_CUBE <= 0 ? L('SMASH!', '부숴요!', '壊せ！', '撞碎！') : ballCount >= FEVER_BALL_CAP ? L('BALLS FULL', '공 가득', 'ボール満タン', '球數已滿') : L('CUBES → BALLS', '큐브 → 공', 'キューブ→球', '方塊 → 球')]
         : mode === 'ready' ? ['ready', READY_TEXT[need]]
         : invulnTimer > 0 ? ['', ''] : ['legend', ''];
     const was = gaugeShown;
@@ -7082,7 +7193,7 @@ function updateFeverHUD() {
     gaugeEl.dataset.mode = mode;
     gaugeEl.dataset.need = need;
     gaugeEl.classList.toggle('warn', warn);
-    gaugeEl.querySelector('.fg-name').textContent = mode === 'mega' ? 'MEGA' : 'FEVER';
+    gaugeEl.querySelector('.fg-name').textContent = mode === 'mega' ? L('MEGA', '메가', 'メガ', '巨大') : L('FEVER', '피버', 'フィーバー', '狂熱');
     gaugeEl.dataset.sub = subKind;
     if (subKind === 'plus') gaugeEl.style.setProperty('--plus', chargeNote.color);
     gaugeEl.querySelector('.fg-count').textContent = feverCharge + '/' + FEVER_CHARGE;
@@ -7116,7 +7227,7 @@ function chargeFever(n, cube, tier) {
         feverMegaActive = true;
         feversThisRun++;
         activateMegaBall();
-        showBanner('FEVER!', FEVER_BALLS_PER_CUBE <= 0 ? 'SMASH EVERYTHING' : ballCount >= FEVER_BALL_CAP ? 'FULL · FREE SMASH' : '+' + FEVER_BALLS_PER_CUBE + ' BALLS PER CUBE', '#ff3df0');
+        showBanner(L('FEVER!', '피버!', 'フィーバー！', '狂熱！'), FEVER_BALLS_PER_CUBE <= 0 ? L('SMASH EVERYTHING', '모두 부수세요', '全部壊そう', '通通撞碎') : ballCount >= FEVER_BALL_CAP ? L('FULL · FREE SMASH', '공 가득 · 소모 없이 파괴', '満タン・消費なしで破壊', '球數已滿・撞碎不耗球') : L('+', '큐브마다 공 +', 'キューブごとにボール＋', '每撞碎一塊 +') + FEVER_BALLS_PER_CUBE + L(' BALLS PER CUBE', '', '', ' 顆球'), '#ff3df0');
         if (!LOOP_FX) playSound('getMega');
         else {
             playNotes([262, 392, 523, 784], 0.07, 'sawtooth', 0.045, FANFARE_DELAY);
@@ -7192,7 +7303,7 @@ function advanceStage(idx) {
     paletteFrom = { top: skyUniforms.topColor.value.getHex(), horizon: skyUniforms.horizonColor.value.getHex(),
                     lane: roadLineMaterial.color.getHex(), border: borderMats[0] ? borderMats[0].color.getHex() : pal.border };
     paletteTo = pal; paletteT = 0;
-    showBanner('STAGE ' + (idx + 1), pal.name, '#' + new THREE.Color(pal.accent).getHexString());
+    showBanner(L('STAGE ', '스테이지 ', 'ステージ ', '關卡 ') + (idx + 1), stageNames[pal.name] || pal.name, '#' + new THREE.Color(pal.accent).getHexString());
     if (!(megaBallTimer > 0)) playNotes([523.25, 1046.5], 0.085, 'triangle', 0.1);   // 배너와 문이 이미 알린다 — 소리는 두 음만, 피버·메가 중에는 없음
     if (window.SB) SB.vibrate('medium');
 }
