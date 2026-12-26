@@ -1087,18 +1087,14 @@ function createTossAdController(o) {
         state = next;
         if (was !== (state === 'ready')) { try { o.onChange && o.onChange(state === 'ready'); } catch (e) {} }
     };
+    const supported = (sdk) => [sdk?.loadFullScreenAd, sdk?.showFullScreenAd]
+        .every(fn => typeof fn === 'function' && fn.isSupported?.() === true);
     async function prepare(force) {
         if (!o.adGroupId) { set('unavailable'); return state; }
         if (state === 'loading' || state === 'ready' || state === 'showing') return state;
         if (!force && now() - lastAttempt < retryMinMs) return state;
         lastAttempt = now();
         set('loading');
-        let sdk = null;
-        try { sdk = await o.sdk(); } catch (e) { sdk = null; }
-        const load = sdk && sdk.loadFullScreenAd;
-        let supported = typeof load === 'function';
-        try { if (supported && typeof load.isSupported === 'function') supported = load.isSupported() === true; } catch (e) { supported = false; }
-        if (!supported) { set('unavailable'); return state; }
         await new Promise((resolve) => {
             let settled = false, cleanup = null, timer = null;
             const settle = (ok) => {
@@ -1111,47 +1107,56 @@ function createTossAdController(o) {
                 resolve();
             };
             timer = st(() => settle(false), loadTimeoutMs);
-            try {
-                cleanup = load({
+            Promise.resolve().then(() => o.sdk()).then((sdk) => {
+                if (settled) return;
+                if (!supported(sdk)) { settle(false); return; }
+                cleanup = sdk.loadFullScreenAd({
                     options: { adGroupId: o.adGroupId },
                     onEvent: (e) => { if (e && e.type === 'loaded') settle(true); },
                     onError: () => settle(false),
                 });
                 // 콜백이 동기로 먼저 와 cleanup 이 아직 null 이었던 경우 여기서 해제.
                 if (settled) { try { cleanup && cleanup(); } catch (e) {} }
-            } catch (e) { settle(false); }
+            }).catch(() => settle(false));
         });
         return state;
     }
-    // 결과: { rewarded:boolean, reason:'rewarded'|'dismissed'|'not_ready'|'failed'|'no_show' }
+    // 결과: { rewarded:boolean, reason:'rewarded'|'dismissed'|'not_ready'|'failed'|'no_show'|'timeout' }
     function show() {
         if (state !== 'ready') return Promise.resolve({ rewarded: false, reason: 'not_ready' });
         set('showing');
-        return new Promise(async (resolve) => {
+        return new Promise((resolve) => {
+            let completionTimer = null;
             let rewarded = false, done = false, started = false, cleanup = null, grace = null, startTimer = null;
             const finish = (reason) => {
                 if (done) return;
                 done = true;
                 if (grace) ct(grace);
-                if (startTimer) ct(startTimer);
+                ct(startTimer); ct(completionTimer);
                 try { cleanup && cleanup(); } catch (e) {}
                 set('idle');
                 resolve({ rewarded, reason: rewarded ? 'rewarded' : reason });
                 st(() => { prepare(true); }, 0);     // load → show → load
             };
-            let sdk = null;
-            try { sdk = await o.sdk(); } catch (e) { sdk = null; }
-            if (!sdk || typeof sdk.showFullScreenAd !== 'function') { finish('failed'); return; }
-            startTimer = st(() => { if (!started) finish('no_show'); }, showStartTimeoutMs);
-            try {
+            startTimer = st(() => finish('no_show'), showStartTimeoutMs);
+            Promise.resolve().then(() => o.sdk()).then((sdk) => {
+                if (done) return;
+                if (!supported(sdk)) { finish('failed'); return; }
                 cleanup = sdk.showFullScreenAd({
                     options: { adGroupId: o.adGroupId },
                     onEvent: (e) => {
+                        if (done) return;
                         const t = e && e.type;
-                        if (t === 'show' || t === 'impression') started = true;
-                        else if (t === 'userEarnedReward') { started = true; rewarded = true; }
-                        else if (t === 'dismissed') {
+                        if (!started && ['show', 'impression', 'userEarnedReward', 'dismissed'].includes(t)) {
                             started = true;
+                            ct(startTimer);
+                            completionTimer = st(() => finish('timeout'), 120000);
+                        }
+                        if (t === 'userEarnedReward') {
+                            rewarded = true;
+                            if (grace) finish('rewarded');
+                        } else if (t === 'dismissed') {
+                            ct(completionTimer);
                             if (rewarded) finish('rewarded');
                             else if (!grace) grace = st(() => finish('dismissed'), rewardGraceMs);
                         }
@@ -1160,7 +1165,7 @@ function createTossAdController(o) {
                     onError: () => finish('failed'),
                 });
                 if (done) { try { cleanup && cleanup(); } catch (e) {} }
-            } catch (e) { finish('failed'); }
+            }).catch(() => finish('failed'));
         });
     }
     return { prepare, show, isReady: () => state === 'ready', getState: () => state };
@@ -2143,7 +2148,9 @@ async function deleteMyData() {
 }
 
 // startRun — 게임 시작 시 세션 발급 (fire-and-forget, 에러 무시).
+let runGeneration = 0;
 async function startRun() {
+    const generation = ++runGeneration;
     sessionToken = null;
     if (!lbAvailable || !fbFns) return;
     try {
@@ -2153,14 +2160,14 @@ async function startRun() {
         // platform/APP_VERSION 은 이 스크립트 블록 상단(각각 detectPlatform 결과, const)
         // 에 이미 있으므로 그대로 넘긴다. 서버가 allow-list + 길이컷으로 다시 검증한다.
         const res = await fbFns.httpsCallable('startRun')({ platform, appVersion: APP_VERSION });
-        sessionToken = res?.data?.sessionToken || null;
-    } catch (e) { sessionToken = null; }
+        if (generation === runGeneration) sessionToken = res?.data?.sessionToken || null;
+    } catch (e) { /* token starts null; an older failure must not clear a newer token */ }
 }
 
 // submitScore — 1회성 토큰으로 점수 제출. 성공 시 myStanding 저장.
 // runStats(선택) = 텔레메트리 전용 { cubes, megas, revives, combo, balls, endReason }.
 // 서버는 안티치트 상한 검증을 통과한 런만 game_sessions 에 기록한다(index.js 2-b).
-async function submitScore(score, pickupCoins, runStats) {
+async function submitScore(score, pickupCoins, runStats, resultEpoch) {
     if (!lbAvailable || !fbFns || !sessionToken || !Number.isFinite(score)) return;
     const token = sessionToken;
     sessionToken = null;        // 1회성 — 즉시 비워 중복 제출 방지
@@ -2194,7 +2201,7 @@ async function submitScore(score, pickupCoins, runStats) {
             if (Number.isFinite(res.data.earned)) {
                 // 게임 모듈(script #2)의 결과화면을 고쳐야 하는데 두 <script type="module">
                 // 은 스코프가 분리돼 있다 → window 브리지로 넘긴다(직접 호출은 ReferenceError).
-                window.__reconcileRunCoins?.(res.data.earned);
+                window.__reconcileRunCoins?.(res.data.earned, resultEpoch);
                 // 이번 런이 캡을 그만큼 먹었으니 잔량도 줄인다(다음 런 추정이 또 부풀지 않게).
                 if (Number.isFinite(dailyRemaining.daily_coin_earn_remaining)) {
                     dailyRemaining.daily_coin_earn_remaining =
@@ -2476,7 +2483,8 @@ async function refreshServerBalance() {
 
 // ---------- Spend (server-authoritative) ----------
 // 성공 시 { ok:true, resp }. 오프라인/auth-null/에러 시 toast + { ok:false } — 로컬 지급 없음.
-async function spendCurrency(params) {
+async function spendCurrency(params, beginSpend) {
+    const token = sessionToken;
     if (!economyOnline) { await bootEconomy(); }   // 늦은 인증/일시 실패 → 재부팅 1회 시도 후 판단
     if (!economyOnline) { toast('Store unavailable — check your connection'); return { ok: false, offline: true }; }
     if (!lbAvailable || !fbFns) { toast('Store unavailable — check your connection'); return { ok: false, offline: true }; }
@@ -2484,7 +2492,10 @@ async function spendCurrency(params) {
         const uid = await getUid();
         if (!uid) { toast('Store unavailable — check your connection'); return { ok: false, offline: true }; }
         const data = { ...params };
-        if (params.reason === 'revive') data.sessionToken = sessionToken;
+        if (params.reason === 'revive') {
+            if (!token || token !== sessionToken || !beginSpend?.()) return { ok: false };
+            data.sessionToken = token;
+        }
         const res = await fbFns.httpsCallable('spendCurrency')(data);
         applyServerBalance(res?.data);   // 소비는 down reconcile 정상
         return { ok: true, resp: res?.data || null };
@@ -2492,6 +2503,7 @@ async function spendCurrency(params) {
         const c = (e && e.code) || '';
         if (c.includes('failed-precondition')) toast('Not enough — ' + (params.reason === 'revive' ? 'gems' : 'coins'));
         else if (c.includes('already-exists')) toast('Already owned');
+        else if (params.reason === 'revive') toast('Revive unconfirmed — check your balance');
         else toast('Purchase failed — try again');
         return { ok: false, error: e };
     }
@@ -2499,11 +2511,12 @@ async function spendCurrency(params) {
 
 // ---------- Rewarded-ad grant (server-authoritative) ----------
 // adToken 은 showRewardedAd 에 넘긴 것과 동일해야 한다(멱등). context: 'double_coins'|'revive'.
-async function rewardFromAd(adToken, context) {
+async function rewardFromAd(adToken, context, isCurrent) {
     if (!lbAvailable || !fbFns) return { ok: false, offline: true };
     try {
         const uid = await getUid();
         if (!uid) return { ok: false, offline: true };
+        if (isCurrent && !isCurrent()) return { ok: false };
         const res = await fbFns.httpsCallable('rewardFromAd')({ adToken, context });
         applyServerBalance(res?.data, { upOnly: true });
         return { ok: true, resp: res?.data || null, granted: res?.data?.granted || 0 };
@@ -3065,6 +3078,7 @@ window.SB = {
     hapticsOn: () => state.settings.haptics,
     openShop,
     // ---- Online leaderboard ----
+    hasRunSession: () => !!sessionToken,
     startRun, submitScore, fetchLeaderboard, setPlayerName,
     estimateRunCoins,
     openLeaderboard,
@@ -3519,6 +3533,7 @@ let invulnTimer = 0;        // post-revive / shield grace (treat hits as safe)
 let shieldActive = false;   // armed shield power-up: survive one deadly hit
 let magnetActive = false;   // armed magnet power-up: auto-collect coins
 let revivesUsed = 0;
+let gemSpendFailed = false;
 const MAX_REVIVES = 3;
 let pendingDeathHandled = false;
 let flickerTimer = 0;
@@ -5477,8 +5492,9 @@ function reviveOptions() {
     const gemCost = window.SB ? SB.reviveGemCost(revivesUsed) : (5 + revivesUsed * 5);
     const gems = window.SB ? (SB.state.gems || 0) : 0;
     const adOk = !!(window.SB && SB.canShowRewardedAd());
-    const gemOk = gems >= gemCost;
-    const gemUpsell = !gemOk && gems > 0 && !!(window.SB && SB.gemsPurchasable && SB.gemsPurchasable());
+    const gemAvailable = !gemSpendFailed && window.SB?.hasRunSession();
+    const gemOk = gemAvailable && gems >= gemCost;
+    const gemUpsell = gemAvailable && !gemOk && gems > 0 && !!(window.SB && SB.gemsPurchasable && SB.gemsPurchasable());
     return { gemCost, adOk, gemOk, gemUpsell, any: adOk || gemOk || gemUpsell };
 }
 
@@ -5503,13 +5519,18 @@ let reviveCountdown = 0;
 let reviveInterval = null;
 let reviveStart = 0;        // 부활 카운트다운 벽시계 시작(백그라운드 체류만큼 뒤로 밀림).
 let reviveShopWatch = null; // 상점이 닫히는지 감시하는 폴러(열려있는 동안 카운트다운 정지).
+let reviveEpoch = 0, reviveBusy = false, gemSent = false;
 function showReviveScreen() {
+    ++reviveEpoch;
+    reviveBusy = gemSent = false;
+    document.getElementById('revive-no').disabled = false;
+    document.getElementById('revive-ad').disabled = false;
     clearInterval(reviveShopWatch); reviveShopWatch = null;
     const opt = reviveOptions();
     // 방어 — 상점에서 아무것도 안 사고 돌아오는 등 triggerDeath 이외 경로로도 재진입한다.
     // 가용 경로가 사라졌으면 화면을 띄우지 말고 그대로 결과로 넘긴다.
-    if (!opt.any) { declineRevive(); return; }
     gameState = 'revive';
+    if (!opt.any) { declineRevive(); return; }
     // throw the trailing balls for drama but keep run alive
     const gemCost = opt.gemCost;
     const gemBtn = document.getElementById('revive-gem');
@@ -5554,20 +5575,24 @@ function showReviveScreen() {
 }
 
 async function reviveVia(method) {
+    if (gameState !== 'revive' || reviveBusy) return;
+    const epoch = reviveEpoch;
+    const current = () => gameState === 'revive' && epoch === reviveEpoch;
+    reviveBusy = true;
     clearInterval(reviveInterval);
+    document.getElementById('revive-ad').disabled = true;
+    document.getElementById('revive-ad').style.display = 'none';
+    document.getElementById('revive-gem').disabled = true;
     if (method === 'ad') {
-        document.getElementById('revive-ad').disabled = true;
-        // 고유 adToken 으로 광고와 서버 rewardFromAd 를 동일 키로 스레드(멱등).
-        const adToken = window.SB ? SB.newAdToken() : null;
-        const rewarded = window.SB ? await SB.showRewardedAd(adToken) : true;
-        document.getElementById('revive-ad').disabled = false;
+        const adToken = SB.newAdToken();
+        const rewarded = await SB.showRewardedAd(adToken).catch(() => false);
+        if (!current()) return;
         if (!rewarded) { showReviveScreen(); return; } // re-arm countdown if ad failed
         // 서버 부활 원장/일일 캡 반영 — fire-and-forget(부활 UX 를 네트워크로 막지 않음).
         if (window.SB && adToken) SB.rewardFromAd(adToken, 'revive');
         doRevive();
     } else if (method === 'gem') {
         const opt = reviveOptions();
-        const gemCost = opt.gemCost;
         // 젬이 모자라면 'Not enough gems' 토스트로 끝내지 않고 상점으로 보낸다.
         // 상점이 열려 있는 동안 카운트다운은 멈춘 상태(reviveVia 진입부에서 clear)로 두고,
         // 닫히면 showReviveScreen 이 잔액을 다시 계산해(사면 REVIVE NOW 로 바뀐다)
@@ -5580,16 +5605,24 @@ async function reviveVia(method) {
                 const modal = document.getElementById('shop-modal');
                 if (modal && modal.classList.contains('open')) return;
                 clearInterval(reviveShopWatch); reviveShopWatch = null;
-                if (gameState === 'revive') showReviveScreen();   // 잔액 재평가 + 카운트다운 재시작
+                if (current()) showReviveScreen();   // 잔액 재평가 + 카운트다운 재시작
             }, 300);
             return;
         }
-        const gemBtn = document.getElementById('revive-gem');
-        if (gemBtn) gemBtn.disabled = true;
-        // 서버 권위 소비 — 비용/부활카운트는 서버 세션 기준(FC4). sessionToken 은 내부 주입.
-        const r = window.SB ? await SB.spendCurrency({ reason: 'revive' }) : { ok: true };
-        if (gemBtn) gemBtn.disabled = false;
-        if (!r.ok) { showReviveScreen(); return; }   // toast 는 spendCurrency 가 표시
+        // Allow decline during authentication, then serialize the actual server debit.
+        const r = await SB.spendCurrency({ reason: 'revive' }, () => {
+            if (!current()) return false;
+            gemSent = true;
+            document.getElementById('revive-no').disabled = true;
+            return true;
+        }).catch(() => ({ ok: false }));
+        if (!current()) return;
+        if (!r.ok) {
+            // 응답 유실 시 이미 차감됐을 수 있다. 이 판의 추가 젬 결제는 막고 무료 포기는 유지한다.
+            gemSpendFailed = true;
+            showReviveScreen();
+            return;
+        }
         doRevive();
     }
 }
@@ -5648,6 +5681,7 @@ function doRevive() {
 }
 
 function declineRevive() {
+    if (gameState !== 'revive' || gemSent) return;
     clearInterval(reviveInterval);
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
     document.getElementById('revive-screen').style.display = 'none';
@@ -6451,6 +6485,7 @@ function resetGameState() {
     ballCountPeak = INITIAL_BALL_COUNT;
     invulnTimer = 0;
     revivesUsed = 0;
+    gemSpendFailed = false;
     pendingDeathHandled = false;
     resetCombo();
 
@@ -6491,8 +6526,14 @@ let lastRunBaseCoins = 0;
 // SB(script #1)가 submitScore 응답을 받으면 여기로 서버의 실제 지급액을 넘겨준다.
 // 결과화면 숫자와 DOUBLE 버튼 라벨이 전부 lastRunBaseCoins 를 읽으므로 한 곳만 고치면 된다.
 // 더블을 이미 받았으면(coinsDoubled) 화면에 base+granted 가 떠 있으니 건드리지 않는다.
-window.__reconcileRunCoins = (earned) => {
-    if (!Number.isFinite(earned) || earned === lastRunBaseCoins) return;
+let resultEpoch = 0, baseConfirmed = false, doubleBusy = false;
+function canOfferDouble() {
+    return !coinsDoubled && !doubleBusy && lastRunBaseCoins > 0 && window.SB &&
+        (SB.platform !== 'toss' || baseConfirmed) && SB.canShowRewardedAd();
+}
+window.__reconcileRunCoins = (earned, epoch) => {
+    if (gameState !== 'result' || epoch !== resultEpoch || !Number.isFinite(earned)) return;
+    baseConfirmed = true;
     lastRunBaseCoins = Math.max(0, Math.floor(earned));
     if (coinsDoubled) return;
     const el = document.getElementById('result-coins-amount');
@@ -6500,13 +6541,15 @@ window.__reconcileRunCoins = (earned) => {
     const dbl = document.getElementById('double-coins');
     if (dbl) {
         // 지급이 0이면(일일 캡 소진) 두 배로 줄 것도 없다 → 죽은 버튼이 되지 않게 숨긴다.
-        dbl.style.display = (lastRunBaseCoins > 0 && window.SB && SB.canShowRewardedAd()) ? '' : 'none';
+        dbl.style.display = canOfferDouble() ? '' : 'none';
         dbl.innerHTML = '<span>▶ DOUBLE <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
     }
 };
 let coinsDoubled = false;
 
 function finalizeGameOver() {
+    const epoch = ++resultEpoch;
+    baseConfirmed = doubleBusy = false;
     gameState = 'result';
     bgmStop();
     pauseBtn.style.display = 'none';
@@ -6572,7 +6615,7 @@ function finalizeGameOver() {
     window.SB && SB.submitScore && SB.submitScore(finalScore, runCoins, {
         cubes: cubesBrokenThisRun, megas: megasThisRun, revives: revivesUsed,
         combo: bestComboThisRun, balls: ballCountPeak, endReason: 'death',
-    });
+    }, epoch);
     // ---- 네이티브 리더보드(Game Center / Play Games)에도 추가 제출 ----
     window.SB && SB.submitNativeScore && SB.submitNativeScore(finalScore);
 
@@ -6583,7 +6626,7 @@ function finalizeGameOver() {
     const dbl = document.getElementById('double-coins');
     dbl.disabled = false;
     // Hide double-coins when there are no base coins OR ads are off/unavailable. (21 §9-6)
-    dbl.style.display = (lastRunBaseCoins > 0 && window.SB && SB.canShowRewardedAd()) ? '' : 'none';
+    dbl.style.display = canOfferDouble() ? '' : 'none';
     // Whole label inside ONE span: .big-btn is display:flex, so leaving the pieces as
     // bare siblings made "▶ DOUBLE " its own flex item, which hit its min-content floor
     // and broke at the internal space — orphaning ▶ on a line by itself.
@@ -6591,6 +6634,7 @@ function finalizeGameOver() {
 
     // Delay showing result screen (let the throw animation play)
     setTimeout(() => {
+        if (gameState !== 'result' || epoch !== resultEpoch) return;
         gameUI.style.display = 'none';
         touchAreaEl.style.display = 'none';
         tutorialOverlay.style.display = 'none';
@@ -6637,26 +6681,35 @@ function renderResultExtra(finalScore, prevBest, isBest, rec) {
 }
 
 async function doubleCoins() {
-    if (coinsDoubled || lastRunBaseCoins <= 0) return;
+    if (gameState !== 'result' || !canOfferDouble()) return;
+    const epoch = resultEpoch;
+    const current = () => gameState === 'result' && epoch === resultEpoch;
     const dbl = document.getElementById('double-coins');
-    dbl.disabled = true;
-    // 고유 adToken 을 생성해 광고와 서버 지급에 동일하게 스레드(멱등).
-    const adToken = window.SB ? SB.newAdToken() : null;
-    const rewarded = window.SB ? await SB.showRewardedAd(adToken) : true;
-    if (!rewarded) {
-        dbl.disabled = false;
-        // 광고를 못 띄웠으면(no-fill 등) 버튼을 숨긴다 — 다시 로드되면 __onRewardedAdAvailability 가 되살린다.
-        dbl.style.display = (window.SB && SB.canShowRewardedAd()) ? '' : 'none';
-        return;
-    }
-    // 서버 권위 지급 — 서버가 이 런의 base 코인을 재계산해 지급(로컬 addCoins 제거).
-    const r = window.SB ? await SB.rewardFromAd(adToken, 'double_coins') : { ok: false };
-    if (!r.ok) { dbl.disabled = false; if (window.SB) SB.toast('Reward failed — try again'); return; }
-    coinsDoubled = true;
-    const granted = r.granted || lastRunBaseCoins;
-    document.getElementById('result-coins-amount').textContent = lastRunBaseCoins + granted;
+    doubleBusy = dbl.disabled = true;
     dbl.style.display = 'none';
-    if (window.SB) { SB.vibrate('success'); SB.toast('🪙 Doubled! +' + granted); }
+    try {
+        const adToken = SB.newAdToken();
+        const rewarded = await SB.showRewardedAd(adToken);
+        if (!current() || !rewarded) return;
+        const r = await SB.rewardFromAd(adToken, 'double_coins', current);
+        if (!current()) return;
+        if (!r.ok) { SB.toast('Reward failed — try again'); return; }
+        coinsDoubled = true; // consume the offer even on an idempotent acknowledgement
+        if (r.alreadyGranted || !Number.isSafeInteger(r.granted) || r.granted <= 0) {
+            SB.toast(r.alreadyGranted ? 'Reward already claimed' : 'No bonus coins granted');
+            return;
+        }
+        document.getElementById('result-coins-amount').textContent = lastRunBaseCoins + r.granted;
+        SB.vibrate('success');
+        SB.toast('🪙 Bonus +' + r.granted);
+    } catch (e) {
+        if (current()) SB.toast('Reward unavailable');
+    } finally {
+        if (current()) {
+            doubleBusy = dbl.disabled = false;
+            dbl.style.display = canOfferDouble() ? '' : 'none';
+        }
+    }
 }
 
 // SB 가 보상형 광고 가용성이 바뀔 때(Toss 미리 로드 완료/실패) 부른다. 지금 열려 있는
@@ -6668,7 +6721,7 @@ window.__onRewardedAdAvailability = () => {
         if (b && !b.disabled) b.style.display = ok ? '' : 'none';
     } else if (gameState === 'result' && !coinsDoubled) {
         const d = document.getElementById('double-coins');
-        if (d && !d.disabled) d.style.display = (ok && lastRunBaseCoins > 0) ? '' : 'none';
+        if (d && !d.disabled) d.style.display = canOfferDouble() ? '' : 'none';
     }
 };
 

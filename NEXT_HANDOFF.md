@@ -2,7 +2,7 @@
 
 C1 7차 **97/100 채택**. [판정과 증거](docs/polish/c1-plan.md#rc-readability) · [출시 순서·검증·중단 기준](docs/PRELAUNCH-RUNBOOK.md#rc26). 공개·제출·운영 변경 없음. 조향·꼬리는 이미 main에 있다. 12월 9일의 미병합 표기는 과거 상태다.
 
-다음은 물리 iPhone에서 [조향·꼬리 비교](docs/PLAYTEST-NEXT.md) 후 현재 후보의 첫 성공·사망 이유·자발적 재시작 관찰이다. 로컬 Toss 7차 번들은 `balldozer-rc-20261226.ait`이며 Git에 포함하지 않는다. Android 업로드 키 설정, iOS 배포 서명·내보내기, 채널별 실제 구매·복구·삭제가 남았다. 배포·검수 제출은 별도 승인 전 보류한다.
+iOS와 Android 모두 정식 출시 → 등급 결과와 토스가 인정하는 제출 증빙 확인 → 토스. 다음 사람 관찰은 Galaxy A16에서 [조향·꼬리 비교](docs/PLAYTEST-NEXT.md) 후 현재 후보의 첫 성공·사망 이유·자발적 재시작 관찰이다. [모바일 후보와 기기별 기록](docs/PRELAUNCH-RUNBOOK.md#mobile26)을 확인한다. Galaxy A16·iPad의 합성 입력과 무료 재시작은 통과했다. 지상 꼬리의 하단 겹침은 사람 판독이 남았다. 광고는 계속 끈다. Android 업로드 키 설정, iOS 배포 서명·내보내기, 채널별 실제 구매·복구·삭제가 남았다. 배포·검수 제출은 별도 승인 전 보류한다.
 
 ---
 

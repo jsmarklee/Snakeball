@@ -4,7 +4,7 @@
 //   node tools/make-toss-ad-harness.mjs <outDir>
 //   (cd <outDir> && python3 -m http.server 8811) → http://localhost:8811/?ad=nofill
 //
-// ?ad= 모드: nofill(load onError) | silent(load 무응답 → 15초 타임아웃) | unsupported |
+// ?ad= 모드: 1005(노출 제한) | nofill(load onError) | silent(load 무응답 → 15초 타임아웃) | unsupported |
 //            fill(보상까지) | failshow(로드 OK, show 실패) | fill-after-1(첫 로드 no-fill, 재시도부터 fill)
 // 하네스 전용 변경(원본은 안 건드림): ADS_ENABLED=true, TOSS_AD_GROUP_ID='ait-ad-test-rewarded-id',
 // window.ReactNativeWebView 스텁, import map 으로 '@apps-in-toss/web-framework' → 가짜 모듈,
@@ -18,6 +18,8 @@ if (!out) { console.error('usage: node tools/make-toss-ad-harness.mjs <outDir>')
 mkdirSync(out, { recursive: true });
 
 let html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+// 가짜 광고로 운영 세션·잔액을 건드리지 않도록 Firebase를 로드하지 않는다.
+html = html.replace(/<script src="https:\/\/www\.gstatic\.com[^>]*><\/script>/g, '');
 const sub = (a, b) => {
   if (!html.includes(a)) { console.error('harness: 치환 대상 없음 — ' + a.slice(0, 60)); process.exit(1); }
   html = html.replace(a, b);
@@ -28,7 +30,13 @@ sub('<head>', `<head>
 <script>window.ReactNativeWebView = { postMessage() {} }; window.__adLog = [];</script>
 <script type="importmap">{ "imports": { "@apps-in-toss/web-framework": "./toss-sdk-mock.js" } }</script>`);
 sub("// Button handlers\ndocument.getElementById('tap-to-play')",
-  "window.__t = { triggerDeath: () => triggerDeath(), state: () => gameState, coins: () => lastRunBaseCoins, setCoins: (n) => { lastRunBaseCoins = n; } };\n// Button handlers\ndocument.getElementById('tap-to-play')");
+  `SB.hasRunSession = () => true;
+SB.submitScore = (score, picked, stats, epoch) => window.__reconcileRunCoins(lastRunBaseCoins, epoch);
+SB.rewardFromAd = async (token, context) => {
+  window.__adLog.push('reward:' + context);
+  return { ok: true, granted: context === 'double_coins' ? lastRunBaseCoins : 0 };
+};
+window.__t = { triggerDeath: () => { score = 300; triggerDeath(); }, state: () => gameState, coins: () => lastRunBaseCoins, setCoins: (n) => { lastRunBaseCoins = n; } };\n// Button handlers\ndocument.getElementById('tap-to-play')`);
 writeFileSync(join(out, 'index.html'), html);
 
 writeFileSync(join(out, 'toss-sdk-mock.js'), `// 가짜 Apps in Toss 광고 SDK (하네스 전용)
@@ -39,7 +47,7 @@ export function loadFullScreenAd({ onEvent, onError }) {
   loads++; log('load#' + loads);
   const fill = mode === 'fill' || mode === 'failshow' || (mode === 'fill-after-1' && loads > 1);
   if (mode === 'silent') return () => log('load-cleanup');
-  setTimeout(() => fill ? onEvent({ type: 'loaded' }) : onError({ code: 3, message: 'No fill' }), 300);
+  setTimeout(() => fill ? onEvent({ type: 'loaded' }) : onError({ code: mode === '1005' ? 1005 : 3, message: 'No fill' }), 300);
   return () => log('load-cleanup');
 }
 loadFullScreenAd.isSupported = () => mode !== 'unsupported';
@@ -67,7 +75,7 @@ window.__run = async (opts = {}) => {
   document.getElementById('tap-to-play').click();
   await sleep(300);
   out.afterStart = window.__t.state();
-  window.__t.setCoins(40);
+  // 실제 결과 계산은 사망 시점 점수를 사용한다.
   window.__t.triggerDeath();
   await sleep(150);
   out.afterDeath = window.__t.state();

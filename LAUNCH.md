@@ -122,23 +122,13 @@ iOS `Info.plist` 2곳 + `WebView.swift`, Android `strings.xml`, `static/{terms,p
 | mTLS 인증서 | ❌ 미발급 |
 | 게임물 등급 심사 | ❌ 미신청 |
 
-**⚠️ 순서 의존성 — Toss 는 iOS 뒤에 온다.**
-게임물 등급 심사와 mTLS 발급이 **공개 App Store URL + Apple 자체등급분류 기록**을 요구한다.
-따라서 `I. 빌드 & 제출` 의 iOS 를 먼저 끝내야 Toss 제출을 이어갈 수 있다.
-남은 순서: **iOS 출시 → 등급 심사 → mTLS 발급 → Firebase functions 배포(C 시크릿) → `ait deploy`**.
+**현행 순서**는 iOS와 Android 모두 정식 출시 → 등급 결과와 토스가 인정하는 제출 증빙 확인 → 토스다. 비용·인정 형식은 미확인이다. 테스트 빌드는 출시 또는 등급 확보 증빙에서 제외한다.
 
-- 콘솔에서 받을 **광고 ad group id** → 주면 내가 `index.html` `TOSS_AD_GROUP_ID` 에 넣는다 (아직 미입력)
-- **2026-12-26~ Toss 광고는 누적 유입 500명 이상 미니앱만 노출.** 광고가 안 채워지면 ▶ 버튼을 숨기고 젬 부활/결과로 넘어가도록 대응 완료(2026-12-08) — 결정·검증은 [docs/toss-ads-nofill.md](docs/toss-ads-nofill.md)
+토스 보상 광고는 꺼져 있다. [미니앱별 누적 자연 유입 순방문자 500명과 미충전 대응](docs/toss-ads-nofill.md)을 참조한다.
 
 ### I. 빌드 & 제출 (콘솔 작업 다 끝난 뒤)
 - **iOS**: `cd Mobile/iOS && xcodegen generate && open Snakeball.xcodeproj` → Archive → App Store Connect → TestFlight → 심사 제출
 - **Android**: `cd Mobile/Android && ./gradlew bundleRelease` → Play Console 내부테스트 → 심사 제출
-- **Toss**: `npm run toss:build && npm run toss:deploy` → 콘솔 QR로 실기기 확인 → 검수 제출
+- **Toss**: 증빙 확인과 별도 승인 후 테스트 업로드 → 콘솔 QR 실기기 검증 → 별도 승인 후 검수 제출
 
----
-
-## 권장 순서
-1. **A 제목 확정** → 2. **C/D IAP**(결제), **F 리더보드 콘솔**, **E AdMob** (병렬 가능) → 3. **G 서명** → 4. **H Toss** → 5. **I 빌드/제출**
-2. 리더보드는 이미 라이브라 **지금 바로 `snakeball-game.web.app`에서 플레이 테스트** 가능.
-
-각 항목 끝낼 때마다 알려주면 내가 배포·치환·검증으로 받아서 진행합니다.
+[출시 런북](docs/PRELAUNCH-RUNBOOK.md#rc26)을 따른다. 토스 선제출·선출시는 금지한다.
