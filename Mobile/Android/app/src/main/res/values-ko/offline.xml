@@ -1,0 +1,5 @@
+<resources>
+    <string name="offline_title">연결할 수 없어요</string>
+    <string name="offline_message">인터넷 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="offline_retry">다시 시도</string>
+</resources>

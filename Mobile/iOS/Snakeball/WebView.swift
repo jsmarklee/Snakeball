@@ -218,6 +218,17 @@ struct WebView: UIViewRepresentable {
             webView.load(request)
         }
 
+        // Native dialogs also run before the web document is available.
+        private func deviceText(_ en: String, _ ko: String, _ ja: String, _ tw: String) -> String {
+            let parts = (Locale.preferredLanguages.first ?? "en").lowercased().split(separator: "-")
+            switch parts.first {
+            case "ko": return ko
+            case "ja": return ja
+            case "zh" where parts.contains("hant") || parts.contains("tw"): return tw
+            default: return en
+            }
+        }
+
         private func showRetryOverlay() {
             guard let webView = webView, retryOverlay == nil else { return }
             let overlay = UIView(frame: webView.bounds)
@@ -225,14 +236,14 @@ struct WebView: UIViewRepresentable {
             overlay.backgroundColor = UIColor(red: 0.04, green: 0.04, blue: 0.10, alpha: 1)
 
             let label = UILabel()
-            label.text = "Can't connect"
+            label.text = deviceText("Can't connect", "연결할 수 없어요", "接続できません", "無法連線")
             label.textColor = .white
             label.font = .boldSystemFont(ofSize: 20)
             label.textAlignment = .center
             label.translatesAutoresizingMaskIntoConstraints = false
 
             var config = UIButton.Configuration.filled()
-            config.title = "Retry"
+            config.title = deviceText("Retry", "다시 시도", "再試行", "重試")
             config.baseBackgroundColor = UIColor(red: 0.39, green: 0.97, blue: 0.81, alpha: 1)
             config.baseForegroundColor = UIColor(red: 0.04, green: 0.04, blue: 0.10, alpha: 1)
             config.background.cornerRadius = 12
@@ -271,14 +282,14 @@ struct WebView: UIViewRepresentable {
         func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
             guard let rootVC = getRootViewController() else { completionHandler(); return }
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            alert.addAction(UIAlertAction(title: deviceText("OK", "확인", "OK", "確定"), style: .default) { _ in completionHandler() })
             rootVC.present(alert, animated: true)
         }
         func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
             guard let rootVC = getRootViewController() else { completionHandler(true); return }
             let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
-            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            alert.addAction(UIAlertAction(title: deviceText("Cancel", "취소", "キャンセル", "取消"), style: .cancel) { _ in completionHandler(false) })
+            alert.addAction(UIAlertAction(title: deviceText("OK", "확인", "OK", "確定"), style: .default) { _ in completionHandler(true) })
             rootVC.present(alert, animated: true)
         }
 
@@ -288,8 +299,8 @@ struct WebView: UIViewRepresentable {
             guard let rootVC = getRootViewController() else { completionHandler(defaultText); return }
             let alert = UIAlertController(title: nil, message: prompt, preferredStyle: .alert)
             alert.addTextField { tf in tf.text = defaultText }
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(nil) })
-            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+            alert.addAction(UIAlertAction(title: deviceText("Cancel", "취소", "キャンセル", "取消"), style: .cancel) { _ in completionHandler(nil) })
+            alert.addAction(UIAlertAction(title: deviceText("OK", "확인", "OK", "確定"), style: .default) { _ in
                 completionHandler(alert.textFields?.first?.text)
             })
             rootVC.present(alert, animated: true)
