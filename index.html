@@ -234,10 +234,14 @@ canvas { display: block; width: 100%; height: 100%; }
 #fever-gauge[data-sub="plus"] .fg-sub { color: var(--plus); }
 #fever-gauge[data-sub="end"] .fg-sub { color: #ff4444; }
 #fever-gauge[data-sub="ready"] .fg-sub { color: var(--need); }
+#fever-gauge[data-sub="legend"] .fg-sub { display: flex; gap: 5px; }
+.fg-sub span { display: flex; align-items: center; }
+.fg-sub span::before,
 #fever-gauge[data-sub="ready"] .fg-sub::before {
     content: ''; display: inline-block; box-sizing: border-box; width: 10px; height: 10px; margin-right: 3px;
     vertical-align: -1px; background: var(--need); border-radius: 1px;
 }
+.fg-sub span[data-tier="2"]::before,
 #fever-gauge[data-sub="ready"][data-need="2"] .fg-sub::before { border: 2px solid #5a2c14; box-shadow: 0 0 0 1px var(--need); margin-right: 4px; }
 #fever-gauge[data-mode="ready"] i:not(.on) { box-shadow: inset 0 0 0 2px var(--need); animation: gaugeReady 0.5s ease-in-out infinite alternate; }
 @keyframes gaugeReady { from { opacity: 0.45; } to { opacity: 1; } }
@@ -3571,7 +3575,7 @@ ballCountSprite.scale.set(1.1, 0.55, 1);
 ballCountSprite.renderOrder = 10;   // 파편·입자에 덮이지 않게
 mainBallGroup.add(ballCountSprite);
 
-let _lastSpriteBallCount = -1;
+let _lastSpriteBallCount = -1, countHalfWidth = 0, countHalfHeight = 0;
 function updateBallCountSprite() {
     // The canvas is a pure function of ballCount, but this runs every frame — each call
     // re-uploaded a 128x64 texture and regenerated its mipmaps on the GPU for an
@@ -3589,9 +3593,29 @@ function updateBallCountSprite() {
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 9; ctx.lineJoin = 'round';
     const text = '' + shown;
+    // 가운데 정렬이어도 획은 좌우·상하가 다르다. 테두리와 선형 필터 한 픽셀까지 포함한다.
+    const ink = ctx.measureText(text), pad = ctx.lineWidth / 2 + 1;
+    countHalfWidth = (Math.max(ink.actualBoundingBoxLeft, ink.actualBoundingBoxRight) + pad) * ballCountSprite.scale.x / ballCountCanvas.width;
+    countHalfHeight = (Math.max(ink.actualBoundingBoxAscent, ink.actualBoundingBoxDescent) + pad) * ballCountSprite.scale.y / ballCountCanvas.height;
     ctx.strokeText(text, 64, 32);
     ctx.fillText(text, 64, 32);
     ballCountTexture.needsUpdate = true;
+}
+
+// applyBallScale 이 매 틱 복원한 공 표면에서 시작한다. 깊이를 유지한 채 화면의 오른쪽·위쪽 축으로만 보정.
+const countView = new THREE.Vector3();
+function placeBallCount() {
+    updateBallCountSprite();
+    const p = ballCountSprite.position;
+    countView.copy(mainBallGroup.position).add(p).applyMatrix4(camera.matrixWorldInverse);
+    const units = -2 * countView.z / (camera.projectionMatrix.elements[5] * window.innerHeight);
+    if (!(units > 0)) return;
+    const x = Math.max(0, (window.innerWidth / 2 - 2) * units - countHalfWidth);
+    const y = Math.max(0, (window.innerHeight / 2 - 2) * units - countHalfHeight);
+    const dx = THREE.MathUtils.clamp(countView.x, -x, x) - countView.x;
+    const dy = THREE.MathUtils.clamp(countView.y, -y, y) - countView.y;
+    if (dx) p.addScaledVector(countView.setFromMatrixColumn(camera.matrixWorld, 0), dx);
+    if (dy) p.addScaledVector(countView.setFromMatrixColumn(camera.matrixWorld, 1), dy);
 }
 
 // Following balls
@@ -4019,7 +4043,7 @@ function nearDigitRects() {
         add(p.x, p.y + c.sprite.position.y, p.z + c.sprite.position.z, w / 256 * 0.72, (font * 0.72 + 14) / 256 * 0.72);
     }
     const g = mainBallGroup.position, b = ballCountSprite.position;
-    add(g.x + b.x, g.y + b.y, g.z + b.z, (String(shownBalls()).length * 26 + 9) / 256 * 1.1, 42 / 128 * 0.55);
+    add(g.x + b.x, g.y + b.y, g.z + b.z, countHalfWidth, countHalfHeight);
     return rects;
 }
 // 매 프레임, 카메라를 옮긴 뒤: 얻은 공 아래 낸 공. 자리 후보는 가까운 길가 쪽 옆 → 반대쪽 옆 → 길가 쪽 한 줄 아래.
@@ -4243,7 +4267,8 @@ function updateArchLabel() {
     const gap = Math.min(...[-1, 1].map((sx) => gaugeGap(bendX + sx * ARCH_HALF_W, ARCH_H / 2 + lift, 0.15, ARCH_H / 2, 0.15)), gaugeGap(bendX, ARCH_H + lift, ARCH_HALF_W + 0.15, 0.18, 0.15));
     archMat.opacity = Math.max(0.2, Math.min(1, 0.2 + 0.8 * (gap - 8) / 24));
     archBeamMat.opacity = Math.min(archMat.opacity, Math.max(0.2, Math.min(1, beamClear)));   // 빔은 점수·공 수·콤보 줄 뒤에서도 흐리게
-    s.visible = s.material.opacity > 0 && front && !stageBannerEl.classList.contains('show');
+    s.visible = s.material.opacity > 0 && front && !stageBannerEl.classList.contains('show')
+        && Number(getComputedStyle(stageBannerEl).opacity) === 0;
 }
 
 // 매 프레임(플레이 중): 최대 거리 갱신 · 아치 세우기/통과 · 최장 거리 선 표시/통과.
@@ -5854,7 +5879,7 @@ function launchPips(cube, tier, from, n) {
     // 옆으로 부딪힌 칸은 공보다 아래에 있다 — 조각이 내 공 수를 지나지 않게 그 위에서 떠난다(조각은 위로만 간다)
     _popV.copy(mainBallGroup.position).add(ballCountSprite.position).applyMatrix4(camera.matrixWorldInverse);
     const px = camera.projectionMatrix.elements[5] * H / 2 / -_popV.z;   // 내 공 수 깊이에서 1 유닛의 px
-    if (px > 0) y0 = Math.min(y0, H / 2 - (_popV.y + 42 / 128 * 0.55) * px - 6);   // 글자 반높이, 조각 반변 4.5 + 여유
+    if (px > 0) y0 = Math.min(y0, H / 2 - (_popV.y + Math.max(42 / 128 * 0.55, countHalfHeight)) * px - 6);   // 글자 반높이, 조각 반변 4.5 + 여유
     let k = 0;
     for (const p of pips) {
         if (k >= n) break;
@@ -6951,6 +6976,15 @@ let feversThisRun = 0;
 const FEVER_COLOR = new THREE.Color(0xff3df0);
 // 게이지 한 개가 충전량과 피버/메가 남은 시간을 번갈아 보여 준다. 보이는 상태가 바뀐 프레임에만 DOM 에 쓴다.
 const gaugeEl = document.getElementById('fever-gauge');
+const gaugeSub = gaugeEl?.querySelector('.fg-sub');
+const gaugeLegend = FEVER_TIER_CHARGE.map((amount, tier) => {
+    const entry = document.createElement('span');
+    entry.dataset.tier = tier;
+    entry.style.setProperty('--need', '#' + AFFORD_COLORS[tier].getHexString());
+    entry.style.color = 'var(--need)';
+    entry.textContent = '+' + amount;
+    return entry;
+});
 const gaugeCells = [];
 if (gaugeEl) {
     const lo = new THREE.Color(0xff8a2a), hi = new THREE.Color(0xff3df0), c = new THREE.Color();
@@ -6965,7 +6999,7 @@ const GAUGE_FLASH_TIME = 0.45;
 const gaugeFlash = { from: 0, to: 0, t: 0 };                                // 방금 찬 칸 [from, to) 을 희게
 const CHARGE_NOTE_TIME = 0.6;
 const chargeNote = { text: '', color: '', t: 0 };                          // 방금 부순 칸의 충전량(+1 · +2 · +5)
-const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false, need: -1, sub: null };   // 마지막으로 DOM 에 쓴 상태
+const gaugeShown = { mode: '', lit: -1, from: -1, to: -1, warn: false, need: -1, subKind: '', sub: null };   // 마지막으로 DOM 에 쓴 상태
 const READY_TEXT = ['HIT ANY', 'HIT YELLOW+', 'HIT ORANGE'];   // 초록 · 노랑 · 주황 이상이면 가득. 앞의 견본 칸과 테두리가 칸 색을 보여 준다
 function enoughCharge(n) { return feverCharge + n >= FEVER_CHARGE; }
 function updateFeverHUD() {
@@ -6977,13 +7011,20 @@ function updateFeverHUD() {
     const lit = mega ? Math.min(FEVER_CHARGE, Math.ceil(megaBallTimer / MEGA_BALL_DURATION * FEVER_CHARGE)) : feverCharge;
     const from = gaugeFlash.t > 0 ? gaugeFlash.from : 0, to = gaugeFlash.t > 0 ? gaugeFlash.to : 0;
     const warn = mega && megaBallTimer <= 1 && (reducedMotion() || Math.floor(megaBallTimer * 6) % 2 === 0);   // 동작 줄이기면 깜빡이지 않고 경고색 고정
-    // 보조 글은 한 줄: 방금 찬 양 > 곧 끝남 > 상한(공이 더 늘지 않음) > SMASH! / 한 방 전 지시
+    // 보조 글은 한 줄: 방금 찬 양 > 곧 끝남 > 지급 비활성 > 상한 > 칸 파괴 보상 / 한 방 전 지시
     const [subKind, sub] = chargeNote.t > 0 ? ['plus', chargeNote.text]
         : mega && megaBallTimer <= 1 ? ['end', 'ENDING!']
-        : mega ? ['', FEVER_BALLS_PER_CUBE > 0 && ballCount >= FEVER_BALL_CAP ? 'BALLS FULL' : 'SMASH!']
-        : mode === 'ready' ? ['ready', READY_TEXT[need]] : ['', ''];
+        : mega ? ['', FEVER_BALLS_PER_CUBE <= 0 ? 'SMASH!' : ballCount >= FEVER_BALL_CAP ? 'BALLS FULL' : 'CUBES → BALLS']
+        : mode === 'ready' ? ['ready', READY_TEXT[need]]
+        : invulnTimer > 0 ? ['', ''] : ['legend', ''];
     const was = gaugeShown;
-    if (mode === was.mode && lit === was.lit && from === was.from && to === was.to && warn === was.warn && need === was.need && sub === was.sub) return;
+    const subChanged = subKind !== was.subKind || sub !== was.sub;
+    if (mode === was.mode && lit === was.lit && from === was.from && to === was.to && warn === was.warn && need === was.need && !subChanged) return;
+    if (subChanged) {
+        if (subKind === 'legend') gaugeSub.replaceChildren(...gaugeLegend);
+        else gaugeSub.textContent = sub;
+        was.subKind = subKind;
+    }
     was.mode = mode; was.lit = lit; was.from = from; was.to = to; was.warn = warn; was.need = need; was.sub = sub;
     gaugeEl.dataset.mode = mode;
     gaugeEl.dataset.need = need;
@@ -6991,7 +7032,6 @@ function updateFeverHUD() {
     gaugeEl.querySelector('.fg-name').textContent = mode === 'mega' ? 'MEGA' : 'FEVER';
     gaugeEl.dataset.sub = subKind;
     if (subKind === 'plus') gaugeEl.style.setProperty('--plus', chargeNote.color);
-    gaugeEl.querySelector('.fg-sub').textContent = sub;
     gaugeEl.querySelector('.fg-count').textContent = feverCharge + '/' + FEVER_CHARGE;
     for (let i = 0; i < gaugeCells.length; i++) {
         gaugeCells[i].classList.toggle('on', i < lit);
@@ -7555,9 +7595,11 @@ function update() {
         camera.position.y = 4.5 + 0.16 * tierSmooth + shakeY;
         camera.lookAt(mainBallGroup.position.x * 0.3, 0.5, playerWorldZ + 12);
         skyMesh.position.copy(camera.position);
+        camera.updateMatrixWorld();
+        placeBallCount();
         placeWorldPopups();
         placeCoinFlies();
-        if (stageGate.active) { camera.updateMatrixWorld(); updateArchLabel(); }   // 이번 프레임의 카메라로 — 빠를 때 한 프레임 늦으면 게이지를 덮는다
+        if (stageGate.active) updateArchLabel();   // 이번 프레임의 카메라로 — 빠를 때 한 프레임 늦으면 게이지를 덮는다
 
         // Dynamic fog
         scene.fog.near = 30 + speedRatio * 20;

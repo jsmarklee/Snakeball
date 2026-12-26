@@ -1,5 +1,9 @@
 # Balldozer 출시 완성도 반복 개선 (2026-12-23~)
 
+## 2026-12-26 · C1 채택, 공개 보류
+
+[5~7차 검증](c1-plan.md#rc-readability)에서 공 수·배너 충돌, 색별 충전량과 공 환급 판독을 순서대로 다뤘다. 92 → 92 → **97/100**. 현재 제품은 7차다. `check-loop.mjs readability index.html`과 `check-loop.mjs legend index.html`로 회귀를 확인한다. 다음은 [실제 엄지와 첫 판 관찰](../PLAYTEST-NEXT.md), [서명·결제·복구 관문](../PRELAUNCH-RUNBOOK.md#rc26)이다. C2는 착수하지 않았다. 아래는 재개 전 이력이다.
+
 지시: `/Users/mark/repos/Game/GAME_POLISH_BRIEF.md`. 사이클마다 독립 에이전트 7역할, 독립 채점 95점 초과 + 필수 조건 통과 시 채택.
 작업 브랜치 `claude/balldozer-polish-20261223` = main `9f6dd0b` + 채택 완료된 조향(PR #23, 98점)·꼬리 v2(100점, `codex/snakeball-tail-evidence-20261209`).
 메인 체크아웃의 미커밋 변경(Toss·복구·출시 준비)은 다른 작업 소유 — 건드리지 않는다. 배포하지 않는다.

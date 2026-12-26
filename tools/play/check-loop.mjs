@@ -1,4 +1,4 @@
-// node tools/play/check-loop.mjs <audit|states|layout|perf|rollback> <후보.html> [A.html]
+// node tools/play/check-loop.mjs <audit|states|layout|perf|rollback|readability|legend> <후보.html> [A.html]
 // node tools/play/check-loop.mjs occlude <후보.html> <320x568|390x844|768x1024>
 // 핵심 루프(상대 비용 충전 · 피버 공 환급) 검사. 제품 함수를 감싸 제품 계산과 따로 센다. 실패가 하나라도 있으면 종료 코드 1.
 import { launch, open } from './lib.mjs';
@@ -189,11 +189,25 @@ async function audit(b) {
     check('V8 페이지 오류 0', t.errors.length === 0, t.errors.slice(0, 2)); await t.close();
 }
 
+// 제품 상수와 독립적으로 숫자와 칸 색, 주황 이중 테두리를 검사한다.
+function legendVisible() {
+    const sub = document.querySelector('#fever-gauge .fg-sub');
+    const colors = ['rgb(6, 255, 176)', 'rgb(255, 210, 63)', 'rgb(254, 138, 76)'];
+    return sub.parentElement.dataset.sub === 'legend' && sub.textContent === '+1+2+5' &&
+        sub.children.length === 3 && [...sub.children].every((entry, i) => {
+            const style = getComputedStyle(entry), cube = getComputedStyle(entry, '::before');
+            return entry.textContent === ['+1', '+2', '+5'][i] && style.color === colors[i] &&
+                style.fontSize === '14px' && entry.offsetWidth > 10 && cube.backgroundColor === colors[i] &&
+                cube.width === '10px' && cube.height === '10px' && cube.content === '""' &&
+                (i === 2 ? cube.border === '2px solid rgb(90, 44, 20)' && cube.boxShadow.includes(colors[i]) : cube.borderWidth === '0px');
+        });
+}
+
 // ---------------------------------------------------------------- states
 async function states(b) {
     const g = await openFast(b, src);
     const run = async (name, body) => {
-        const r = await g.T(`(() => { const S = window.__S, bad = [], is = (k, v) => { if (!v) bad.push(k); }; ${body}; return JSON.stringify(bad); })()`).catch((e) => JSON.stringify([String(e).slice(0, 200)]));
+        const r = await g.T(`(() => { const S = window.__S, legend = ${legendVisible}, bad = [], is = (k, v) => { if (!v) bad.push(k); }; ${body}; return JSON.stringify(bad); })()`).catch((e) => JSON.stringify([String(e).slice(0, 200)]));
         check('V6 ' + name, r === '[]', r === '[]' ? '' : r);
     };
     await run('피버 줄: 5칸 = +10, 도착 뒤 숫자·꼬리 일치', `S.fly(20); is('early', shownBalls() < ballCount && ballCountDisplay.textContent !== 'BALLS: ' + ballCount); S.tick(60); is('30', ballCount === 30); is('settled', S.settled()); is('score', cubesBrokenThisRun === 1)`);
@@ -211,7 +225,7 @@ async function states(b) {
     await run('번지는 칸과 겹침: 피버 뒤에도 부딪히지 않음', `for (const hp of [90, 5]) { S.start(20); S.fever(); S.row(4, [5, 5, 5, 5, 5]); S.until(() => cubes.some((c) => c.active && c.wipeT > 0)); S.tick(); const c = cubes.find((c) => c.active && c.wipeT > 0); for (const o of cubes) if (o !== c) { o.active = false; o.mesh.visible = false; } c.hp = c.score = hp; c.wipeT = 0.2; megaBallTimer = 0.001; S.tick(); const broke = cubesBrokenThisRun; c.originalPos.x = c.mesh.position.x = mainBallGroup.position.x; c.originalPos.z = c.mesh.position.z = playerWorldZ + 0.7; const n = ballCount; let over = 0; for (let i = 0; i < 6; i++) { S.tick(); if (c.wipeT > 0 && Math.abs(c.mesh.position.z - mainBallGroup.position.z) < 0.8) over++; is(hp + ' balls ' + i, ballCount === n); } is(hp + ' overlapped', over >= 3 && megaBallTimer <= 0 && invulnTimer <= 0); S.tick(30); is(hp + ' alive', gameState === 'playing' && cubesBrokenThisRun === broke); is(hp + ' granted', ballCount === n + ${EXPECT.per}); }`);
     await run('번지는 중 사망: 결과 화면에서 지급 없음', `S.start(20); S.fever(); S.row(4, [5, 5, 5, 5, 5]); S.until(() => cubes.some((c) => c.active && c.wipeT > 0)); const left = cubes.filter((c) => c.active && c.wipeT > 0).length; const ro = reviveOptions; reviveOptions = () => ({ any: false }); const n = ballCount; triggerDeath(); reviveOptions = ro; is('pending', left > 0 && gameState === 'result'); for (const c of cubes) if (c.active && c.wipeT > 0) popWipedCube(c); S.tick(60); is('balls', ballCount === n); is('clean', S.clean()); is('fed', !cubes.some((c) => c.active && c.ghost && c.fed && c.wipeN))`);
     await run('자비로 비운 칸: 충전·공 없음', `S.start(8); feverCharge = 3; S.row(28, [90, 90, 90, 90, 90]); S.until(() => rowMercyCount > 0, 30); is('mercy', rowMercyCount === 1); S.until(() => !cubes.some((c) => c.active), 240); is('passed', gameState === 'playing' && cubesBrokenThisRun === 0); is('charge', feverCharge === 3); is('balls', ballCount === 8 && S.settled())`);
-    await run('게이지 문구: 정말로 가득 차는 가장 싼 칸', `const E = ${JSON.stringify(EXPECT)}; for (let n = 0; n < E.total; n++) { S.start(20); feverCharge = n; updateFeverHUD(); const k = E.tiers.findIndex((t) => n + t >= E.total), sub = gaugeEl.querySelector('.fg-sub'); const cnt = gaugeEl.querySelector('.fg-count'); is(n + ':' + sub.textContent, sub.textContent === (k < 0 ? '' : E.ready[k])); is(n + ' count ' + cnt.textContent, cnt.textContent === n + '/' + E.total && getComputedStyle(cnt).visibility === 'visible'); if (k >= 0) { is(n + ' swatch', getComputedStyle(sub, '::before').backgroundColor === 'rgb(' + AFFORD_COLORS[k].toArray().map((v, i) => [[6, 255, 176], [255, 210, 63], [254, 138, 76]][k][i]).join(', ') + ')'); for (const [tier, hp] of [[0, 2], [1, 10], [2, 18]]) { S.start(20); feverCharge = n; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); is(n + ' tier ' + tier, (megaBallTimer > 0) === (tier >= k)); } } }`);
+    await run('게이지 문구: 정말로 가득 차는 가장 싼 칸', `const E = ${JSON.stringify(EXPECT)}; for (let n = 0; n < E.total; n++) { S.start(20); feverCharge = n; updateFeverHUD(); const k = E.tiers.findIndex((t) => n + t >= E.total), sub = gaugeEl.querySelector('.fg-sub'); const cnt = gaugeEl.querySelector('.fg-count'); is(n + ':' + sub.textContent, k < 0 ? legend() : !sub.children.length && sub.textContent === E.ready[k]); is(n + ' count ' + cnt.textContent, cnt.textContent === n + '/' + E.total && getComputedStyle(cnt).visibility === 'visible'); if (k >= 0) { is(n + ' swatch', getComputedStyle(sub, '::before').backgroundColor === 'rgb(' + AFFORD_COLORS[k].toArray().map((v, i) => [[6, 255, 176], [255, 210, 63], [254, 138, 76]][k][i]).join(', ') + ')'); for (const [tier, hp] of [[0, 2], [1, 10], [2, 18]]) { S.start(20); feverCharge = n; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); is(n + ' tier ' + tier, (megaBallTimer > 0) === (tier >= k)); } } }`);
     await run('쌓인 칸 숫자: 앞면, 다시 쓰이면 위로', `S.start(20); spawnTower(playerWorldZ + 9, 2, 3, 0); const a = cubes.filter((c) => c.active); is('front', a.length === 3 && a.every((c) => c.sprite.position.z < -0.4 && c.sprite.position.y === 0)); S.clear(); for (let i = 0; i < cubes.length; i++) spawnCube(playerWorldZ + 30, i % 5, 0, 0); is('reset', cubes.every((c) => !c.active || (c.sprite.position.y === 0.66 && c.sprite.position.z === 0)))`);
     // 난수를 한 값으로 고정하면 줄이 하나로 정해진다 → 다섯 칸을 기획 범위로 따로 계산해 맞춘다. 이어서 진짜 난수로 살 길을 본다.
     await run('10초 이후 줄: 싼 · 작은 8~18% · 중간 25~55% · 큰 70~90% · 치명/철, 살 길 하나 이상', `S.start(20); const r0 = Math.random, g0 = gameTimer; try { for (const [t, base, d] of [[10, 1, 2], [40, 2, 5], [100, 4, 7]]) for (const b of [2, 3, 8, 12, 30, 56, 100]) { gameTimer = t;
@@ -224,12 +238,12 @@ async function states(b) {
     const end = await g.T(FEVER_END), kinds = Object.values(end).filter((m) => m.cases);
     check('V7 피버가 끝나는 자리 ±1.5: 안전색이었던 칸에 공을 잃는 일 0', kinds.length === 3 && kinds.every((m) => m.harm === 0 && m.safe > 0 && m.inFever > 0 && m.hurt > 0), end);
     await run('게이트 빔 조각은 흰색이 아님(번짐·피버 직접·침식)', `const white = () => particles.filter((p) => p.active && p.mesh.material.color.getHex() === 0xffffff).length, pink = () => particles.filter((p) => p.active && p.mesh.material.color.getHex() === 0xff66dd).length; for (const way of ['wipe', 'direct', 'erode']) { S.start(30); for (const p of particles) { p.active = false; p.mesh.visible = false; } const bar = spawnBar(playerWorldZ + (way === 'wipe' ? 4 : 0.3), BAR_OVERHEAD, { gate: true }); if (way !== 'erode') S.fever(); if (way === 'wipe') { bar.rowId = S.row(4, [5, 5, 5, 5, 5])[0].rowId; S.until(() => !bar.active, 60); } else { mainBallGroup.position.y = 1.9; checkCollisions(); } is(way + ' ' + white() + '/' + pink(), white() === 0 && pink() > 0); mainBallGroup.position.y = BALL_GROUND_Y; }`);
-    await run('게이지 보조 글: 마지막 1초 ENDING!, 상한이면 BALLS FULL', `const sub = gaugeEl.querySelector('.fg-sub'); S.start(20); S.fever(); S.tick(2); is('smash ' + sub.textContent, sub.textContent === 'SMASH!'); S.until(() => megaBallTimer <= 1.02); is('before', sub.textContent === 'SMASH!'); S.tick(3); is('end ' + sub.textContent, sub.textContent === 'ENDING!' && getComputedStyle(sub).color === 'rgb(255, 68, 68)' && getComputedStyle(sub).animationName === 'none'); is('hidden', getComputedStyle(gaugeEl.querySelector('.fg-count')).visibility === 'hidden'); S.start(56); S.fever(); S.tick(2); is('full ' + sub.textContent, sub.textContent === 'BALLS FULL'); ballCount = 55; S.tick(); is('55', sub.textContent === 'SMASH!'); ballCount = 56; S.until(() => megaBallTimer <= 0.9); is('end wins', sub.textContent === 'ENDING!')`);
+    await run('게이지 보조 글: 마지막 1초 ENDING!, 상한이면 BALLS FULL', `const sub = gaugeEl.querySelector('.fg-sub'); S.start(20); S.fever(); S.tick(2); is('reward ' + sub.textContent, sub.textContent === 'CUBES → BALLS'); S.until(() => megaBallTimer <= 1.02); is('before', sub.textContent === 'CUBES → BALLS'); S.tick(3); is('end ' + sub.textContent, sub.textContent === 'ENDING!' && getComputedStyle(sub).color === 'rgb(255, 68, 68)' && getComputedStyle(sub).animationName === 'none'); is('hidden', getComputedStyle(gaugeEl.querySelector('.fg-count')).visibility === 'hidden'); S.start(56); S.fever(); S.tick(2); is('full ' + sub.textContent, sub.textContent === 'BALLS FULL'); ballCount = 55; S.tick(); is('55', sub.textContent === 'CUBES → BALLS'); ballCount = 56; S.until(() => megaBallTimer <= 0.9); is('end wins', sub.textContent === 'ENDING!')`);
     await run('상한 이유: 피버·메가 중 공이 상한 이상이면 공 수 옆에 FULL', `const t = () => ballCountDisplay.textContent; for (const fever of [true, false]) { S.start(61); if (fever) S.fever(); else activateMegaBall(); S.tick(2); is(fever + t(), t() === 'BALLS: 61 FULL' && ballCountDisplay.classList.contains('tier')); S.until(() => megaBallTimer <= 0.5); is('last ' + t(), t() === 'BALLS: 61 FULL' && gaugeEl.querySelector('.fg-sub').textContent === 'ENDING!'); is('ends', S.until(() => megaBallTimer <= 0)); S.tick(); is('over ' + t(), t() === 'BALLS: 61' && !ballCountDisplay.classList.contains('tier')); } for (const [n, want] of [[20, 'BALLS: 20'], [55, 'BALLS: 55'], [56, 'BALLS: 56 FULL']]) { S.start(n); S.tick(80); S.fever(); S.tick(2); is(n + t(), t() === want); } ballCount = 50; updateFollowingBalls(); S.tick(80); is('below ' + t(), t() === 'BALLS: 50'); S.start(61); S.tick(80); is('no fever ' + t(), t() === 'BALLS: 61')`);
     await run('코인 비행: 다섯 차선에서 HUD 로 다가가 0.3초 안에 끝남, 일시정지·퇴장·사망', COIN_FLY);
     await run('게이지 조각: 옆이나 아래의 칸에서 떠나도 내 공 수를 지나지 않음', `for (const lane of [0, 2, 4]) for (const dz of [0.9, 0.3, -0.3]) for (const side of [-1, 0, 1]) { S.start(20); currentLane = nextLane = lane; mainBallGroup.position.x = laneToX(lane); S.tick(40); const c = S.one(dz, 5); c.active = false; c.mesh.position.x += side * 0.6; launchPips(c, 2, 0, 5); let n = 0, over = 0; for (let i = 0; i < 20; i++) { S.tick(); const a = nearDigitRects().pop(); for (const p of pips) if (p.active) { n++; const b = p.el.getBoundingClientRect(); if (b.left < a[2] && b.right > a[0] && b.top < a[3] && b.bottom > a[1]) over++; } } is(lane + '/' + dz + '/' + side + ' ' + over + '/' + n, n > 50 && over === 0); }`);
     await run('피버 배너: 상한이면 공을 준다고 하지 않음', `S.start(60); feverCharge = 11; S.one(2, 3); is('fired', S.until(() => megaBallTimer > 0)); is(document.querySelector('#stage-banner .s').textContent, document.querySelector('#stage-banner .s').textContent === 'FULL · FREE SMASH')`);
-    await run('충전량 +1·+2·+5: 칸 색으로 0.6초, 발동 타격 포함', `const sub = gaugeEl.querySelector('.fg-sub'), E = ${JSON.stringify(EXPECT)}; for (const from of [0, 11]) for (const [k, hp] of [[0, 2], [1, 10], [2, 18]]) { S.start(20); feverCharge = from; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); const at = gameTimer, id = from + '/' + k + ' '; is(id + sub.textContent, sub.textContent === '+' + E.tiers[k] && getComputedStyle(sub).color === ['rgb(6, 255, 176)', 'rgb(255, 210, 63)', 'rgb(254, 138, 76)'][k]); S.until(() => gameTimer - at > 0.55); is(id + 'stays', sub.textContent === '+' + E.tiers[k]); S.until(() => gameTimer - at > 0.65); is(id + 'gone', !sub.textContent.startsWith('+') && (megaBallTimer > 0) === (from === 11)); } S.start(20); S.one(2, 2); S.until(() => cubesBrokenThisRun > 0); clearLoopFx(); updateFeverHUD(); is('cleared', sub.textContent === '')`);
+    await run('충전량 +1·+2·+5: 칸 색으로 0.6초, 발동 타격 포함', `const sub = gaugeEl.querySelector('.fg-sub'), E = ${JSON.stringify(EXPECT)}; for (const from of [0, 11]) for (const [k, hp] of [[0, 2], [1, 10], [2, 18]]) { S.start(20); feverCharge = from; S.one(2, hp); S.until(() => cubesBrokenThisRun > 0); const at = gameTimer, id = from + '/' + k + ' '; is(id + sub.textContent, sub.textContent === '+' + E.tiers[k] && getComputedStyle(sub).color === ['rgb(6, 255, 176)', 'rgb(255, 210, 63)', 'rgb(254, 138, 76)'][k]); S.until(() => gameTimer - at > 0.55); is(id + 'stays', sub.textContent === '+' + E.tiers[k]); S.until(() => gameTimer - at > 0.65); is(id + 'gone', (from === 11 ? !sub.children.length && sub.textContent === 'CUBES → BALLS' : legend()) && (megaBallTimer > 0) === (from === 11)); } S.start(20); S.one(2, 2); S.until(() => cubesBrokenThisRun > 0); clearLoopFx(); updateFeverHUD(); is('cleared', legend())`);
     await run('소리: 발동은 등급 음 먼저, 팡파르 0.18초 뒤 · 코인·번짐·부착음·스테이지·콤보음', `const log = [], n0 = playNotes, s0 = playSound, ctx0 = audioCtx, on0 = soundEnabled; playNotes = (f, step, type, vol, d = 0) => { log.push([f.length, d, f[0]]); n0(f, step, type, vol, d); }; playSound = (t, d = 0) => { log.push([t, d]); s0(t, d); }; try { S.start(20); feverCharge = 11; S.one(2, 18); S.until(() => megaBallTimer > 0); const i5 = log.findIndex((l) => l[0] === 5), i4 = log.findIndex((l) => l[0] === 4), at = (k) => log.some((l) => l[0] === k); is('order ' + JSON.stringify(log), i5 >= 0 && i4 > i5 && log[i5][1] === 0 && log[i4][1] === 0.18 && !at('getMega') && !at('breakCube')); S.start(20); log.length = 0; S.one(2, 10); S.until(() => cubesBrokenThisRun > 0); is('thud', log.some((l) => l[0] === 'breakCube')); log.length = 0; collectCoin(1); S.tick(16); collectCoin(1); is('coin yields', !log.some((l) => l[0] === 'coin')); S.tick(4); collectCoin(1); is('coin back', log.some((l) => l[0] === 'coin'));
         S.start(20); log.length = 0; collectCoin(1); collectCoin(1); is('coin once', log.filter((l) => l[0] === 'coin').length === 1); S.tick(4); collectCoin(1); is('calm gap', log.filter((l) => l[0] === 'coin').length === 1); S.tick(4); collectCoin(1); is('coin again', log.filter((l) => l[0] === 'coin').length === 2); S.fever(); S.tick(9); collectCoin(1); is('fever gap', log.filter((l) => l[0] === 'coin').length === 2); S.tick(6); collectCoin(1); is('fever again', log.filter((l) => l[0] === 'coin').length === 3); is('no pickup sound', !log.some((l) => l[0] === 'getItem'));
         const vols = []; try { const param = { setValueAtTime(v) { vols.push(v); }, exponentialRampToValueAtTime() {} }; audioCtx = { state: 'running', currentTime: 0, createOscillator: () => ({ frequency: { ...param, setValueAtTime() {} }, connect() {}, start() {}, stop() {} }), createGain: () => ({ gain: param, connect() {} }) }; soundEnabled = true; S.start(20); vols.length = 0; s0('coin'); megaBallTimer = 1; s0('coin'); megaBallTimer = 0; } finally { audioCtx = ctx0; soundEnabled = on0; } is('coin volume ' + vols, vols.join() === '0.12,0.05');
@@ -249,10 +263,10 @@ async function states(b) {
 }
 
 // ---------------------------------------------------------------- layout
-const LAYOUT = `((mode) => {
+const LAYOUT = `((mode, balls) => {
     const S = window.__S, box = (el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
     const rect = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
-    megaBallTimer = mode === 'fever' || mode === 'mega' ? 2 : 0; feverMegaActive = mode === 'fever'; feverCharge = mode.startsWith('ready') ? +mode.slice(5) : 5; gaugeFlash.t = 0; chargeNote.t = 0; if (megaBallTimer > 0) ballCount = 60;   // 피버의 가장 긴 글은 BALLS FULL
+    megaBallTimer = mode === 'fever' || mode === 'mega' ? 2 : 0; feverMegaActive = mode === 'fever'; feverCharge = mode.startsWith('ready') ? +mode.slice(5) : 5; gaugeFlash.t = 0; chargeNote.t = 0; if (megaBallTimer > 0) ballCount = balls;
     updateFeverHUD();
     const $ = (s) => document.querySelector(s);
     scoreDisplay.textContent = '12345'; ballCountDisplay.textContent = 'BALLS: 56 BALLDOZER!'; ballCountDisplay.classList.add('tier');
@@ -451,16 +465,23 @@ const BLINK = `(() => {
     SB.activeSkin = () => ({ ...skin, rainbow: true }); applyActiveSkin(); S.tick(30); const rainbow = []; for (let i = 0; i < 60; i++) { S.tick(); rainbow.push(mainBallMesh.material.color.getHex()); } SB.activeSkin = o; applyActiveSkin();
     return { megaFlips: flips(vis), over, last, jump: +Math.max(...jumps).toFixed(3), badgeOff: +Math.max(...off).toFixed(3), megaColors: uniq(col), turnAt: +turnAt.toFixed(2), warnFlips: flips(warn), glow: uniq(glow), flick: uniq(flick), rainbow: uniq(rainbow) };
 })()`;
+async function rewardLayout(g, tag) {
+    for (const m of ['fever', 'mega']) for (const [balls, want] of [[20, 'CUBES → BALLS'], [60, 'BALLS FULL']]) {
+        const r = await g.T(LAYOUT + `('${m}', ${balls})`);
+        check(`${tag} ${m} ${balls} 보상 문구·HUD·도로 숫자 겹침·잘림 0`, r.sub === want && !r.hits.length && !r.clipped && !r.digits, r);
+    }
+}
 async function layout(b) {
     for (const [w, h] of SIZES) {
         const g = await openFast(b, src, { w, h });
         await g.T('window.__S.start(20); 0');
         await g.page.addStyleTag({ content: '*{transition:none!important;animation:none!important}' });
-        for (const m of ['charge', 'ready7', 'ready10', 'ready11', 'fever', 'mega']) {
+        for (const m of ['charge', 'ready7', 'ready10', 'ready11']) {
             const r = await g.T(LAYOUT + `('${m}')`);
             check(`V10 ${w}x${h} ${m} HUD 겹침·잘림 0`, r.hits.length === 0 && !r.clipped, { sub: r.sub, gauge: r.gauge, hits: r.hits });
             check(`V10 ${w}x${h} ${m} 도로 숫자와 게이지 겹침 0`, r.digits === 0, r.digits ? { count: r.digits, worst: r.worst } : '');
         }
+        await rewardLayout(g, `V10 ${w}x${h}`);
         const f = await g.T(FLIGHT);
         const why = { fevers: f.fevers, sample: f.sample };
         check(`V10 ${w}x${h} 날아오는 공이 다음 줄 숫자를 가리지 않고 길 안에 있음`, f.flyer > 1000 && f.digit === 0 && f.road === 0, { flyerFrames: f.flyer, onDigit: f.digit, offRoad: f.road, onMyCount: (100 * f.badge / f.flyer).toFixed(1) + '%', ...why });
@@ -618,8 +639,84 @@ async function occlude(b) {
     check('V8 페이지 오류 0', g.errors.length + plain.errors.length === 0, g.errors.concat(plain.errors).slice(0, 2)); await g.close();
 }
 
-const modes = { audit, states, layout, perf, rollback, occlude };
-if (!modes[mode] || !src) { console.error('사용법: node tools/play/check-loop.mjs <audit|states|layout|perf|rollback> <후보.html> [A.html] | occlude <후보.html> <화면 크기>'); process.exit(2); }
+async function readability(b) {
+    const init = REAL_CLOCK + readFileSync(here + 'fastclock.js', 'utf8') + readFileSync(here + 'domclock.js', 'utf8');
+    for (const [w, h] of SIZES) for (const reduced of [false, true]) {
+        const g = await openFast(b, src, { w, h, reduced, init });
+        const r = await g.T(readFileSync(here + 'readability.js', 'utf8'));
+        const [a, low, c] = r.reversal, tag = w + 'x' + h + (reduced ? ' reduced' : '');
+        check(tag + ' 공 수 획', !r.clipped && r.minGap >= 0 && !r.stale && r.centered && r.jumps && r.megas, r);
+        check(tag + ' 배너 퇴장·복귀', !r.overlaps && r.fade && r.back && (w !== 390 || reduced || (r.fade44 && r.back44)));
+        check(tag + ' CSS 전환 재지정', 1 > a && a > low && low > 0 && c > low);
+        check(tag + ' page errors', !g.errors.length, g.errors);
+        await g.close();
+    }
+}
+async function legend(b) {
+    for (const [w, h] of SIZES) for (const reduced of [false, true]) {
+        const g = await openFast(b, src, { w, h, reduced });
+        const tag = w + 'x' + h + (reduced ? ' reduced' : '');
+        const bad = await g.T(`(() => {
+            const S = window.__S, visible = ${legendVisible}, failures = [];
+            S.start(8);
+            const sub = gaugeEl.querySelector('.fg-sub'), entries = [...sub.children];
+            const bar = () => JSON.stringify(gaugeEl.querySelector('.fg-cells').getBoundingClientRect());
+            const initial = bar();
+            function expect(name, ok) {
+                if (!ok || bar() !== initial || sub.getBoundingClientRect().height !== 16) failures.push(name);
+            }
+            const restored = () => visible() && entries.every((node, i) => node === sub.children[i]);
+            const hidden = () => invulnTimer > 0 && sub.childNodes.length === 0;
+            expect('start', visible());
+            shieldActive = true; S.one(2, 50); S.tick(20);
+            expect('shield', !shieldActive && hidden());
+            S.until(() => invulnTimer <= 0);
+            expect('shield expiry', restored());
+            const old = reviveOptions;
+            reviveOptions = () => ({ gemCost: 5, adOk: true, gemOk: true, gemUpsell: false, any: true });
+            ballCount = 0; triggerDeath(); reviveOptions = old;
+            if (gameState !== 'revive' || gaugeEl.getClientRects().length) failures.push('death HUD hidden');
+            doRevive(); clearInterval(reviveInterval); reviveInterval = null;
+            expect('revive', hidden());
+            S.until(() => invulnTimer <= 0);
+            expect('revive expiry', restored());
+            feverCharge = 6; S.one(2, 2);
+            S.until(() => gaugeEl.dataset.sub === 'plus', 30);
+            expect('plus', !sub.children.length && sub.textContent === '+1');
+            S.tick(40);
+            expect('ready', !sub.children.length && sub.textContent === 'HIT ORANGE');
+            activateMegaBall(); S.tick();
+            expect('mega', !sub.children.length && sub.textContent === 'CUBES → BALLS');
+            for (const mode of ['mega', 'fever']) {
+                S.start(20);
+                if (mode === 'fever') S.fever(); else activateMegaBall();
+                S.tick();
+                const match = text => gaugeEl.dataset.mode === mode && !sub.children.length && sub.textContent === text;
+                expect(mode + ' reward', match('CUBES → BALLS'));
+                ballCount = 56; S.tick();
+                expect(mode + ' cap', match('BALLS FULL'));
+                megaBallTimer = 1; S.tick();
+                expect(mode + ' ending', match('ENDING!'));
+                chargeNote.text = '+2'; chargeNote.t = 0.6; S.tick();
+                expect(mode + ' charge', match('+2'));
+                S.tick(40);
+                expect(mode + ' ending again', match('ENDING!'));
+            }
+            S.start(8);
+            expect('restart', feverCharge === 0 && restored());
+            return failures;
+        })()`);
+        check(tag + ' 충전 안내 복귀·위치 고정', !bad.length, bad);
+        await g.page.addStyleTag({ content: '*{transition:none!important;animation:none!important}' });
+        const r = await g.T(LAYOUT + "('charge')");
+        check(tag + ' 충전 안내 HUD·도로 숫자 겹침·잘림 0', r.sub === '+1+2+5' && !r.hits.length && !r.clipped && !r.digits, r);
+        await rewardLayout(g, tag);
+        check(tag + ' page errors', !g.errors.length, g.errors);
+        await g.close();
+    }
+}
+const modes = { audit, states, layout, perf, rollback, occlude, readability, legend };
+if (!modes[mode] || !src) { console.error('사용법: node tools/play/check-loop.mjs <audit|states|layout|perf|rollback|readability|legend> <후보.html> [A.html] | occlude <후보.html> <화면 크기>'); process.exit(2); }
 const b = await launch();
 try { await modes[mode](b); } finally { await b.close(); }
 console.log(failed ? `${mode}: ${failed}건 실패` : `${mode}: 전부 통과`);

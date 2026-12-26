@@ -1,0 +1,32 @@
+== ref.json
+cheap          n600 T62.6 S547 s/s 8.7 fev 2.05 brk 27.8 big 8% b10/20/30/45/60 35/47/48/32/17 b3 32.3 early 0% p40 100 s500 54 c15 99 cubes 45 econ 2.03
+surplus        n600 T56.8 S549 s/s 9.67 fev 2.17 brk 28.9 big 14% b10/20/30/45/60 26/19/12/13/11 b3 12 early 0% p40 5 s500 58 c15 98 cubes 44 econ 2.49
+greedy         n600 T43.6 S325 s/s 8.33 fev 1.82 brk 28.3 big 40% b10/20/30/45/60 24/10/4/7/6 b3 5.7 early 0% p40 3 s500 24 c15 94 cubes 31 econ 2.51
+random         n600 T49.5 S401 s/s 8.07 fev 1.68 brk 27.5 big 32% b10/20/30/45/60 27/9/7/9/8 b3 8 early 0% p40 10 s500 34 c15 92 cubes 34 econ 2.78
+cheap:novice   n600 T44.4 S342 s/s 8.05 fev 1.99 brk 27.5 big 7% b10/20/30/45/60 34/40/34/22.5/13.5 b3 23.3 early 0% p40 96 s500 28 c15 95 cubes 31 econ 1.91
+greedy:novice  n600 T32.2 S248 s/s 7.71 fev 1.75 brk 27.8 big 34% b10/20/30/45/60 23/10/5/6/6.5 b3 5.8 early 0.3% p40 2 s500 10 c15 84 cubes 24 econ 2.35
+  1a g/c spS 0.96 1b g/c S 0.59 1c s/c S 1 1d c/max(g,s) T 1.1 1e r/max(s,g) S 0.73 2a 5.7 2b 12 2c g/c fev 0.89
+== cand.json
+surplus        n600 T53.5 S719 s/s 13.47 fev 2.71 brk 29.1 big 15% b10/20/30/45/60 26/22/14/20/21 b3 18.3 early 0% p40 100 s500 67 c15 99 cubes 46 econ 2.91 | A대비 T×0.94 econ×1.17 brk×1.01
+cheap          n600 T69.2 S664 s/s 9.96 fev 2.26 brk 28.9 big 4% b10/20/30/45/60 35/47/58/51/35 b3 48 early 0% p40 100 s500 64 c15 98 cubes 54 econ 2.19 | A대비 T×1.11 econ×1.08 brk×1.04
+greedy         n600 T54.1 S724 s/s 14.14 fev 3.38 brk 25.9 big 41% b10/20/30/45/60 24/33/8/24/16 b3 16 early 0% p40 100 s500 68 c15 99 cubes 41 econ 3.15 | A대비 T×1.24 econ×1.26 brk×0.91
+random         n600 T55.5 S712 s/s 13.46 fev 2.98 brk 26.3 big 27% b10/20/30/45/60 27/30/15/15/17.5 b3 15.8 early 0% p40 100 s500 68 c15 99 cubes 43 econ 3.36 | A대비 T×1.12 econ×1.21 brk×0.96
+cheap:novice   n600 T43.3 S347 s/s 8.91 fev 2.03 brk 28.3 big 5% b10/20/30/45/60 34/40/55/49/35 b3 46.3 early 0% p40 99 s500 38 c15 91 cubes 34 econ 2 | A대비 T×0.97 econ×1.05 brk×1.03
+greedy:novice  n600 T38.9 S449 s/s 12.59 fev 2.93 brk 26.5 big 34% b10/20/30/45/60 23/34/9/16/15 b3 13.3 early 0.3% p40 95 s500 43 c15 94 cubes 29 econ 2.86 | A대비 T×1.21 econ×1.22 brk×0.95
+  1a g/c spS 1.42 1b g/c S 1.09 1c s/c S 1.08 1d c/max(g,s) T 1.28 1e r/max(s,g) S 0.98 2a 16 2b 18.3 2c g/c fev 1.5
+PASS V9 피버 프레임 시간 ≤ A × 1.3 — {"A":[0.129,0.197,0.185,0.192,0.196,0.231,0.193,0.202,0.188,0.182,0.267],"B":[0.203,0.162,0.177,0.172,0.178,0.253,0.19,0.173,0.172,0.171,0.184],"ratio":0.91,"syncRatio":0.99,"medians":[0.193,0.177],"syncA":[0.82,0.96,0.93,0.97,0.94,0.97,0.99,0.92,0.94,0.93,1.05],"syncB":[0.83,0.86,0.93,0.97,0.99,1.07,0.96,0.92,0.9,0.9,1]}
+PASS V9 10판 뒤 객체 증가 0 — {"before":{"geometries":24,"textures":113,"programs":11,"scene":341,"pips":10,"cells":12,"popups":0},"after":{"geometries":24,"textures":113,"programs":11,"scene":341,"pips":10,"cells":12,"popups":0}}
+PASS V8 페이지 오류 0 — []
+perf: 전부 통과
+
+== 6th candidate · 2026-12-26
+PASS V9 피버 프레임 시간 ≤ A × 1.3 — {"A":[0.155,0.194,0.204,0.198,0.228,0.204,0.2,0.202,0.206,0.202,0.211],"B":[0.185,0.17,0.199,0.184,0.178,0.172,0.176,0.179,0.183,0.177,0.207],"ratio":0.89,"syncRatio":0.98,"medians":[0.202,0.179],"syncA":[1.1,1.02,1.01,0.99,1.02,0.99,1.01,1.02,1.07,1.01,1.09],"syncB":[1.02,1,0.99,0.98,1.01,0.98,1,1.3,1.01,1.04,0.99]}
+PASS V9 10판 뒤 객체 증가 0 — {"before":{"geometries":24,"textures":113,"programs":11,"scene":341,"pips":10,"cells":12,"popups":0},"after":{"geometries":24,"textures":113,"programs":11,"scene":341,"pips":10,"cells":12,"popups":0}}
+PASS V8 페이지 오류 0 — []
+perf: 전부 통과
+
+== 7th candidate · 2026-12-26
+PASS V9 피버 프레임 시간 ≤ A × 1.3 — {"A":[0.168,0.319,0.337,0.221,0.312,0.257,0.195,0.188,0.202,0.205,0.201],"B":[0.184,0.272,0.21,0.166,0.174,0.158,0.212,0.222,0.207,0.171,0.217],"ratio":1.01,"syncRatio":1.03,"medians":[0.205,0.207],"syncA":[1.15,1.5,1.18,1.2,1.85,1.57,1.31,1.27,1.26,1.35,1.28],"syncB":[1.17,1.4,1.22,1.12,1.4,1.54,1.35,1.22,1.32,1.14,1.31]}
+PASS V9 10판 뒤 객체 증가 0 — {"before":{"geometries":24,"textures":113,"programs":11,"scene":341,"pips":10,"cells":12,"popups":0},"after":{"geometries":24,"textures":113,"programs":11,"scene":341,"pips":10,"cells":12,"popups":0}}
+PASS V8 페이지 오류 0 — []
+perf: 전부 통과
