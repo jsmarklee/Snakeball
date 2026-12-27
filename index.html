@@ -228,6 +228,12 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .fg-name { color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-bottom: 2px; }
 .fg-sub { color: #ffd9a8; font-size: 14px; font-weight: 900; margin-bottom: 3px; min-height: 16px; box-sizing: border-box; }   /* 비어도 칸이 움직이지 않게 자리를 지킨다 */
 .fg-count { color: #ffd9a8; font-size: 12px; font-weight: 900; margin-top: 3px; }
+#fork-note:not(:empty) {
+    position: absolute; bottom: calc(100% + 4px); right: 0;
+    padding: 3px 5px; background: rgba(8,8,24,.86); border-radius: 4px;
+    color: #fff; font-size: 12px; font-weight: 800; line-height: 1.15; text-align: right;
+}
+@media (max-height: 520px) { #fork-note { display: none; } }
 #fever-gauge[data-mode="fever"] .fg-count, #fever-gauge[data-mode="mega"] .fg-count { visibility: hidden; }
 .fg-cells {
     box-sizing: border-box; width: 26px; height: clamp(96px, calc(19vh - 16px), 184px); padding: 4px;
@@ -317,6 +323,9 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .rx-lanes .escape { border-color: var(--mint); color: var(--mint); background: #113b38; }
 .rx-held { font-size: 14px; color: #fff; font-weight: 700; text-align: center; margin-bottom: 9px; }
 .rx-held b { color: var(--mint); }
+.rx-fork { font-size: 13px; color: #cccce5; line-height: 1.35; margin-bottom: 6px; text-align: center; background: rgba(255,255,255,.06); border-radius: 6px; padding: 3px 0; }
+.rx-fork b { color: #ffd9a8; }
+.rx-fork strong { color: var(--mint); display: block; }
 .rx-row { margin-bottom: 9px; }
 .rx-label { display: flex; justify-content: space-between; color: #b9b9d6; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
 .rx-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.12); overflow: hidden; }
@@ -445,10 +454,12 @@ html:lang(ja) .tab { padding-inline: 3px; }
 #revive-screen {
     position: absolute; inset: 0; display: none; flex-direction: column;
     align-items: center; justify-content: center; z-index: 40;
-    background: rgba(10,10,26,0.92); backdrop-filter: blur(4px); padding: 24px;
+    background: rgba(10,10,26,0.92); backdrop-filter: blur(4px); padding: 16px;
+    overflow-y: auto; touch-action: pan-y;
 }
-#revive-screen h2 { color: #fff; font-size: 26px; font-weight: 800; margin-bottom: 6px; }
-#revive-screen .rsub { color: #8a8aa8; font-size: 14px; margin-bottom: 20px; text-align: center; }
+#revive-screen > * { flex-shrink: 0; }
+#revive-screen h2 { color: #fff; font-size: 24px; font-weight: 800; margin-bottom: 10px; }
+#revive-review { width: 100%; max-width: 360px; }
 .revive-ring {
     width: 110px; height: 110px; border-radius: 50%; margin-bottom: 22px; position: relative;
     background: conic-gradient(var(--mint) var(--p,100%), rgba(255,255,255,0.1) 0);
@@ -459,6 +470,16 @@ html:lang(ja) .tab { padding-inline: 3px; }
 }
 .revive-ring .num { position: relative; z-index: 1; color: #fff; font-size: 44px; font-weight: 900; }
 #revive-screen .btns { width: 100%; max-width: 360px; }
+@media (max-height: 660px) {
+    #revive-screen .revive-ring { width: 60px; height: 60px; margin-bottom: 6px; }
+    #revive-screen .num { font-size: 26px; }
+    #revive-screen .big-btn { padding: 9px; min-height: 44px; font-size: 16px; }
+}
+@media (max-height: 460px) {
+    #revive-screen { justify-content: flex-start; padding: 8px 16px; }
+    #revive-screen h2 { display: none; }
+    #revive-screen .btns { order: -1; margin-bottom: 10px; }
+}
 
 /* Result screen additions */
 #result-coins {
@@ -610,7 +631,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
         <div id="combo-display"></div>
         <div id="stage-banner"><div class="t"></div><div class="s"></div></div>
         <div id="fever-fx"></div>
-        <div id="fever-gauge" data-mode="charge"><div class="fg-name">FEVER</div><div class="fg-sub"></div><div class="fg-cells"></div><div class="fg-count"></div></div>
+        <div id="fever-gauge" data-mode="charge"><div id="fork-note"></div><div class="fg-name">FEVER</div><div class="fg-sub"></div><div class="fg-cells"></div><div class="fg-count"></div></div>
         <div id="charge-pips"></div>
         <div id="best-chase"></div>
         <div id="score-popups"></div>
@@ -628,11 +649,12 @@ html:lang(ja) .tab { padding-inline: 3px; }
 
     <div id="revive-screen">
         <h2>CONTINUE?</h2>
-        <div class="rsub">Keep your run alive and beat your best!</div>
+        <div id="revive-review"></div>
         <div class="revive-ring"><span class="num" id="revive-count">5</span></div>
         <div class="btns">
+            <button class="big-btn" id="revive-free">RESTART FREE</button>
             <button class="big-btn ad" id="revive-ad">▶  WATCH AD TO REVIVE</button>
-            <button class="big-btn" id="revive-gem" style="margin-top:10px">💎 <span id="revive-gem-cost">5</span>  REVIVE NOW</button>
+            <button class="big-btn ghost" id="revive-gem" style="margin-top:10px">💎 <span id="revive-gem-cost">5</span>  REVIVE NOW</button>
             <button class="big-btn ghost" id="revive-no" style="margin-top:10px">No thanks</button>
         </div>
     </div>
@@ -3916,6 +3938,59 @@ function placeBallCount() {
     if (dy) p.addScaledVector(countView.setFromMatrixColumn(camera.matrixWorld, 1), dy);
 }
 
+// 세 고정 표식만 카메라 좌표에 투영. 새 Three 객체의 UUID 난수로 패턴 시퀀스를 바꾸지 않는다.
+function createRoadMark(style) {
+    const el = document.createElement('div');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:absolute;left:0;top:0;width:40px;height:40px;border-radius:50%;pointer-events:none;display:none;' + style;
+    document.getElementById('game-ui').prepend(el);
+    return el;
+}
+const groundDot = createRoadMark('background:white;border:6px solid #292b40;');
+const targetRing = createRoadMark('border:3px solid #ececf6;box-shadow:0 0 0 2px #272940;');
+const tailRim = createRoadMark('border:2px solid white;box-shadow:0 0 0 1.5px #282b43;');
+const markView = new THREE.Vector3(), badgeView = new THREE.Vector3();
+let badgePixelsPerUnit = 0;
+function projectMark(el, x, y, z, radius, aspect) {
+    markView.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+    const scale = -radius * camera.projectionMatrix.elements[5] * viewH / (40 * markView.z);
+    markView.applyMatrix4(camera.projectionMatrix);
+    const left = (1 + markView.x) * viewW / 2 - 20;
+    const top = (1 - markView.y) * viewH / 2 - 20;
+    el.style.transform = `translate3d(${left}px,${top}px,0) scale(${scale},${scale * aspect})`;
+    // 겹칠 때 숫자와 반대편의 호만 남긴다. 점프·급강하에서 위아래 순서가 바뀐다.
+    const dx = (markView.x - badgeView.x) * viewW / 2;
+    const dy = (badgeView.y - markView.y) * viewH / 2;
+    const gap = Math.abs(dy) - countHalfHeight * badgePixelsPerUnit - 1;
+    const half = 20 * scale * aspect;
+    if (Math.abs(dx) < countHalfWidth * badgePixelsPerUnit + 22 * scale && gap < 1.1 * half) {
+        const trim = (50 - 50 * gap / half).toFixed(1);
+        el.style.clipPath = dy >= 0 ? `inset(${trim}% -10% -10%)` : `inset(-10% -10% ${trim}%)`;
+    } else el.style.clipPath = '';
+    el.style.display = 'block';
+}
+function placeRoadMarks() {
+    const live = inputLive(), head = mainBallGroup.position;
+    if (live) {
+        badgeView.copy(head).add(ballCountSprite.position).applyMatrix4(camera.matrixWorldInverse);
+        badgePixelsPerUnit = -camera.projectionMatrix.elements[5] * viewH / (2 * badgeView.z);
+        badgeView.applyMatrix4(camera.projectionMatrix);
+    }
+    if (live && !canJump) {
+        projectMark(targetRing, laneToX(steerTarget ?? nextLane), 0, head.z, 0.39, 0.64);
+        projectMark(groundDot, head.x, 0, head.z, 0.15, 0.64);
+    } else {
+        targetRing.style.display = groundDot.style.display = 'none';
+    }
+    const first = followingBalls[0];
+    if (live && first.active && first.mesh.visible) {
+        const p = first.mesh.position;
+        projectMark(tailRim, p.x, p.y, p.z, smallBallGeometry.parameters.radius * first.mesh.scale.x, 1);
+    } else {
+        tailRim.style.display = 'none';
+    }
+}
+
 // Following balls
 const followingBalls = [];
 const TAU = Math.PI * 2;
@@ -4155,6 +4230,7 @@ function spawnCoin(z, lane) {
     if (!c) return;
     c.active = true;
     const x = laneToX(lane);
+    c.mesh.scale.setScalar(1);
     c.originalPos.set(x, 0.55, z);
     c.mesh.position.set(x, 0.55, z);
     c.mesh.visible = true;
@@ -4451,6 +4527,63 @@ function snapshotFatalRow(hit) {
         costs[screenIndex(c)] = c.type === IRON_CUBE_TYPE ? -1 : c.hp;
     }
     return { index, costs, held: ballCount };
+}
+
+// One paid choice per run. Copy numbers only: pooled cubes may already belong to another row at death.
+let feverFork = null, retryFork = '';
+const forkNote = document.getElementById('fork-note');
+function paidFork(cube, tier) {
+    if (feverFork || !cube.rowId || cube.hp <= 0 || feverCharge < 7 || feverCharge > 10 || !isCleanRun()) return null;
+    const row = snapshotFatalRow(cube);
+    if (!row) return null;
+    const { held, costs, index } = row;
+    const wouldFire = feverCharge + FEVER_TIER_CHARGE[tier] >= FEVER_CHARGE;
+    for (const i of [index - 1, index + 1]) {
+        const alt = costs[i];
+        if (!(alt > 0 && alt < held)) continue;
+        const altCharge = feverCharge + FEVER_TIER_CHARGE[affordTier(alt, held)];
+        if ((altCharge >= FEVER_CHARGE) === wouldFire) continue;
+        return { held, cost: cube.hp, alt, altCharge, before: feverCharge, fires: feversThisRun,
+            points: score + Math.floor(gameTimer), megas: megasThisRun, target: cube.rowId + 1 };
+    }
+    return null;
+}
+function linkForkRow(id) {
+    if (feverFork && feverFork.target === id) {
+        const next = cubes.find(c => c.active && c.rowId === id);
+        if (next) feverFork.z = next.originalPos.z;
+    }
+}
+function forkGauge(charge) {
+    return charge >= FEVER_CHARGE ? L('FEVER', '피버', 'フィーバー', '狂熱') : charge + '/' + FEVER_CHARGE;
+}
+function forkPayment(f) {
+    return '−' + f.cost + ' · ' + forkGauge(f.fired ? FEVER_CHARGE : f.after);
+}
+function showForkNote() {
+    if (!retryFork || gameState !== 'playing' || !isCleanRun() || tutorialOverlay.style.display !== 'none') return;
+    forkNote.textContent = feverFork ? L('THIS RUN', '이번 판', '今回', '本次') : L('LAST RUN', '지난 판', '前回', '上次');
+    forkNote.append(document.createElement('br'), feverFork ? forkPayment(feverFork) : retryFork);
+    if (feverFork) feverFork.noteUntil = gameTimer + 2.5;
+}
+function finishForkRow() {
+    const f = feverFork;
+    if (f && f.noteUntil && gameTimer >= f.noteUntil) {
+        forkNote.textContent = '';
+        f.noteUntil = 0;
+    }
+    if (!f || f.result || f.z == null || gameState !== 'playing' || !isCleanRun() || megasThisRun !== f.megas) return;
+    // The back of the collision interval includes the current ball radius.
+    if (playerWorldZ >= f.z + (megaBallTimer > 0 ? 0.95 : 0.75)) {
+        f.result = { remaining: ballCount, gain: score + Math.floor(gameTimer) - f.points };
+    }
+}
+function renderFork(f) {
+    const actual = f.held + ' −' + f.cost + ' → ' + f.left + ' · ' + forkGauge(f.fired ? FEVER_CHARGE : f.after);
+    const other = L('Side', '옆칸', '隣', '旁格') + ' −' + f.alt + ' · ' + forkGauge(f.altCharge);
+    const result = f.result ? '<strong>' + L('Past next row ', '다음 줄 뒤 ', '次の列の後 ', '通過下一排後 ') +
+        f.result.remaining + L(' balls', '개', '個', ' 顆') + ' · +' + f.result.gain + L(' pts', '점', '点', ' 分') + '</strong>' : '';
+    return '<div class="rx-fork"><b>' + actual + '</b>  |  ' + other + result + '</div>';
 }
 
 function renderFatalRow({ index, costs, held }) {
@@ -5244,6 +5377,7 @@ function spawnPatternAt(z) {
                 : { gate: true };
             const gateBar = spawnBar(z, BAR_OVERHEAD, gateOpts);
             if (gateBar) gateBar.rowId = rowId;
+            linkForkRow(rowId);
             // 줄 뒤 여유 = 속도 비례(≈0.8초). 다음 줄까지 차선을 옮길 시간이 있어야 선택이 된다.
             extra += Math.max(6, velocity.z * 0.8);
             break;
@@ -5633,10 +5767,16 @@ function checkCollisions() {
                 const tier = affordTier(cube.hp, ballCount);   // 빼기 전 공 수 = 화면에 보이던 색
                 const feel = LOOP_FX && !reducedMotion() ? HIT_FEEL[tier] : HIT_FEEL_FLAT;
                 if (cube.rowId) passedRowId = cube.rowId;
+                const fork = paidFork(cube, tier);
                 settleFlyers();
                 ballCount -= cost;
                 addCombo(!(LOOP_FX && tier === 2));   // 주황은 오르는 다섯 음이 콤보음을 대신한다(같은 순간 같은 파형이라 뭉개진다)
                 chargeFever(FEVER_TIER_CHARGE[tier], cube, tier);
+                if (fork) {
+                    feverFork = { ...fork, left: ballCount, after: feverCharge, fired: feversThisRun > fork.fires };
+                    linkForkRow(fork.target);
+                    showForkNote();
+                }
                 cubesBrokenThisRun++;
                 const mult = comboMultiplier();
                 const gained = Math.round(cube.score * mult);
@@ -5905,6 +6045,9 @@ let reviveEpoch = 0, reviveBusy = false, gemSent = false;
 function showReviveScreen() {
     ++reviveEpoch;
     reviveBusy = gemSent = false;
+    const free = document.getElementById('revive-free');
+    free.disabled = false;
+    free.textContent = L('RESTART FREE', '무료로 다시 시작', '無料で最初から', '免費重新開始');
     document.getElementById('revive-no').disabled = false;
     document.getElementById('revive-ad').disabled = false;
     clearInterval(reviveShopWatch); reviveShopWatch = null;
@@ -5937,7 +6080,11 @@ function showReviveScreen() {
     touchAreaEl.style.display = 'none';
     pauseBtn.style.display = 'none';
     const rs = document.getElementById('revive-screen');
+    document.getElementById('revive-review').innerHTML =
+        (deathReason ? '<div class="rx-why">' + deathReason + '</div>' : '') +
+        (fatalRow ? renderFatalRow(fatalRow) : '');
     rs.style.display = 'flex';
+    rs.scrollTop = 0;
 
     reviveCountdown = 5;
     const numEl = document.getElementById('revive-count');
@@ -5995,6 +6142,7 @@ async function reviveVia(method) {
         const r = await SB.spendCurrency({ reason: 'revive' }, () => {
             if (!current()) return false;
             gemSent = true;
+            document.getElementById('revive-free').disabled = true;
             document.getElementById('revive-no').disabled = true;
             return true;
         }).catch(() => ({ ok: false }));
@@ -6011,6 +6159,8 @@ async function reviveVia(method) {
 
 function doRevive() {
     revivesUsed++;
+    feverFork = null;
+    retryFork = forkNote.textContent = '';
     fatalRow = null;
     deathReason = '';
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
@@ -6533,9 +6683,10 @@ let dragStartX = 0, dragStartY = 0, dragLastX = 0, dragLastY = 0;
 let swipeUsed = false;        // 이 제스처가 이미 목표 차선을 바꿨다(잠금)
 let flickSamples = [];        // [{x, y, t}] 최근 FLICK_WINDOW_MS
 let lastFlickAt = 0;
+let flickInDrag = false;
 function inputLive() { return gameState === 'playing' || gameState === 'tutorial'; }
 function dragBegin(x, y) {
-    dragActive = true; swipeUsed = false;
+    dragActive = true; swipeUsed = false; flickInDrag = false;
     dragStartX = dragLastX = x; dragStartY = dragLastY = y;
     flickSamples = [{ x, y, t: performance.now() }];
 }
@@ -6551,7 +6702,7 @@ function dragMove(x, y) {
     const o = flickSamples[0];
     const fdx = x - o.x, fdy = y - o.y;
     if (Math.abs(fdy) > FLICK_PX && Math.abs(fdy) > 1.5 * Math.abs(fdx) && now - lastFlickAt > 250) {
-        lastFlickAt = now;
+        lastFlickAt = now; flickInDrag = true;
         if (fdy < 0) handleSwipeUp(); else handleSwipeDown();
         flickSamples = [{ x, y, t: now }];
         reanchorDrag();                       // 플릭에 섞인 가로 흔들림이 차선을 옮기지 않게
@@ -6560,10 +6711,12 @@ function dragMove(x, y) {
     trySwipeCommit(x, y);
 }
 // dragMove(플릭 분기 뒤)와 떼기 직전에 호출.
-function trySwipeCommit(x, y) {
+function trySwipeCommit(x, y, released = false) {
     if (swipeUsed) return;
     const dx = x - dragStartX, dy = y - dragStartY;
-    if (Math.abs(dx) < SWIPE_PX() || Math.abs(dx) <= SWIPE_AXIS_RATIO * Math.abs(dy)) return;
+    // 떼는 순간에만 가로 우세 대각선을 구제한다. 세로 플릭 뒤에는 기존 문턱 유지.
+    const ratio = released && !flickInDrag ? 1.2 : SWIPE_AXIS_RATIO;
+    if (Math.abs(dx) < SWIPE_PX() || Math.abs(dx) <= ratio * Math.abs(dy)) return;
     const delta = dx > 0 ? -1 : 1;            // 화면 오른쪽 = lane−1
     const cur = steerTarget !== null ? steerTarget : nextLane;
     if (clampLane(cur + delta) === cur) { reanchorDrag(); return; }   // 끝 차선 바깥 — 잠금 미소비, 기준점만 따라감
@@ -6597,7 +6750,7 @@ document.addEventListener('touchmove', (e) => {
 function onTouchEnd(e) {
     const t = dragTouchId !== null ? trackedTouch(e.changedTouches) : null;
     if (!t) return;
-    if (dragActive && inputLive()) trySwipeCommit(t.clientX, t.clientY);
+    if (dragActive && inputLive()) trySwipeCommit(t.clientX, t.clientY, true);
     dragEnd();
 }
 // 취소(시스템 제스처 등)는 커밋 없이 해제만.
@@ -6620,7 +6773,7 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('mouseup', (e) => {
     if (!mouseDown || e.button !== 0) return;
-    if (dragActive && inputLive()) trySwipeCommit(e.clientX, e.clientY);
+    if (dragActive && inputLive()) trySwipeCommit(e.clientX, e.clientY, true);
     releaseSteeringGesture();
 });
 // pause·blur·사망·재시작 공통 해제(커밋 없음). 해제 뒤 그 손가락의 move/end 는 trackedTouch 불일치로 무시.
@@ -6793,11 +6946,16 @@ function showFirstRunHint() {
     _hintTimeout = setTimeout(hideFirstRunHint, 5000);
 }
 function hideFirstRunHint() {
+    const wasShown = tutorialOverlay.style.display === 'block';
     if (_hintTimeout) { clearTimeout(_hintTimeout); _hintTimeout = null; }
     if (tutorialOverlay && tutorialOverlay.style.display !== 'none') tutorialOverlay.style.display = 'none';
+    if (wasShown) showForkNote();
 }
 
 function startGame() {
+    retryFork = gameState === 'result' && isCleanRun() && feverFork ? forkPayment(feverFork) : '';
+    feverFork = null;
+    forkNote.textContent = '';
     gaugeGeo = coinGeo = null;
     initAudio();
     bgmStart();
@@ -6824,9 +6982,12 @@ function startGame() {
     updateUI();
     updateFollowingBalls();
     showFirstRunHint();
+    showForkNote();
 }
 
 function goHome() {
+    feverFork = null;
+    retryFork = forkNote.textContent = '';
     gameState = 'menu';
     clearLoopFx();
     bgmStop();
@@ -7072,6 +7233,7 @@ function renderResultExtra(finalScore, prevBest, isBest, rec) {
     let html = '';
     if (deathReason) html += '<div class="rx-why">' + deathReason + '</div>';
     if (fatalRow) html += renderFatalRow(fatalRow);
+    if (feverFork && isCleanRun()) html += renderFork(feverFork);
     if (prevBest > 0) {
         const pct = Math.max(0, Math.min(100, Math.round(finalScore / prevBest * 100)));
         html += isBest
@@ -7144,6 +7306,12 @@ document.getElementById('back-home').addEventListener('click', goHome);
 // Revive screen handlers
 document.getElementById('revive-ad').addEventListener('click', () => reviveVia('ad'));
 document.getElementById('revive-gem').addEventListener('click', () => reviveVia('gem'));
+document.getElementById('revive-free').addEventListener('click', event => {
+    event.stopPropagation();
+    if (gameState !== 'revive' || gemSent || document.getElementById('shop-modal').classList.contains('open')) return;
+    declineRevive();
+    if (gameState === 'result') startGame();
+});
 document.getElementById('revive-no').addEventListener('click', () => declineRevive());
 
 // Double-coins (rewarded ad) on result
@@ -7305,9 +7473,21 @@ function updateBars(dt) {
 // COIN UPDATE (spin + road curve + magnet attraction + pickup)
 // ============================================================
 const MAGNET_RANGE = 6.0;
+const dangerZ = new Float64Array(NUMBER_OF_LANES);
+function originalLane(item) {
+    return Math.round((item.originalPos.x - laneToX(0)) / LANE_WIDTH);
+}
 function updateCoins(dt) {
     const ballZ = playerWorldZ;
     const ballPos = mainBallGroup.position;
+    // 같은 차선 위험 뒤의 코인과 바로 앞 한 묶음은 길처럼 이어 보이지 않게 한다.
+    dangerZ.fill(Infinity);
+    for (const cube of cubes) {
+        if (!cube.active || cube.ghost || cube.wipeT > 0 || cube.originalPos.z < ballZ) continue;
+        if (cube.type !== IRON_CUBE_TYPE && cube.hp < ballCount) continue;
+        const lane = originalLane(cube);
+        dangerZ[lane] = Math.min(dangerZ[lane], cube.originalPos.z);
+    }
     for (const c of coinItems) {
         if (!c.active) continue;
         c.spin += dt * 6;
@@ -7315,7 +7495,10 @@ function updateCoins(dt) {
 
         const dz = c.originalPos.z - ballZ;
         // Magnet: once ahead and within range, fly the coin to the ball.
-        if (magnetActive && dz < MAGNET_RANGE && dz > -2) {
+        const attracted = magnetActive && dz < MAGNET_RANGE && dz > -2;
+        const muted = !attracted && dz >= 0 && c.originalPos.z + 7 >= dangerZ[originalLane(c)];
+        c.mesh.scale.setScalar(muted ? 0.52 : 1);
+        if (attracted) {
             c.mesh.position.x += (ballPos.x - c.mesh.position.x) * Math.min(1, dt * 10);
             c.mesh.position.y += (ballPos.y - c.mesh.position.y) * Math.min(1, dt * 10);
             c.mesh.position.z += (ballPos.z - c.mesh.position.z) * Math.min(1, dt * 8);
@@ -7974,6 +8157,7 @@ function update() {
 
         // Coins (spin / magnet / pickup)
         if (gameState === 'playing') updateCoins(dt);
+        finishForkRow();
 
         // Invulnerability + combo decay
         if (invulnTimer > 0) {
@@ -8091,6 +8275,7 @@ function update() {
 
     updateShards(dt);
     updateParticles(dt);
+    placeRoadMarks();
     drawBalls(tailBatch, followingBalls);
     drawBalls(flyerBatch, flyers);
     const warmDraw = shaderWarm !== null && attachShaderWarm();
