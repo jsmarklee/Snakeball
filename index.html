@@ -4805,6 +4805,17 @@ function renderFatalRow({ index, costs, held, afterFever: tagged }) {
         (tagged ? '<span class="exit-label">' + afterFever + ' · </span>' : '') +
         direction + L('BALLS: ', '공: ', 'ボール: ', '球數: ') + held + alt + '</div>';
 }
+function renderDeathReview() {
+    let why = deathReason;
+    const cost = fatalRow?.afterFever ? fatalRow.costs[fatalRow.index] : 0;
+    if (why && cost > 0) {
+        why = L('Cube ', '큐브 ', 'キューブ ', '方塊 ') + cost +
+            L(' · Need ', ' · 필요 ', ' · 必要 ', ' · 需要 ') + (cost + 1) +
+            L(' · Held ', ' · 보유 ', ' · 手持ち ', ' · 持有 ') + fatalRow.held;
+    }
+    return (why ? '<div class="rx-why">' + why + '</div>' : '') +
+        (fatalRow ? renderFatalRow(fatalRow) : '');
+}
 // 판이 끝날 때 한 번. isNew 는 "이전 기록이 있었고 그걸 넘었을 때"만 true — 첫 판은 전부 신기록이라 의미가 없다.
 function commitRecords() {
     const prev = Object.assign({}, records);
@@ -6287,9 +6298,7 @@ function showReviveScreen() {
     touchAreaEl.style.display = 'none';
     pauseBtn.style.display = 'none';
     const rs = document.getElementById('revive-screen');
-    document.getElementById('revive-review').innerHTML =
-        (deathReason ? '<div class="rx-why">' + deathReason + '</div>' : '') +
-        (fatalRow ? renderFatalRow(fatalRow) : '');
+    document.getElementById('revive-review').innerHTML = renderDeathReview();
     rs.style.display = 'flex';
     rs.scrollTop = 0;
 
@@ -7178,7 +7187,9 @@ function startGame() {
     resetExitCue();
     if (gameState === 'result' && isCleanRun() && fatalRow?.afterFever) {
         const cost = fatalRow.costs[fatalRow.index];
-        retryExit = cost < 0 ? L('IRON ×', '철 ×', '鉄 ×', '鐵 ×') : fatalRow.held + ' < ' + (cost + 1);
+        retryExit = cost < 0
+            ? L('Avoid iron', '철 피하기', '鉄を避ける', '避開鐵塊')
+            : L('Cube < balls', '큐브 < 공', 'キューブ < ボール', '方塊 < 球數');
     }
     resetForks(gameState === 'result' && isCleanRun());
     gaugeGeo = coinGeo = null;
@@ -7456,9 +7467,7 @@ function renderResultExtra(finalScore, prevBest, isBest, rec) {
     const bar = (cls, pct, left, right) =>
         '<div class="rx-row"><div class="rx-label"><span>' + left + '</span><span>' + right + '</span></div>' +
         '<div class="rx-bar ' + cls + '"><div style="width:' + pct + '%"></div></div></div>';
-    let html = '';
-    if (deathReason) html += '<div class="rx-why">' + deathReason + '</div>';
-    if (fatalRow) html += renderFatalRow(fatalRow);
+    let html = renderDeathReview();
     if (feverFork && isCleanRun()) html += renderFork(feverFork);
     if (prevBest > 0) {
         const pct = Math.max(0, Math.min(100, Math.round(finalScore / prevBest * 100)));
