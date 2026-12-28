@@ -218,6 +218,30 @@ html:lang(ja) .tab { padding-inline: 3px; }
     display: none; pointer-events: none;
 }
 #combo-display .mult { font-size: 18px; }
+@media (orientation: portrait) and (max-height: 660px) {
+    #main-menu { padding-top: calc(58px + env(safe-area-inset-top, 0px)); }
+    #main-menu h1 { margin-bottom: 4px; }
+    #main-menu .subtitle { margin-bottom: 16px; }
+    #home-actions { margin-top: 16px; gap: 8px; }
+    .home-btn { padding-block: 8px; }
+}
+@media (max-width: 390px) and (min-height: 521px) {
+    /* Leave room on the right for two-line notes even during the 1.4x combo pop. */
+    #combo-display { left: 34%; font-size: 20px; white-space: nowrap; }
+    #combo-display .mult { font-size: 14px; }
+}
+#air-track {
+    position: absolute; left: max(6px, env(safe-area-inset-left)); top: calc(142px + env(safe-area-inset-top, 0px));
+    width: min(98px, 25vw); border-radius: 9px; background: rgba(12,14,34,.88); pointer-events: none;
+}
+#air-track svg { display: block; width: 100%; }
+#air-track .phase path { display: none; }
+#air-track[data-state="ready"] .ground,
+#air-track[data-state="up"] .rise,
+#air-track[data-state="down"] .fall,
+#air-track[data-state$="dive"] .dive,
+#air-track[data-state^="bounce"] .ground,
+#air-track[data-state="bounce"] .hop { display: inline; }
 /* 피버 게이지: 다음 줄을 고르는 높이의 오른쪽 세로 칸. 충전 · 한 방 전 · 피버/메가 남은 시간을 모두 여기서 보여 준다 */
 #fever-gauge {
     position: absolute; top: 21%; right: max(8px, calc(50% - 230px));
@@ -228,6 +252,14 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .fg-name { color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-bottom: 2px; }
 .fg-sub { color: #ffd9a8; font-size: 14px; font-weight: 900; margin-bottom: 3px; min-height: 16px; box-sizing: border-box; }   /* 비어도 칸이 움직이지 않게 자리를 지킨다 */
 .fg-count { color: #ffd9a8; font-size: 12px; font-weight: 900; margin-top: 3px; }
+#exit-row i {
+    position: absolute; width: 9px; height: 24px; box-sizing: border-box;
+    border: 3px solid #ffac38; border-right: none; border-radius: 4px 0 0 4px;
+    filter: drop-shadow(0 1px 1px #100817) drop-shadow(0 -1px 1px #100817);
+    transform: translate(-100%, -50%);
+}
+#exit-row i + i { transform: translateY(-50%) rotate(180deg); }
+#fever-gauge[data-sub="exit"] .fg-sub, .rx-held .exit-label { color: #ffac38; }
 #fork-note:not(:empty) {
     position: absolute; bottom: calc(100% + 4px); right: 0;
     padding: 3px 5px; background: rgba(8,8,24,.86); border-radius: 4px;
@@ -631,6 +663,22 @@ html:lang(ja) .tab { padding-inline: 3px; }
         <div id="combo-display"></div>
         <div id="stage-banner"><div class="t"></div><div class="s"></div></div>
         <div id="fever-fx"></div>
+        <div id="air-track" hidden aria-hidden="true" data-state="idle">
+            <svg viewBox="0 0 98 32" fill="none" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M10 23H66 M10 20v6 M24 20v6 M38 20v6 M52 20v6 M66 20v6 M76 6v20" stroke="#969ab5" stroke-width="2"/>
+                <circle id="air-dot" cy="23" r="5" fill="white" stroke="#111329"/>
+                <path id="air-next" d="M0 4L5 9 0 14 -5 9Z" stroke="white" stroke-width="2"/>
+                <path id="air-queue" d="M-6 5H6L0 14Z" fill="#c1cafa"/>
+                <g class="phase" stroke="white" stroke-width="2.5">
+                    <path class="ground" d="M81 25H93"/>
+                    <path class="rise" d="M82 16L87 10 92 16"/>
+                    <path class="fall" d="M82 14L87 20 92 14"/>
+                    <path class="dive" d="M82 7L87 12 92 7 M82 14L87 19 92 14"/>
+                    <path class="hop" d="M82 19Q87 -2 92 19"/>
+                </g>
+            </svg>
+        </div>
+        <div id="exit-row" hidden aria-hidden="true"><i></i><i></i></div>
         <div id="fever-gauge" data-mode="charge"><div id="fork-note"></div><div class="fg-name">FEVER</div><div class="fg-sub"></div><div class="fg-cells"></div><div class="fg-count"></div></div>
         <div id="charge-pips"></div>
         <div id="best-chase"></div>
@@ -3969,8 +4017,38 @@ function projectMark(el, x, y, z, radius, aspect) {
     } else el.style.clipPath = '';
     el.style.display = 'block';
 }
+const airTrack = document.getElementById('air-track');
+const airDot = document.getElementById('air-dot');
+const airNext = document.getElementById('air-next');
+const airQueue = document.getElementById('air-queue');
+let diveActive = false; // Only an effective fast-fall sets this, until contact.
+function hideAirTrack() {
+    if (airTrack.hidden) return;
+    airTrack.hidden = true;
+    airTrack.dataset.state = 'idle';
+}
+// Camera looks along +Z, so increasing world X goes left on screen.
+function trackX(x) { return 10 + 14 * ((laneToX(NUMBER_OF_LANES - 1) - x) / LANE_WIDTH); }
+function updateAirTrack(live, x) {
+    const moving = currentLane !== nextLane && x !== laneToX(nextLane);
+    const queued = steerTarget !== null && steerTarget !== nextLane;
+    if (!live || (canJump && !moving && !queued)) return hideAirTrack();
+    let state = 'ready';
+    if (!canJump) {
+        if (!readyToBounceOnGround) state = diveActive ? 'bounce-dive' : 'bounce';
+        else state = diveActive ? 'dive' : velocity.y > 0 ? 'up' : 'down';
+    }
+    if (airTrack.dataset.state !== state) airTrack.dataset.state = state;
+    airDot.setAttribute('cx', trackX(x));
+    airNext.style.display = moving ? '' : 'none';
+    airQueue.style.display = queued ? '' : 'none';
+    if (moving) airNext.setAttribute('transform', `translate(${trackX(laneToX(nextLane))} 0)`);
+    if (queued) airQueue.setAttribute('transform', `translate(${trackX(laneToX(steerTarget))} 0)`);
+    if (airTrack.hidden) airTrack.hidden = false;
+}
 function placeRoadMarks() {
     const live = inputLive(), head = mainBallGroup.position;
+    updateAirTrack(live, head.x);
     if (live) {
         badgeView.copy(head).add(ballCountSprite.position).applyMatrix4(camera.matrixWorldInverse);
         badgePixelsPerUnit = -camera.projectionMatrix.elements[5] * viewH / (2 * badgeView.z);
@@ -4516,6 +4594,69 @@ let maxDistThisRun = 0;
 let deathReason = '';
 let fatalRow = null;
 
+// Only gauge fever carries a forecast. A pickup can extend the timer independently.
+const exitMarker = document.getElementById('exit-row');
+const exitPoint = new THREE.Vector3();
+const afterFever = L('After fever', '피버 직후', 'フィーバー後', '狂熱後');
+let exitRow = null, retryExit = '';
+function resetExitCue() {
+    exitRow = null;
+    exitMarker.hidden = true;
+    if (retryExit) forkNote.textContent = '';
+    retryExit = '';
+}
+function placeExitCue() {
+    const row = exitRow;
+    if (!row || megaBallTimer > 1) return;
+    if (gameState !== 'playing' || gameTimer > row.until) {
+        exitMarker.hidden = true;
+        return;
+    }
+    if (!row.id) {
+        if (megaBallTimer <= 0) return;
+        const end = playerWorldZ + velocity.z * megaBallTimer;
+        const band = 0.95 + velocity.z * 0.05; // Mega contact radius plus a full capped frame.
+        let first = null;
+        for (const c of cubes) {
+            if (!c.active || !c.rowId || c.rowId === passedRowId || c.ghost || c.wipeT > 0) continue;
+            if (c.originalPos.z < end - band) continue;
+            if (!first || c.originalPos.z < first.originalPos.z) first = c;
+        }
+        if (!first) return;
+        const gap = first.originalPos.z - end;
+        // Never promote a later row if the nearest one straddles expiry.
+        if (gap <= band || gap > preMegaBallSpeed + 0.75) { exitRow = null; return; }
+        row.id = first.rowId;
+        row.z = first.originalPos.z;
+    }
+    if (passedRowId === row.id || playerWorldZ >= row.z + 0.75) {
+        exitRow = null;
+        exitMarker.hidden = true;
+        return;
+    }
+    const bend = getCurveBend(row.z - playerWorldZ);
+    let visible = false;
+    for (let i = 0; i < 2; i++) {
+        exitPoint.set((i ? -1 : 1) * ROAD_WIDTH / 2 + curveX * bend, 0.65 + curveY * bend, row.z - 0.4).project(camera);
+        const edge = exitMarker.children[i];
+        const inside = Math.abs(exitPoint.x) < 1 && Math.abs(exitPoint.y) < 1 && Math.abs(exitPoint.z) < 1;
+        edge.hidden = !inside;
+        if (!inside) continue;
+        visible = true;
+        edge.style.left = (1 + exitPoint.x) * 50 + '%';
+        edge.style.top = (1 - exitPoint.y) * 50 + '%';
+    }
+    exitMarker.hidden = !visible;
+    if (visible && megaBallTimer > 0) row.warned = true;
+}
+function fatalSnapshot(hit) {
+    const row = snapshotFatalRow(hit);
+    if (row && exitRow?.warned && hit.rowId === exitRow.id && megaBallTimer <= 0 && gameTimer <= exitRow.until) {
+        row.afterFever = true;
+    }
+    return row;
+}
+
 function snapshotFatalRow(hit) {
     if (!(hit.rowId > 0) || hit.ghost || hit.wipeT > 0) return null;
     // Camera faces +Z. Higher world X appears on the LEFT of the screen.
@@ -4529,11 +4670,36 @@ function snapshotFatalRow(hit) {
     return { index, costs, held: ballCount };
 }
 
-// One paid choice per run. Copy numbers only: pooled cubes may already belong to another row at death.
+// Keep the first payment for the recap. Later choices may overlap while the next row
+// is still in contact. Never keep pooled cube references.
 let feverFork = null, retryFork = '';
 const forkNote = document.getElementById('fork-note');
+const pendingForks = [];
+const switchesLabel = L('Switches', '전환', '切替', '切換');
+let lastForkFired = null, mixCount = 0, mixNoteUntil = 0, retryMixCount = null;
+let mixBest = null;
+try {
+    const raw = localStorage.getItem('sb_mix_best');
+    if (/^(0|[1-9]\d*)$/.test(raw) && Number.isSafeInteger(Number(raw))) mixBest = Number(raw);
+} catch (e) { /* storage unavailable */ }
+function recordMixBest() {
+    if (!isCleanRun() || lastForkFired === null || (mixBest !== null && mixCount <= mixBest)) return;
+    mixBest = mixCount;
+    try { localStorage.setItem('sb_mix_best', String(mixBest)); } catch (e) { /* session only */ }
+}
+function resetForks(retrying = false) {
+    retryFork = retrying && feverFork ? forkPayment(feverFork) : '';
+    retryMixCount = retrying && lastForkFired !== null ? mixCount : null;
+    pendingForks.length = 0;
+    feverFork = lastForkFired = null;
+    mixCount = mixNoteUntil = 0;
+    forkNote.textContent = '';
+}
+function forkMethod(fired) {
+    return fired ? L('FEVER', '피버', 'フィーバー', '狂熱') : L('SAVE', '공 보존', '温存', '留球');
+}
 function paidFork(cube, tier) {
-    if (feverFork || !cube.rowId || cube.hp <= 0 || feverCharge < 7 || feverCharge > 10 || !isCleanRun()) return null;
+    if (!cube.rowId || cube.hp <= 0 || feverCharge < 7 || feverCharge > 10 || !isCleanRun()) return null;
     const row = snapshotFatalRow(cube);
     if (!row) return null;
     const { held, costs, index } = row;
@@ -4549,9 +4715,10 @@ function paidFork(cube, tier) {
     return null;
 }
 function linkForkRow(id) {
-    if (feverFork && feverFork.target === id) {
+    for (const f of pendingForks) {
+        if (f.target !== id || f.z != null) continue;
         const next = cubes.find(c => c.active && c.rowId === id);
-        if (next) feverFork.z = next.originalPos.z;
+        if (next) f.z = next.originalPos.z;
     }
 }
 function forkGauge(charge) {
@@ -4561,21 +4728,54 @@ function forkPayment(f) {
     return '−' + f.cost + ' · ' + forkGauge(f.fired ? FEVER_CHARGE : f.after);
 }
 function showForkNote() {
-    if (!retryFork || gameState !== 'playing' || !isCleanRun() || tutorialOverlay.style.display !== 'none') return;
+    if (gameState !== 'playing' || !isCleanRun() || tutorialOverlay.style.display !== 'none') return;
+    if (retryExit) {
+        forkNote.textContent = afterFever;
+        forkNote.append(document.createElement('br'), retryExit);
+        return;
+    }
+    if (mixNoteUntil > gameTimer) {
+        forkNote.textContent = forkMethod(lastForkFired) + ' ✓';
+        forkNote.append(document.createElement('br'), switchesLabel + ' ' + mixCount);
+        return;
+    }
+    if (!retryFork) return;
     forkNote.textContent = feverFork ? L('THIS RUN', '이번 판', '今回', '本次') : L('LAST RUN', '지난 판', '前回', '上次');
+    if (!feverFork && retryMixCount !== null) forkNote.append(' ↔ ' + retryMixCount);
     forkNote.append(document.createElement('br'), feverFork ? forkPayment(feverFork) : retryFork);
     if (feverFork) feverFork.noteUntil = gameTimer + 2.5;
 }
 function finishForkRow() {
-    const f = feverFork;
-    if (f && f.noteUntil && gameTimer >= f.noteUntil) {
-        forkNote.textContent = '';
-        f.noteUntil = 0;
+    if (retryExit && gameTimer >= 2) {
+        retryExit = forkNote.textContent = '';
+        showForkNote();
     }
-    if (!f || f.result || f.z == null || gameState !== 'playing' || !isCleanRun() || megasThisRun !== f.megas) return;
-    // The back of the collision interval includes the current ball radius.
-    if (playerWorldZ >= f.z + (megaBallTimer > 0 ? 0.95 : 0.75)) {
+    if (mixNoteUntil && gameTimer >= mixNoteUntil) {
+        mixNoteUntil = 0;
+        if (!retryExit) forkNote.textContent = '';
+    }
+    if (feverFork?.noteUntil && gameTimer >= feverFork.noteUntil) {
+        feverFork.noteUntil = 0;
+        if (!mixNoteUntil && !retryExit) forkNote.textContent = '';
+    }
+    if (!pendingForks.length || gameState !== 'playing' || !isCleanRun()) return;
+    for (let i = 0; i < pendingForks.length;) {
+        const f = pendingForks[i];
+        if (megasThisRun !== f.megas) {
+            pendingForks.splice(i, 1);
+            continue;
+        }
+        // The back of the collision interval includes the current ball radius.
+        if (f.z == null || playerWorldZ < f.z + (megaBallTimer > 0 ? 0.95 : 0.75)) {
+            i++;
+            continue;
+        }
+        pendingForks.splice(i, 1);
         f.result = { remaining: ballCount, gain: score + Math.floor(gameTimer) - f.points };
+        if (lastForkFired !== null && lastForkFired !== f.fired) mixCount++;
+        lastForkFired = f.fired;
+        mixNoteUntil = gameTimer + 2.5;
+        showForkNote();
     }
 }
 function renderFork(f) {
@@ -4583,10 +4783,12 @@ function renderFork(f) {
     const other = L('Side', '옆칸', '隣', '旁格') + ' −' + f.alt + ' · ' + forkGauge(f.altCharge);
     const result = f.result ? '<strong>' + L('Past next row ', '다음 줄 뒤 ', '次の列の後 ', '通過下一排後 ') +
         f.result.remaining + L(' balls', '개', '個', ' 顆') + ' · +' + f.result.gain + L(' pts', '점', '点', ' 分') + '</strong>' : '';
-    return '<div class="rx-fork"><b>' + actual + '</b>  |  ' + other + result + '</div>';
+    const mix = lastForkFired === null ? '' : '<div>' + forkMethod(false) + ' ↔ ' + forkMethod(true) +
+        ' · ' + switchesLabel + ' ' + mixCount + ' · ' + L('Best ', '최고 ', '最高 ', '最高 ') + mixBest + '</div>';
+    return '<div class="rx-fork"><b>' + actual + '</b>  |  ' + other + result + mix + '</div>';
 }
 
-function renderFatalRow({ index, costs, held }) {
+function renderFatalRow({ index, costs, held, afterFever: tagged }) {
     let escape = -1;
     for (const i of [index - 1, index + 1]) {
         if (costs[i] > 0 && costs[i] < held && (escape < 0 || costs[i] < costs[escape])) escape = i;
@@ -4600,6 +4802,7 @@ function renderFatalRow({ index, costs, held }) {
     const direction = escape < 0 ? '' : '<b>' + (escape < index ? '←' : '→') + '</b> ';
     const alt = escape < 0 ? '' : '<b> −' + costs[escape] + ' = ' + (held - costs[escape]) + '</b>';
     return '<div class="rx-lanes">' + cells.join('') + '</div><div class="rx-held">' +
+        (tagged ? '<span class="exit-label">' + afterFever + ' · </span>' : '') +
         direction + L('BALLS: ', '공: ', 'ボール: ', '球數: ') + held + alt + '</div>';
 }
 // 판이 끝날 때 한 번. isNew 는 "이전 기록이 있었고 그걸 넘었을 때"만 true — 첫 판은 전부 신기록이라 의미가 없다.
@@ -5749,7 +5952,7 @@ function checkCollisions() {
                     continue;
                 }
                 deathReason = L("Iron cubes can't be smashed — steer around them", '철 큐브는 부술 수 없어요. 옆으로 피하세요', '鉄のキューブは壊せません。横によけよう', '鐵方塊撞不碎，請從旁邊繞過');
-                fatalRow = snapshotFatalRow(cube);
+                fatalRow = fatalSnapshot(cube);
                 playSound('ironCube');
                 cameraShake = 0.5;
                 // 나머지 세 사망 지점(레이저·바 침식·큐브 과충돌)은 전부 파티클을 뿌리는데
@@ -5773,9 +5976,13 @@ function checkCollisions() {
                 addCombo(!(LOOP_FX && tier === 2));   // 주황은 오르는 다섯 음이 콤보음을 대신한다(같은 순간 같은 파형이라 뭉개진다)
                 chargeFever(FEVER_TIER_CHARGE[tier], cube, tier);
                 if (fork) {
-                    feverFork = { ...fork, left: ballCount, after: feverCharge, fired: feversThisRun > fork.fires };
+                    const payment = { ...fork, left: ballCount, after: feverCharge, fired: feversThisRun > fork.fires };
+                    pendingForks.push(payment);
                     linkForkRow(fork.target);
-                    showForkNote();
+                    if (!feverFork) {
+                        feverFork = payment;
+                        showForkNote();
+                    }
                 }
                 cubesBrokenThisRun++;
                 const mult = comboMultiplier();
@@ -5799,7 +6006,7 @@ function checkCollisions() {
                 // Not enough balls - bounce back, offer revive / game over
                 // (원인 문구는 hp·공 수를 깎기 **전에** 잡는다)
                 deathReason = L('That cube needed ', '이 큐브에 필요한 공 ', '必要なボールは', '撞碎這塊需要 ') + (cube.hp + 1) + L(' balls — you had ', '개 · 보유 ', '個・手持ちは', ' 顆球，你有 ') + ballCount + L('', '개', '個', ' 顆');
-                fatalRow = snapshotFatalRow(cube);
+                fatalRow = fatalSnapshot(cube);
                 cube.hp -= ballCount;
                 ballCount = 0;
                 updateCubeText(cube);
@@ -6158,9 +6365,9 @@ async function reviveVia(method) {
 }
 
 function doRevive() {
+    resetExitCue();
     revivesUsed++;
-    feverFork = null;
-    retryFork = forkNote.textContent = '';
+    resetForks();
     fatalRow = null;
     deathReason = '';
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
@@ -6222,7 +6429,9 @@ function declineRevive() {
     finalizeGameOver();
 }
 
-function activateMegaBall() {
+function activateMegaBall(fromGauge = false) {
+    resetExitCue();
+    if (fromGauge) exitRow = { until: Infinity };
     if (megaBallTimer <= 0) {
         feverMaxShown = false;
         preMegaBallSpeed = velocity.z;
@@ -6525,6 +6734,8 @@ function showRowGain() {
 }
 
 function clearLoopFx() {
+    diveActive = false;
+    hideAirTrack();
     for (const f of flyers) { f.active = false; f.mesh.visible = false; }
     flyersInFlight = growPending = 0;
     for (const p of pips) { p.active = false; p.el.style.display = 'none'; }
@@ -6651,7 +6862,10 @@ const DIVE_SPEED = 18;
 function fastFall() {
     hideFirstRunHint();
     if (canJump) return;                                        // already grounded
-    if (velocity.y > -DIVE_SPEED) velocity.y = -DIVE_SPEED;     // never slow an existing faster drop
+    if (velocity.y > -DIVE_SPEED) { // never slow an existing faster drop
+        velocity.y = -DIVE_SPEED;
+        diveActive = true;
+    }
     playSound('move');
 }
 
@@ -6798,6 +7012,7 @@ const pauseScreen = document.getElementById('pause-screen');
 function pauseGame() {
     if (gameState !== 'playing') return;
     gameState = 'paused';
+    hideAirTrack();
     releaseSteeringGesture();
     pauseBtn.style.display = 'none';
     pauseScreen.style.display = 'flex';
@@ -6923,6 +7138,13 @@ function updateBestScoreDisplay() {
     } else {
         el.textContent = '';
     }
+    if (mixBest !== null) {
+        const row = document.createElement('span');
+        row.className = 'clean-best';
+        row.textContent = forkMethod(false) + ' ↔ ' + forkMethod(true) + ' · ' +
+            L('Best switches ', '최다 전환 ', '最多切替 ', '最多切換 ') + mixBest;
+        el.append(row);
+    }
 }
 
 // First-run control hint — a lightweight, NON-blocking banner shown once on the very
@@ -6953,9 +7175,12 @@ function hideFirstRunHint() {
 }
 
 function startGame() {
-    retryFork = gameState === 'result' && isCleanRun() && feverFork ? forkPayment(feverFork) : '';
-    feverFork = null;
-    forkNote.textContent = '';
+    resetExitCue();
+    if (gameState === 'result' && isCleanRun() && fatalRow?.afterFever) {
+        const cost = fatalRow.costs[fatalRow.index];
+        retryExit = cost < 0 ? L('IRON ×', '철 ×', '鉄 ×', '鐵 ×') : fatalRow.held + ' < ' + (cost + 1);
+    }
+    resetForks(gameState === 'result' && isCleanRun());
     gaugeGeo = coinGeo = null;
     initAudio();
     bgmStart();
@@ -6986,8 +7211,8 @@ function startGame() {
 }
 
 function goHome() {
-    feverFork = null;
-    retryFork = forkNote.textContent = '';
+    resetExitCue();
+    resetForks();
     gameState = 'menu';
     clearLoopFx();
     bgmStop();
@@ -7153,6 +7378,7 @@ function finalizeGameOver() {
     }
     document.getElementById('best-score-result').textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
     recordCleanBest(finalScore);
+    recordMixBest();
     appendCleanBest(document.getElementById('best-score-result'), true);
 
     // ---- Coin reward: collected coins + score bonus ----
@@ -7660,6 +7886,7 @@ function updateFeverHUD() {
     const warn = mega && megaBallTimer <= 1 && (reducedMotion() || Math.floor(megaBallTimer * 6) % 2 === 0);   // 동작 줄이기면 깜빡이지 않고 경고색 고정
     // 보조 글은 한 줄: 방금 찬 양 > 곧 끝남 > 지급 비활성 > 상한 > 칸 파괴 보상 / 한 방 전 지시
     const [subKind, sub] = chargeNote.t > 0 ? ['plus', chargeNote.text]
+        : mega && megaBallTimer <= 1 && !exitMarker.hidden ? ['exit', L('[ ENDING! ]', '[ 곧 종료! ]', '[ 終了間近！ ]', '[ 即將結束！ ]')]
         : mega && megaBallTimer <= 1 ? ['end', L('ENDING!', '곧 종료!', '終了間近！', '即將結束！')]
         : mega ? ['', FEVER_BALLS_PER_CUBE <= 0 ? L('SMASH!', '부숴요!', '壊せ！', '撞碎！') : ballCount >= FEVER_BALL_CAP ? L('BALLS FULL', '공 가득', 'ボール満タン', '球數已滿') : L('CUBES → BALLS', '큐브 → 공', 'キューブ→球', '方塊 → 球')]
         : mode === 'ready' ? ['ready', READY_TEXT[need]]
@@ -7709,7 +7936,7 @@ function chargeFever(n, cube, tier) {
         feverCharge = 0;
         feverMegaActive = true;
         feversThisRun++;
-        activateMegaBall();
+        activateMegaBall(true);
         showBanner(L('FEVER!', '피버!', 'フィーバー！', '狂熱！'), FEVER_BALLS_PER_CUBE <= 0 ? L('SMASH EVERYTHING', '모두 부수세요', '全部壊そう', '通通撞碎') : ballCount >= FEVER_BALL_CAP ? L('FULL · FREE SMASH', '공 가득 · 소모 없이 파괴', '満タン・消費なしで破壊', '球數已滿・撞碎不耗球') : L('+', '큐브마다 공 +', 'キューブごとにボール＋', '每撞碎一塊 +') + FEVER_BALLS_PER_CUBE + L(' BALLS PER CUBE', '', '', ' 顆球'), '#ff3df0');
         if (!LOOP_FX) playSound('getMega');
         else {
@@ -8062,6 +8289,7 @@ function update() {
 
             if (megaBallTimer <= 0) {
                 megaBallMesh.visible = false;
+                if (exitRow) exitRow.until = gameTimer + 1;
                 velocity.z = preMegaBallSpeed;
                 feverMegaActive = false;
                 if (LOOP_FX) playNotes([523, 392, 262], 0.07, 'triangle', 0.05);
@@ -8244,6 +8472,7 @@ function update() {
         camera.lookAt(mainBallGroup.position.x * 0.3, 0.5, playerWorldZ + 12);
         skyMesh.position.copy(camera.position);
         camera.updateMatrixWorld();
+        placeExitCue();
         placeBallCount();
         placeWorldPopups();
         placeCoinFlies();
@@ -8323,6 +8552,7 @@ function moveBall(dt, tutorialMode) {
             if (ballY <= BALL_GROUND_Y) {
                 ballY = BALL_GROUND_Y;
                 canJump = true;
+                diveActive = false;
                 didJumpDuringCollision = false;
             }
         } else if (!lastCube || didJumpDuringCollision) {
@@ -8331,6 +8561,7 @@ function moveBall(dt, tutorialMode) {
             if (ballY <= BALL_GROUND_Y) {
                 ballY = BALL_GROUND_Y;
                 readyToBounceOnGround = false;
+                diveActive = false;
                 velocity.y = BOUNCE_SPEED;
             }
         }
