@@ -50,21 +50,50 @@ class StoreKitManager: ObservableObject {
         return p
     }
 
-    /// Purchase + verify locally, but do NOT finish — hold the transaction until
-    /// `finishTransaction(id:)` is called after the server grant succeeds.
-    /// Returns the verified transaction on success, nil on cancel/pending.
-    func purchase(_ product: Product) async throws -> Transaction? {
-        let result = try await product.purchase()
+    enum PurchaseOutcome {
+        case verified(Transaction)
+        case cancelled, pending, busy, unverified, unknown
+    }
+
+    // Protect the store sheet even across a WebView reload or JS timeout.
+    private var purchasing = false
+
+    func purchase(productId: String) async throws -> PurchaseOutcome {
+        guard !purchasing else { return .busy }
+        purchasing = true
+        defer { purchasing = false }
+        let product = try await product(for: productId)
+        let result: Product.PurchaseResult
+        do { result = try await product.purchase() }
+        catch { return .unknown }
         switch result {
         case .success(let verification):
-            let transaction = try checkVerified(verification)
+            guard case .verified(let transaction) = verification else { return .unverified }
+            guard transaction.revocationDate == nil else { return .unverified }
+            guard transaction.productID == productId else {
+                redeliver(transaction)
+                return .unknown
+            }
             pendingTransactions[String(transaction.id)] = transaction
-            return transaction
-        case .userCancelled, .pending:
-            return nil
-        @unknown default:
-            return nil
+            return .verified(transaction)
+        case .userCancelled: return .cancelled
+        case .pending: return .pending
+        @unknown default: return .unknown
         }
+    }
+
+    // JS can become ready after the launch listener fired. Replay verified,
+    // unfinished purchases only; server acknowledgement still gates finish.
+    func recoverPurchases() async {
+        for await result in Transaction.unfinished {
+            if let t = try? checkVerified(result) { redeliver(t) }
+        }
+    }
+
+    private func redeliver(_ t: Transaction) {
+        guard t.revocationDate == nil, productIds.contains(t.productID) else { return }
+        pendingTransactions[String(t.id)] = t
+        onDeferredTransaction?(String(t.id), t.productID)
     }
 
     /// Finish a held transaction once the web layer confirms the server granted
@@ -104,10 +133,7 @@ class StoreKitManager: ObservableObject {
         Task.detached {
             for await result in Transaction.updates {
                 if let t = try? self.checkVerified(result) {
-                    await MainActor.run {
-                        self.pendingTransactions[String(t.id)] = t
-                        self.onDeferredTransaction?(String(t.id), t.productID)
-                    }
+                    await self.redeliver(t)
                 }
             }
         }

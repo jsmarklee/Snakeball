@@ -164,6 +164,14 @@ if (!pkg.scripts?.['check:economy'])
     'utf8',
   );
   if (/const ADS_ENABLED = false;/.test(html)) {
+    for (const file of ['project.yml', 'Snakeball.xcodeproj/project.pbxproj', 'Snakeball/Info.plist']) {
+      const config = readFileSync(new URL('../Mobile/iOS/' + file, import.meta.url), 'utf8');
+      if (/GoogleMobileAds|google-mobile-ads|UserMessagingPlatform|GADApplicationIdentifier|SKAdNetworkItems/i.test(config))
+        fails.push('[5] iOS 광고 없는 빌드에 광고 설정이 포함됨 ' + file);
+    }
+    if (!iosWebView.includes('ucc.add(weakDelegate, name: "adHandler")') ||
+        !/guard nativeAdsEnabled else \{[^]*?triggerRewardCallback\(success: false\)[^]*?triggerInterstitialClosed\(\)[^]*?return/.test(iosWebView))
+      fails.push('[5] iOS 구버전 광고 요청 종료 콜백 누락');
     if (!/let nativeAdsEnabled = false/.test(iosApp) || !/if nativeAdsEnabled \{/.test(iosApp))
       fails.push('[5] 웹 광고는 OFF인데 iOS MobileAds 초기화 가드가 없다');
     if (!/guard nativeAdsEnabled else \{/.test(iosWebView))

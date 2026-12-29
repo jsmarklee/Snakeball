@@ -1,10 +1,9 @@
 # Snakeball — Android app
 
-A Kotlin + WebView wrapper that hosts the Snakeball web game and bridges it to
-native **haptics**, **AdMob** (rewarded), **Google Play Billing** (consumable IAP),
-and a stable **device id**. Single `MainActivity` — no Compose, no Firebase, no
-Play Games. Loads the hosted web build, so deploying the web game updates the app
-without a Play Store review.
+A Kotlin WebView loads the hosted Balldozer game. It supports haptics, Play
+Billing consumables and an app-specific recovery credential. Firebase runs in
+the web game. Play Games sign-in is skipped while its ID is a placeholder.
+Rewarded ads are disabled. Keep the reviewed web version stable during review.
 
 ## Layout
 ```
@@ -21,7 +20,7 @@ Mobile/Android/
       java/studio/hodgepodge/snakeball/
         MainActivity.kt                # WebView + AndroidBridge + rewarded ad flow
         BillingManager.kt              # Play Billing wrapper (consumables only)
-      res/                             # icons, strings (app_name=Snakeball), dark theme, ad-services xml
+      res/                             # icons, strings (app_name=Balldozer), dark theme, ad-services xml
 ```
 
 ## Open & build
@@ -32,7 +31,7 @@ cd Mobile/Android
 ./gradlew assembleDebug                 # APK → app/build/outputs/apk/debug/
 # Uploadable release bundle (fails closed unless keystore.properties exists):
 ./gradlew bundleRelease                 # AAB → app/build/outputs/bundle/release/
-# R8/release validation only; this output is debug-signed and must not be uploaded:
+# R8/release validation only; in a copy without keystore.properties this uses debug signing. Never upload this validation build.
 ./gradlew bundleRelease -PallowDebugReleaseSigning=true
 ```
 Requires a local Android SDK (set `sdk.dir` in `local.properties`, or open in
@@ -47,29 +46,26 @@ replies via `window.__bridgeCallbacks(name, data)` on the UI thread.
 |---|---|---|
 | `AndroidBridge.vibrate` | `{type, pattern}` (type ∈ light/medium/heavy/success/error) | — |
 | `AndroidBridge.showRewardedAd` | `{customData}` | `__bridgeCallbacks('adReward', {success, type:'reward', amount:1})` / `{success:false}` |
-| `AndroidBridge.purchase` | `{productId}` | `__bridgeCallbacks('iapPurchase', {success})` |
+| `AndroidBridge.purchase` | `{productId, requestId}` | `iapPurchase` with product ID, request ID, success and purchase token or error |
+| `AndroidBridge.recoverPurchases` | `{}` | Unconsumed purchases return via `iapDeferredTransaction`, separate from the active request |
+| `AndroidBridge.finishTransaction` | `{purchaseToken, productId}` | Consume only after server confirmation |
 | `AndroidBridge.getRecoveryCredential` | — | `__bridgeCallbacks('recoveryCredential', {credential, kind, credentialVersion})` (random Auto Backup secret) |
 
 `showInterstitial` and `restorePurchases` are intentionally **not** implemented —
 the Snakeball web layer no longer calls them.
 
 ## Before shipping to Google Play — pre-launch checklist
-1. **Deploy the web game** so the WebView has something to load. The app points at
-   `https://snakeball-game.web.app` (`MainActivity.loadUrl`). From the repo root run
-   `npm run deploy:web`. If your hosting domain differs, update the URL in
-   `MainActivity.kt`.
-2. **AdMob real IDs** (currently Google TEST ids, marked with `// TODO: replace with
-   real AdMob ids before release`):
-   - App id → `app/build.gradle.kts` release `manifestPlaceholders["admobAppId"]`
-   - Rewarded unit id → `MainActivity.loadRewardedAd()` `realAdUnitId`
+1. Follow the [release checks](../../docs/PRELAUNCH-RUNBOOK.md#ready29).
+   Verify the exact candidate served by https://snakeball-game.web.app/ in the
+   signed WebView. Publishing Hosting and rules requires separate authorization.
+2. Leave ads disabled. Missing inventory must never delay a free retry.
 3. **Google Play Console IAP**: create these **consumable** products; ids must match
    exactly (also in `BillingManager.PRODUCT_IDS` and the web `STORE`):
    `coins.5000`, `coins.30000`, `gems.small`, `gems.big`.
-4. **Signing**: create an upload keystore (`keytool -genkey ...`), then
-   `cp keystore.properties.example keystore.properties` and fill in the 4 values.
-   `keystore.properties` and `*.jks` are gitignored — back them up separately.
-5. **App icon**: replace the placeholder adaptive icon under
-   `res/mipmap-*/ic_launcher*` and `res/drawable/ic_launcher_background.xml`.
+4. **Signing**. Check the registered upload certificate in Play Console first.
+   Use the existing approved key via the ignored `keystore.properties`.
+   Never create or replace a key merely because this checkout lacks that file.
+5. Verify the adaptive launcher icon and four localized store listings.
 6. **Package name** is `studio.hodgepodge.snakeball` (applicationId) — must match the
    Play Console app and the AdMob/IAP product setup.
 7. **Server-side purchase verification: already shipped — do not "add" it.**

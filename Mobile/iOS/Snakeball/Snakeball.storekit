@@ -11,6 +11,21 @@
           "description": "5,000 coins",
           "displayName": "Pouch of Coins",
           "locale": "en_US"
+        },
+        {
+          "description": "코인 5,000개",
+          "displayName": "코인 주머니",
+          "locale": "ko_KR"
+        },
+        {
+          "description": "コイン5,000枚",
+          "displayName": "コインの袋",
+          "locale": "ja_JP"
+        },
+        {
+          "description": "5,000 枚金幣",
+          "displayName": "金幣袋",
+          "locale": "zh_TW"
         }
       ],
       "productID": "coins.5000",
@@ -20,12 +35,27 @@
     {
       "displayPrice": "4.99",
       "familyShareable": false,
-      "internalID": "1000000001",
+      "internalID": "1000000002",
       "localizations": [
         {
           "description": "30,000 coins",
           "displayName": "Chest of Coins",
           "locale": "en_US"
+        },
+        {
+          "description": "코인 30,000개",
+          "displayName": "코인 상자",
+          "locale": "ko_KR"
+        },
+        {
+          "description": "コイン30,000枚",
+          "displayName": "コインの宝箱",
+          "locale": "ja_JP"
+        },
+        {
+          "description": "30,000 枚金幣",
+          "displayName": "金幣寶箱",
+          "locale": "zh_TW"
         }
       ],
       "productID": "coins.30000",
@@ -35,12 +65,27 @@
     {
       "displayPrice": "2.99",
       "familyShareable": false,
-      "internalID": "1000000001",
+      "internalID": "1000000003",
       "localizations": [
         {
           "description": "50 gems",
           "displayName": "Handful of Gems",
           "locale": "en_US"
+        },
+        {
+          "description": "젬 50개",
+          "displayName": "젬 한 줌",
+          "locale": "ko_KR"
+        },
+        {
+          "description": "ジェム50個",
+          "displayName": "ひと握りのジェム",
+          "locale": "ja_JP"
+        },
+        {
+          "description": "50 顆寶石",
+          "displayName": "一把寶石",
+          "locale": "zh_TW"
         }
       ],
       "productID": "gems.small",
@@ -50,12 +95,27 @@
     {
       "displayPrice": "9.99",
       "familyShareable": false,
-      "internalID": "1000000001",
+      "internalID": "1000000004",
       "localizations": [
         {
           "description": "200 gems",
           "displayName": "Bag of Gems",
           "locale": "en_US"
+        },
+        {
+          "description": "젬 200개",
+          "displayName": "젬 주머니",
+          "locale": "ko_KR"
+        },
+        {
+          "description": "ジェム200個",
+          "displayName": "ジェムの袋",
+          "locale": "ja_JP"
+        },
+        {
+          "description": "200 顆寶石",
+          "displayName": "寶石袋",
+          "locale": "zh_TW"
         }
       ],
       "productID": "gems.big",

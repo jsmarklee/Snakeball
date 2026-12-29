@@ -5,11 +5,6 @@ options:
     iOS: "16.0"
   createIntermediateGroups: true
 
-packages:
-  GoogleMobileAds:
-    url: https://github.com/googleads/swift-package-manager-google-mobile-ads.git
-    from: "13.1.0"
-
 targets:
   Snakeball:
     type: application
@@ -19,9 +14,6 @@ targets:
         excludes:
           - "Snakeball.storekit"   # dev StoreKit config; attach via the scheme, not bundled
           - "Snakeball.entitlements"   # referenced via CODE_SIGN_ENTITLEMENTS, not a source
-    dependencies:
-      - package: GoogleMobileAds
-        product: GoogleMobileAds
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: studio.hodgepodge.snakeball

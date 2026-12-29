@@ -81,16 +81,14 @@ class MainActivity : ComponentActivity() {
         // money and lose the reward if the grant failed (cold-start/network/kill).
         billingManager = BillingManager(
             this,
-            onPurchaseResult = { success, purchaseToken, productId, _ ->
-                val json = if (success) {
-                    JSONObject().apply {
-                        put("success", true)
-                        put("purchaseToken", purchaseToken ?: "")
-                        put("productId", productId ?: "")
-                    }.toString()
-                } else {
-                    "{ \"success\": false }"
-                }
+            onPurchaseResult = { productId, requestId, purchaseToken, error ->
+                val json = JSONObject().apply {
+                    put("success", purchaseToken != null)
+                    put("purchaseToken", purchaseToken)
+                    put("productId", productId)
+                    put("requestId", requestId)
+                    put("error", error)
+                }.toString()
                 if (::webView.isInitialized) {
                     webView.post {
                         webView.evaluateJavascript("window.__bridgeCallbacks('iapPurchase', $json);", null)
@@ -112,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         )
-        billingManager.startConnection { billingManager.redeliverUnconsumedPurchases() }
+        billingManager.redeliverUnconsumedPurchases()
 
         // Play Games Services: 초기화 + 런치 시 사인인 (iOS Game Center와 동일 역할).
         //
@@ -433,7 +431,7 @@ class MainActivity : ComponentActivity() {
         // Recover any purchase that completed/was approved while backgrounded and
         // hasn't been consumed yet (server-idempotent, so re-delivery is safe).
         if (::billingManager.isInitialized) {
-            billingManager.redeliverUnconsumedPurchases()
+            billingManager.redeliverUnconsumedPurchases(onResume = true)
         }
     }
 
@@ -557,21 +555,15 @@ class AndroidBridge(private val webView: WebView, private val context: Context, 
 
     @JavascriptInterface
     fun purchase(json: String? = null) {
-        try {
-            val obj = JSONObject(json ?: "{}")
-            val productId = obj.optString("productId", "")
-            if (productId.isNotEmpty()) {
-                activity.runOnUiThread {
-                    activity.billingManager.purchase(productId)
-                }
-            } else {
-                val js = "window.__bridgeCallbacks('iapPurchase', { success: false });"
-                webView.post { webView.evaluateJavascript(js, null) }
-            }
-        } catch (e: Exception) {
-            val js = "window.__bridgeCallbacks('iapPurchase', { success: false });"
-            webView.post { webView.evaluateJavascript(js, null) }
-        }
+        val obj = runCatching { JSONObject(json ?: "{}") }.getOrNull()
+        val productId = obj?.opt("productId") as? String ?: ""
+        val requestId = obj?.opt("requestId") as? String
+        activity.runOnUiThread { activity.billingManager.purchase(productId, requestId) }
+    }
+
+    @JavascriptInterface
+    fun recoverPurchases(json: String? = null) {
+        activity.runOnUiThread { activity.billingManager.redeliverUnconsumedPurchases() }
     }
 
     @JavascriptInterface

@@ -218,6 +218,30 @@ html:lang(ja) .tab { padding-inline: 3px; }
     display: none; pointer-events: none;
 }
 #combo-display .mult { font-size: 18px; }
+@media (orientation: portrait) and (max-height: 660px) {
+    #main-menu { padding-top: calc(58px + env(safe-area-inset-top, 0px)); }
+    #main-menu h1 { margin-bottom: 4px; }
+    #main-menu .subtitle { margin-bottom: 16px; }
+    #home-actions { margin-top: 16px; gap: 8px; }
+    .home-btn { padding-block: 8px; }
+}
+@media (max-width: 390px) and (min-height: 521px) {
+    /* Leave room on the right for two-line notes even during the 1.4x combo pop. */
+    #combo-display { left: 34%; font-size: 20px; white-space: nowrap; }
+    #combo-display .mult { font-size: 14px; }
+}
+#air-track {
+    position: absolute; left: max(6px, env(safe-area-inset-left)); top: calc(142px + env(safe-area-inset-top, 0px));
+    width: min(98px, 25vw); border-radius: 9px; background: rgba(12,14,34,.88); pointer-events: none;
+}
+#air-track svg { display: block; width: 100%; }
+#air-track .phase path { display: none; }
+#air-track[data-state="ready"] .ground,
+#air-track[data-state="up"] .rise,
+#air-track[data-state="down"] .fall,
+#air-track[data-state$="dive"] .dive,
+#air-track[data-state^="bounce"] .ground,
+#air-track[data-state="bounce"] .hop { display: inline; }
 /* 피버 게이지: 다음 줄을 고르는 높이의 오른쪽 세로 칸. 충전 · 한 방 전 · 피버/메가 남은 시간을 모두 여기서 보여 준다 */
 #fever-gauge {
     position: absolute; top: 21%; right: max(8px, calc(50% - 230px));
@@ -228,6 +252,14 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .fg-name { color: #fff; font-size: 15px; font-weight: 900; letter-spacing: 1px; margin-bottom: 2px; }
 .fg-sub { color: #ffd9a8; font-size: 14px; font-weight: 900; margin-bottom: 3px; min-height: 16px; box-sizing: border-box; }   /* 비어도 칸이 움직이지 않게 자리를 지킨다 */
 .fg-count { color: #ffd9a8; font-size: 12px; font-weight: 900; margin-top: 3px; }
+#exit-row i {
+    position: absolute; width: 9px; height: 24px; box-sizing: border-box;
+    border: 3px solid #ffac38; border-right: none; border-radius: 4px 0 0 4px;
+    filter: drop-shadow(0 1px 1px #100817) drop-shadow(0 -1px 1px #100817);
+    transform: translate(-100%, -50%);
+}
+#exit-row i + i { transform: translateY(-50%) rotate(180deg); }
+#fever-gauge[data-sub="exit"] .fg-sub, .rx-held .exit-label { color: #ffac38; }
 #fork-note:not(:empty) {
     position: absolute; bottom: calc(100% + 4px); right: 0;
     padding: 3px 5px; background: rgba(8,8,24,.86); border-radius: 4px;
@@ -631,6 +663,22 @@ html:lang(ja) .tab { padding-inline: 3px; }
         <div id="combo-display"></div>
         <div id="stage-banner"><div class="t"></div><div class="s"></div></div>
         <div id="fever-fx"></div>
+        <div id="air-track" hidden aria-hidden="true" data-state="idle">
+            <svg viewBox="0 0 98 32" fill="none" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M10 23H66 M10 20v6 M24 20v6 M38 20v6 M52 20v6 M66 20v6 M76 6v20" stroke="#969ab5" stroke-width="2"/>
+                <circle id="air-dot" cy="23" r="5" fill="white" stroke="#111329"/>
+                <path id="air-next" d="M0 4L5 9 0 14 -5 9Z" stroke="white" stroke-width="2"/>
+                <path id="air-queue" d="M-6 5H6L0 14Z" fill="#c1cafa"/>
+                <g class="phase" stroke="white" stroke-width="2.5">
+                    <path class="ground" d="M81 25H93"/>
+                    <path class="rise" d="M82 16L87 10 92 16"/>
+                    <path class="fall" d="M82 14L87 20 92 14"/>
+                    <path class="dive" d="M82 7L87 12 92 7 M82 14L87 19 92 14"/>
+                    <path class="hop" d="M82 19Q87 -2 92 19"/>
+                </g>
+            </svg>
+        </div>
+        <div id="exit-row" hidden aria-hidden="true"><i></i><i></i></div>
         <div id="fever-gauge" data-mode="charge"><div id="fork-note"></div><div class="fg-name">FEVER</div><div class="fg-sub"></div><div class="fg-cells"></div><div class="fg-count"></div></div>
         <div id="charge-pips"></div>
         <div id="best-chase"></div>
@@ -958,20 +1006,20 @@ function gemsPurchasable() {
 // 광고 전역 on/off. AdMob 계정이 정지/심사 중이거나 실제 광고 ID가 아직 없으면 false로
 // 출시 → 보상형 광고 UI(부활/더블코인 ▶버튼)를 전부 숨기고 코인/젬 폴백만 노출한다.
 // 죽은 광고 버튼은 신뢰를 깎고 App Store 2.1 리젝 위험. (플레이북 21 §9-6 / ios-launch-ads-off)
-// v1 출시: 실 AdMob ID 미확보 + 계정 정지 이력 → false로 출시(광고 UI 전부 숨김, 심사 클린).
-// 실 rewarded unit id를 native(WebView.swift realAdUnitId + Info.plist app id)에 넣고 나면
-// 이 값만 true로 되돌려 web 배포하면 광고 UI가 켜진다(App Store 재심사 불필요).
+// Keep web and native ads off. Enabling requires inventory checks, disclosure review
+// and native failure/reward tests in addition to changing this flag.
 const ADS_ENABLED = false;
 
 // ---------- App / legal info (About section) ----------
 const APP_VERSION = '1.0';
+const legalSuffix = L('', '.ko', '.ja', '.zh-TW');
 const LEGAL = {
     // 앱 호스팅 도메인의 정적 파일을 가리킨다(static/privacy.html·terms.html → sync:public →
     // snakeball-game.web.app). 링크와 배포처가 일치해야 함(스튜디오 도메인 의존 제거).
     // 정책 문구는 현재 수집·복구·결제 흐름을 반영한다. 데이터 처리가 바뀌면 static 문서와
     // 스토어 개인정보 문항을 함께 갱신해야 한다.
-    privacy: 'https://snakeball-game.web.app/privacy.html',
-    terms: 'https://snakeball-game.web.app/terms.html',
+    privacy: `https://snakeball-game.web.app/privacy${legalSuffix}.html`,
+    terms: `https://snakeball-game.web.app/terms${legalSuffix}.html`,
     support: 'support@hodgepodge.studio',
 };
 
@@ -1474,8 +1522,8 @@ function composeEmail(to) {
 // fails or Firebase is unavailable, we do NOT grant (toast an error instead).
 //
 // Receipt-passing contract (native → web, via __bridgeCallbacks('iapPurchase', …)):
-//   iOS:     { success:true, transactionId:'<StoreKit2 transaction.id>', productId }
-//   Android: { success:true, purchaseToken:'<Play purchaseToken>', productId }
+//   iOS:     { success:true, transactionId:'<StoreKit2 transaction.id>', productId, requestId }
+//   Android: { success:true, purchaseToken:'<Play purchaseToken>', productId, requestId }
 
 // ---------- Toss IAP pending-order recovery (LL31 §6 / LL40 rule9) ----------
 // processProductGrant 이 true 를 반환하는 순간 Toss 는 결제를 확정(charge)한다. 그 직후
@@ -1491,19 +1539,19 @@ let tossLoginPromise = null;
 async function ensureTossLogin({ silent = false } = {}) {
     if (platform !== 'toss') return true;
     if (tossLoginPromise) return tossLoginPromise;
+    if (!lbAvailable || !fbFns) return false;
     tossLoginPromise = (async () => {
-        if (!lbAvailable || !fbFns) return false;
         try {
-            const { appLogin } = await import('@apps-in-toss/web-framework');
+            const { appLogin } = await withTimeout(import('@apps-in-toss/web-framework'), 15000, 'LOGIN_SDK_TIMEOUT');
             if (typeof appLogin !== 'function') return false;
-            const auth = await appLogin();
+            const auth = await withTimeout(appLogin(), 60000, 'LOGIN_TIMEOUT');
             if (!auth?.authorizationCode || !auth?.referrer) return false;
-            const result = await fbFns.httpsCallable('linkTossLogin')({
+            const result = await withTimeout(fbFns.httpsCallable('linkTossLogin')({
                 authorizationCode: auth.authorizationCode,
                 referrer: auth.referrer,
-            });
+            }), 20000, 'LINK_TIMEOUT');
             const customToken = result?.data?.customToken;
-            if (customToken) await fbAuth.signInWithCustomToken(customToken);
+            if (customToken) await withTimeout(fbAuth.signInWithCustomToken(customToken), 12000, 'TOSS_AUTH_TIMEOUT');
             return result?.data?.linked === true;
         } catch (e) {
             if (!silent) toast(L('Toss login is required for purchases', '구매하려면 토스에 로그인해 주세요.', '購入にはTossへのログインが必要です。', '請先登入 Toss 再購買。'));
@@ -1521,10 +1569,15 @@ function tossPendingAdd(orderId, productId) {
     try {
         const q = tossPendingLoad();
         if (!q.some(x => x.orderId === orderId)) { q.push({ orderId, productId }); save(TOSS_PENDING_KEY, q); }
+        markChecking(productId, true);
     } catch (e) { /* persist 실패가 결제(return true)를 막지 않게 삼킨다 */ }
 }
 function tossPendingRemove(orderId) {
-    try { save(TOSS_PENDING_KEY, tossPendingLoad().filter(x => x.orderId !== orderId)); } catch (e) {}
+    const orders = tossPendingLoad();
+    const id = orders.find(x => x.orderId === orderId)?.productId;
+    const remaining = orders.filter(x => x.orderId !== orderId);
+    save(TOSS_PENDING_KEY, remaining);
+    if (id && !remaining.some(x => x.productId === id)) markChecking(id, false);
 }
 
 // 지급 성공 후 Toss 에 주문 완료 통지(= Toss 판 finish/consume). 안 하면 getPendingOrders 가
@@ -1556,15 +1609,13 @@ async function verifyAndGrant({ platform: plat, productId, transactionId, purcha
         });
         const data = res?.data;
         if (data?.success && data.grant) {
-            if (data.already_processed) {
-                // 이미 서버가 처리한 트랜잭션(응답 유실 후 재시도 등). 서버 잔액엔 이미
-                // 반영돼 있으므로 grant 를 로컬에 다시 더하면 캐시 잔액이 부풀려진다
-                // (다음 부팅 리컨사일에 클로백). 재지급 대신 서버 권위 잔액만 재조회한다.
-                await refreshServerBalance();
-            } else {
-                grant(data.grant);   // SERVER-authoritative amount, not STORE.grant
-            }
-            return { ok: true, terminal: false };
+            // A normal and a recovered order can race. Both responses may say
+            // "new" even if the server ledger credited just once. Never add a
+            // receipt amount to the cache. Invalidate older status snapshots.
+            if (data.productId && data.productId !== productId) return { ok: false, terminal: false };
+            powerupDebitVersion++;
+            const synced = await refreshServerBalance();
+            return { ok: true, synced, terminal: false };
         }
         if (!silent) toast(L('Purchase could not be verified', '구매 내역을 확인할 수 없어요.', '購入を確認できませんでした。', '無法確認購買紀錄。'));
         return { ok: false, terminal: false };
@@ -1576,30 +1627,92 @@ async function verifyAndGrant({ platform: plat, productId, transactionId, purcha
     }
 }
 
+const nativeStore = platform === 'ios' || platform === 'android';
+const checkingKey = 'sb_iap_checking';
+const savedChecks = nativeStore || platform === 'toss' ? load(checkingKey, []) : [];
+const checkingSkus = new Set(Array.isArray(savedChecks) ? savedChecks.filter(id => STORE.some(p => p.id === id)) : []);
+if (platform === 'toss') {
+    for (const item of tossPendingLoad()) if (item?.productId) checkingSkus.add(item.productId);
+}
+const receiptJobs = new Map();
+// More than one receipt can arrive for one consumable during recovery.
+// Never let another order's success clear a still unresolved order.
+const outstandingReceipts = new Map();
+const latestRequest = new Map();
+let activePurchase = null;
+
+function markChecking(id, checking) {
+    if (checking) checkingSkus.add(id);
+    else {
+        checkingSkus.delete(id);
+        outstandingReceipts.delete(id);
+    }
+    save(checkingKey, [...checkingSkus]); // SKU only. The store retains the receipt.
+    renderShopIfOpen();
+}
+function purchaseNotice(status) {
+    const messages = {
+        success: L('Purchase complete!', '구매 완료!', '購入完了！', '購買完成！'),
+        syncing: L('Purchase verified. Balance sync pending.', '구매 확인 완료. 잔액 동기화 대기 중이에요.', '購入確認済み。残高の同期待ちです。', '購買已確認，等待同步餘額。'),
+        cancelled: L('Purchase cancelled', '구매가 취소됐어요.', '購入をキャンセルしました。', '已取消購買。'),
+        pending: L('Waiting for store approval', '스토어 승인 대기 중이에요.', 'ストアの承認待ちです。', '等待商店核准。'),
+        owned: L('Checking an existing purchase', '기존 구매 내역을 확인 중이에요.', '以前の購入を確認中です。', '正在確認先前的購買。'),
+        busy: L('Purchase in progress. Restart the app if stuck.', '결제 진행 중입니다. 멈췄다면 앱을 다시 열어 주세요.', '購入処理中です。進まない場合はアプリを再起動してください。', '購買處理中。若無回應，請重新啟動遊戲。'),
+        failed: L('Purchase failed', '결제에 실패했어요.', '購入に失敗しました。', '購買失敗。'),
+        timeout: L('No response. Check your store history.', '응답이 없어요. 스토어 구매 내역을 확인해 주세요.', '応答がありません。購入履歴をご確認ください。', '沒有回應，請查看商店購買紀錄。'),
+        unknown: L('Result unknown. Check your store history.', '결과가 불분명해요. 스토어 구매 내역을 확인해 주세요.', '結果が不明です。購入履歴をご確認ください。', '結果不明，請查看商店購買紀錄。'),
+        unverified: L('Verification incomplete. Check your store history.', '검증 미완료. 스토어 구매 내역을 확인해 주세요.', '確認未完了。購入履歴をご確認ください。', '驗證未完成，請查看商店購買紀錄。'),
+        unavailable: L('Store unavailable', '상점을 이용할 수 없어요.', 'ストアを利用できません。', '商店暫時無法使用。'),
+    };
+    if (messages[status]) toast(messages[status]);
+}
+
 async function purchase(productId) {
     const product = STORE.find(p => p.id === productId);
-    if (!product) return false;
+    if (!product) return 'unavailable';
+    if (activePurchase) return 'busy';
+    if (checkingSkus.has(productId) || (platform === 'toss' && tossPendingLoad().some(x => x.productId === productId))) return 'pending';
+    const request = { productId, requestId: newAdToken() };
+    activePurchase = request;
+    renderShopIfOpen();
+    try {
+        return await startPurchase(product, request);
+    } finally {
+        activePurchase = null;
+        renderShopIfOpen();
+    }
+}
 
+async function startPurchase(product, request) {
+    const { productId, requestId } = request;
     if (platform === 'web') {
         // dev mock — instant local grant (no server verification on web)
         toast(L('💳 (demo purchase)…', '💳 (구매 체험)…', '💳（デモ購入）…', '💳（購買示範）…'));
         await new Promise(r => setTimeout(r, 500));
         grant(product.grant);
-        return true;
+        return 'success';
     }
     if (platform === 'toss') {
         // 실제 SDK API: IAP.createOneTimePurchaseOrder({options:{sku,processProductGrant},onEvent,onError}).
         const sku = TOSS_SKU_BY_ID[productId];
-        if (!sku) { toast(L('Store unavailable — try again later', '상점을 열 수 없어요. 나중에 다시 시도해 주세요.', '現在ストアを利用できません。しばらくしてからお試しください。', '商店暫時無法使用，請稍後再試。')); return false; } // SKU 미매핑 → fail-closed
-        if (!(await ensureTossLogin())) return false;
+        if (!sku) { toast(L('Store unavailable — try again later', '상점을 열 수 없어요. 나중에 다시 시도해 주세요.', '現在ストアを利用できません。しばらくしてからお試しください。', '商店暫時無法使用，請稍後再試。')); return 'notified'; } // SKU 미매핑 → fail-closed
         try {
-            const { IAP } = await import('@apps-in-toss/web-framework');
+            // Only the winning branch can launch a sheet. A late login or SDK
+            // import may resolve after the deadline but cannot start an order.
+            if (!(await withTimeout(ensureTossLogin({ silent: true }), 110000, 'LOGIN_NOT_READY'))) return 'unavailable';
+            const { IAP } = await withTimeout(import('@apps-in-toss/web-framework'), 15000, 'STORE_NOT_READY');
+            if (typeof IAP?.createOneTimePurchaseOrder !== 'function') return 'unavailable';
+            markChecking(productId, true);
+            if (!load(checkingKey, [])?.includes?.(productId)) {
+                markChecking(productId, false);
+                return 'unavailable';
+            }
             return await new Promise((resolve) => {
                 let settled = false, capturedOrderId = null, watchdog = null;
                 const done = (v) => { if (settled) return; settled = true; if (watchdog) clearTimeout(watchdog); resolve(v); };
                 // onError 없이 걸면 취소/에러 시 아무 콜백도 안 와 purchase() 가 영구 pending →
                 // 워치독으로 해제(이 시점엔 지급 안 함 = money-never-taken 유지).
-                watchdog = setTimeout(() => done(false), 120000);
+                watchdog = setTimeout(() => done('timeout'), 120000);
                 IAP.createOneTimePurchaseOrder({
                     options: {
                         sku,
@@ -1624,43 +1737,93 @@ async function purchase(productId) {
                         } else if (r.terminal) {
                             tossPendingRemove(orderId);          // 영구 실패 → 큐에서 제거
                         } // 트랜지언트면 큐 유지 → 부팅 재검증
-                        done(r.ok);
+                        done(r.ok ? (r.synced ? 'success' : 'syncing') : 'notified');
                     },
-                    onError: (_err) => done(false),   // USER_CANCELED / NETWORK_ERROR 등
+                    onError: err => {
+                        if (settled) return;
+                        const cancelled = !capturedOrderId && err?.code === 'USER_CANCELED';
+                        if (cancelled) markChecking(productId, false);
+                        done(cancelled ? 'cancelled' : 'unknown');
+                    },   // USER_CANCELED / NETWORK_ERROR 등
                 });
             });
-        } catch (e) { return false; }
+        } catch (e) { return 'unavailable'; }
     }
-    // iOS / Android: native store → server receipt verification → grant.
-    return new Promise((resolve) => {
-        // 워치독: 네이티브 iapPurchase 콜백이 영영 안 오면(결제 시트 강제종료/브릿지
-        // 유실) purchase() 가 영구 pending 되어 상점 버튼이 잠긴다. 120초 후 false 로 해제.
-        // (money-never-taken 보장은 그대로 — 이 시점엔 지급을 하지 않는다.)
-        let settled = false;
-        const finish = (v) => { if (settled) return; settled = true; clearTimeout(watchdog); resolve(v); };
-        const watchdog = setTimeout(() => {
-            if (bridgeCallbacks['iapPurchase']) delete bridgeCallbacks['iapPurchase'];
-            finish(false);
-        }, 120000);
-        bridgeCallbacks['iapPurchase'] = async (data) => {
-            delete bridgeCallbacks['iapPurchase'];
-            if (!data?.success) { finish(false); return; }
-            const r = await verifyAndGrant({
-                platform,
-                productId: data.productId || productId,
-                transactionId: data.transactionId,   // iOS: StoreKit2 transaction.id
-                purchaseToken: data.purchaseToken,    // Android: Play purchaseToken
-            });
-            // Native holds the purchase UNFINISHED until we confirm the server
-            // granted — finish (iOS) / consume (Android) now so it stops
-            // redelivering. On a failed grant we skip this, leaving it to
-            // redeliver + retry on the next launch (money never taken w/o reward).
-            if (r.ok) finishNativePurchase(data);
-            finish(r.ok);
+    if (!nativeStore || (platform === 'ios' ? !window.webkit?.messageHandlers?.iapHandler : !window.AndroidBridge?.purchase)) return 'unavailable';
+    latestRequest.set(productId, requestId);
+    markChecking(productId, true); // survive a kill while the store sheet is open
+    if (!load(checkingKey, [])?.includes?.(productId)) {
+        markChecking(productId, false);
+        return 'unavailable';
+    }
+    return new Promise(resolve => {
+        request.finish = status => {
+            if (!request.finish) return;
+            request.finish = null;
+            clearTimeout(timer);
+            if (['cancelled', 'failed', 'busy'].includes(status) && !outstandingReceipts.get(productId)?.size) markChecking(productId, false);
+            resolve(status);
         };
-        postNative('iapHandler', 'purchase', { productId });
+        const timer = setTimeout(() => request.finish?.('timeout'), 120000);
+        try { postNative('iapHandler', 'purchase', { productId, requestId }); }
+        catch (_) { request.finish?.('unknown'); }
     });
 }
+
+function recoverNativePurchases() {
+    if (!nativeStore) return;
+    try { postNative('iapHandler', 'recoverPurchases'); } catch (_) {}
+}
+
+// Match request and SKU together. Legacy wrappers only supply the SKU on
+// success and cannot distinguish two requests for the same product.
+async function handleNativeReceipt(data, deferred) {
+    if (!nativeStore || !data) return;
+    const current = activePurchase;
+    const legacy = data.requestId == null;
+    if (!legacy && current?.requestId === data.requestId && data.productId !== current.productId) return;
+    const matches = !deferred && current?.finish &&
+        (legacy ? (!data.productId || current.productId === data.productId) :
+            current.requestId === data.requestId && current.productId === data.productId);
+    if (data.success !== true) {
+        if (!matches || current.verifying) return;
+        const error = ['cancelled', 'pending', 'owned', 'busy', 'failed', 'unverified'].includes(data.error) ? data.error : 'unknown';
+        current.finish(error);
+        if (error === 'owned') recoverNativePurchases();
+        return;
+    }
+    const productId = data.productId || (matches && current.productId);
+    const receipt = platform === 'ios' ? data.transactionId : data.purchaseToken;
+    if (!STORE.some(p => p.id === productId) || typeof receipt !== 'string' || !receipt) {
+        if (matches && !current.verifying) current.finish('unknown');
+        return;
+    }
+    if (matches) current.verifying = true;
+    const generation = latestRequest.get(productId);
+    const preserveCheck = !legacy && generation && generation !== data.requestId && checkingSkus.has(productId);
+    let job = receiptJobs.get(receipt);
+    if (!job) {
+        if (!outstandingReceipts.has(productId)) outstandingReceipts.set(productId, new Set());
+        outstandingReceipts.get(productId).add(receipt);
+        markChecking(productId, true);
+        const proof = platform === 'ios' ? { transactionId: receipt } : { purchaseToken: receipt };
+        job = { productId, result: verifyAndGrant({ platform, productId, ...proof }, { silent: true }).then(r => {
+            if (!r.ok) return 'unverified';
+            try { finishNativePurchase({ productId, ...proof }); } catch (_) {}
+            return r.synced ? 'success' : 'syncing';
+        }).finally(() => receiptJobs.delete(receipt)) };
+        receiptJobs.set(receipt, job);
+    }
+    if (job.productId !== productId) return;
+    const result = await job.result;
+    if (result !== 'unverified') outstandingReceipts.get(productId)?.delete(receipt);
+    const newer = latestRequest.get(productId) !== generation || preserveCheck;
+    const competing = !matches && activePurchase?.productId === productId && activePurchase.finish;
+    if (!newer && !competing && result !== 'unverified' && !outstandingReceipts.get(productId)?.size) markChecking(productId, false);
+    if (matches && current.finish) current.finish(result);
+}
+bridgeCallbacks.iapPurchase = data => handleNativeReceipt(data, false);
+bridgeCallbacks.iapDeferredTransaction = data => handleNativeReceipt(data, true);
 
 // Tell native to finish (iOS) / consume (Android) a granted purchase. Only
 // called after the server grant succeeds; a failed grant leaves it unfinished so
@@ -1676,20 +1839,7 @@ function finishNativePurchase(data) {
     }
 }
 
-// Out-of-band purchases: iOS Ask-to-Buy approvals / interrupted purchases, and
-// Android unconsumed purchases re-surfaced at launch or on resume. Native holds
-// them unfinished and hands them here; verify + grant, then finish. Persistent
-// handler (never deleted).
-bridgeCallbacks['iapDeferredTransaction'] = async (data) => {
-    if (!data?.success) return;
-    const r = await verifyAndGrant({
-        platform,
-        productId: data.productId,
-        transactionId: data.transactionId,
-        purchaseToken: data.purchaseToken,
-    });
-    if (r.ok) finishNativePurchase(data);
-};
+
 
 // No forced ads in this game — only opt-in rewarded ads (revive / double coins).
 function grant(g) {
@@ -2018,7 +2168,33 @@ function renderShop() {
                     // Toss는 SDK의 displayAmount를 표시하고, iOS/Android는 결제 시트가
                     // 현지화 가격의 최종 원천이다. STORE의 달러 fallback은 노출하지 않는다.
                     : `<button class="buy-btn cash" style="width:auto;padding:8px 14px" data-buyiap="${p.id}">${cashLabel}</button>`);
+            const buy = card.querySelector('[data-buyiap]');
+            const checking = checkingSkus.has(p.id);
+            buy.disabled = !!activePurchase || checking;
+            if (activePurchase?.productId === p.id || checking) {
+                buy.textContent = L('Checking', '확인 중', '確認中', '確認中');
+            }
             body.appendChild(card);
+            if (checking && !activePurchase) {
+                const review = document.createElement('div');
+                review.style.cssText = 'color:#e6e6f0;font-size:13px;line-height:1.4;margin:0 4px 16px;text-align:left';
+                review.innerHTML = L('Check your store history before buying again. You can keep playing.', '다시 구매하기 전에 스토어 구매 내역을 확인하세요. 게임은 계속할 수 있어요.', '再購入の前にストアの購入履歴をご確認ください。ゲームは続けられます。', '再次購買前請先查看商店購買紀錄。你可以繼續遊玩。') +
+                    `<button class="buy-btn" style="display:block;margin-top:6px" data-iap-review="${p.id}">${L('I checked my history', '구매 내역을 확인했어요', '履歴を確認しました', '已查看購買紀錄')}</button>`;
+                review.querySelector('button').onclick = () => {
+                    if (platform === 'toss' && tossPendingLoad().some(x => x.productId === p.id)) {
+                        purchaseNotice('owned');
+                        void flushTossPending();
+                        return;
+                    }
+                    recoverNativePurchases();
+                    review.innerHTML = L('Only unlock if there is no pending or uncredited order. This does not cancel a payment.', '승인 대기 또는 미지급 주문이 없을 때만 잠금을 해제하세요. 결제는 취소되지 않아요.', '承認待ちや未反映の注文がない場合のみ解除してください。支払いは取り消されません。', '僅在沒有待核准或未入帳的訂單時解除鎖定。此動作不會取消付款。') +
+                        `<button class="buy-btn" style="display:block;margin-top:6px" data-iap-clear="${p.id}">${L('No outstanding order · Unlock', '미처리 주문 없음 · 잠금 해제', '未処理の注文なし・解除', '沒有未完成訂單・解除鎖定')}</button>`;
+                    review.querySelector('button').onclick = () => {
+                        if (!activePurchase && ![...receiptJobs.values()].some(job => job.productId === p.id)) markChecking(p.id, false);
+                    };
+                };
+                body.appendChild(review);
+            }
         }
     }
     // wire buttons
@@ -2049,11 +2225,13 @@ function renderShop() {
         }
     });
     body.querySelectorAll('[data-buyiap]').forEach(b => b.onclick = async () => {
-        b.disabled = true;
-        const ok = await purchase(b.dataset.buyiap);
-        b.disabled = false;
-        if (ok) { vibrate('success'); renderShop(); refreshHUD(); toast(L('Purchase complete!', '구매 완료!', '購入完了！', '購買完成！')); promptRecoveryCodeAfterPurchase(); }
-        else toast(L('Purchase cancelled', '구매가 취소됐어요.', '購入をキャンセルしました。', '已取消購買。'));
+        const status = await purchase(b.dataset.buyiap);
+        purchaseNotice(status);
+        if (status === 'success' || status === 'syncing') {
+            vibrate('success');
+            refreshHUD();
+            if ($('shop-modal').classList.contains('open')) void promptRecoveryCodeAfterPurchase();
+        }
     });
 }
 
@@ -2725,6 +2903,7 @@ async function bootEconomy() {
         applyServerBalance(res?.data, { statusVersion });
         economyOnline = true;
         renderShopIfOpen();
+        recoverNativePurchases();
         await flushPendingEarns();
         await flushTossPending();   // Toss: charge 됐으나 미지급된 주문 재검증(no-op on 타 플랫폼)
     } catch (e) {
@@ -2755,6 +2934,8 @@ async function refreshServerBalance() {
         if (!samePowerupOwner(uid, epoch)) return;
         applyServerBalance(res?.data, { statusVersion });
         renderShopIfOpen();
+        return statusVersion === powerupDebitVersion &&
+            typeof res?.data?.coins === 'number' && typeof res?.data?.gems === 'number';
     } catch (e) {}
 }
 
@@ -3969,8 +4150,38 @@ function projectMark(el, x, y, z, radius, aspect) {
     } else el.style.clipPath = '';
     el.style.display = 'block';
 }
+const airTrack = document.getElementById('air-track');
+const airDot = document.getElementById('air-dot');
+const airNext = document.getElementById('air-next');
+const airQueue = document.getElementById('air-queue');
+let diveActive = false; // Only an effective fast-fall sets this, until contact.
+function hideAirTrack() {
+    if (airTrack.hidden) return;
+    airTrack.hidden = true;
+    airTrack.dataset.state = 'idle';
+}
+// Camera looks along +Z, so increasing world X goes left on screen.
+function trackX(x) { return 10 + 14 * ((laneToX(NUMBER_OF_LANES - 1) - x) / LANE_WIDTH); }
+function updateAirTrack(live, x) {
+    const moving = currentLane !== nextLane && x !== laneToX(nextLane);
+    const queued = steerTarget !== null && steerTarget !== nextLane;
+    if (!live || (canJump && !moving && !queued)) return hideAirTrack();
+    let state = 'ready';
+    if (!canJump) {
+        if (!readyToBounceOnGround) state = diveActive ? 'bounce-dive' : 'bounce';
+        else state = diveActive ? 'dive' : velocity.y > 0 ? 'up' : 'down';
+    }
+    if (airTrack.dataset.state !== state) airTrack.dataset.state = state;
+    airDot.setAttribute('cx', trackX(x));
+    airNext.style.display = moving ? '' : 'none';
+    airQueue.style.display = queued ? '' : 'none';
+    if (moving) airNext.setAttribute('transform', `translate(${trackX(laneToX(nextLane))} 0)`);
+    if (queued) airQueue.setAttribute('transform', `translate(${trackX(laneToX(steerTarget))} 0)`);
+    if (airTrack.hidden) airTrack.hidden = false;
+}
 function placeRoadMarks() {
     const live = inputLive(), head = mainBallGroup.position;
+    updateAirTrack(live, head.x);
     if (live) {
         badgeView.copy(head).add(ballCountSprite.position).applyMatrix4(camera.matrixWorldInverse);
         badgePixelsPerUnit = -camera.projectionMatrix.elements[5] * viewH / (2 * badgeView.z);
@@ -4516,6 +4727,69 @@ let maxDistThisRun = 0;
 let deathReason = '';
 let fatalRow = null;
 
+// Only gauge fever carries a forecast. A pickup can extend the timer independently.
+const exitMarker = document.getElementById('exit-row');
+const exitPoint = new THREE.Vector3();
+const afterFever = L('After fever', '피버 직후', 'フィーバー後', '狂熱後');
+let exitRow = null, retryExit = '';
+function resetExitCue() {
+    exitRow = null;
+    exitMarker.hidden = true;
+    if (retryExit) forkNote.textContent = '';
+    retryExit = '';
+}
+function placeExitCue() {
+    const row = exitRow;
+    if (!row || megaBallTimer > 1) return;
+    if (gameState !== 'playing' || gameTimer > row.until) {
+        exitMarker.hidden = true;
+        return;
+    }
+    if (!row.id) {
+        if (megaBallTimer <= 0) return;
+        const end = playerWorldZ + velocity.z * megaBallTimer;
+        const band = 0.95 + velocity.z * 0.05; // Mega contact radius plus a full capped frame.
+        let first = null;
+        for (const c of cubes) {
+            if (!c.active || !c.rowId || c.rowId === passedRowId || c.ghost || c.wipeT > 0) continue;
+            if (c.originalPos.z < end - band) continue;
+            if (!first || c.originalPos.z < first.originalPos.z) first = c;
+        }
+        if (!first) return;
+        const gap = first.originalPos.z - end;
+        // Never promote a later row if the nearest one straddles expiry.
+        if (gap <= band || gap > preMegaBallSpeed + 0.75) { exitRow = null; return; }
+        row.id = first.rowId;
+        row.z = first.originalPos.z;
+    }
+    if (passedRowId === row.id || playerWorldZ >= row.z + 0.75) {
+        exitRow = null;
+        exitMarker.hidden = true;
+        return;
+    }
+    const bend = getCurveBend(row.z - playerWorldZ);
+    let visible = false;
+    for (let i = 0; i < 2; i++) {
+        exitPoint.set((i ? -1 : 1) * ROAD_WIDTH / 2 + curveX * bend, 0.65 + curveY * bend, row.z - 0.4).project(camera);
+        const edge = exitMarker.children[i];
+        const inside = Math.abs(exitPoint.x) < 1 && Math.abs(exitPoint.y) < 1 && Math.abs(exitPoint.z) < 1;
+        edge.hidden = !inside;
+        if (!inside) continue;
+        visible = true;
+        edge.style.left = (1 + exitPoint.x) * 50 + '%';
+        edge.style.top = (1 - exitPoint.y) * 50 + '%';
+    }
+    exitMarker.hidden = !visible;
+    if (visible && megaBallTimer > 0) row.warned = true;
+}
+function fatalSnapshot(hit) {
+    const row = snapshotFatalRow(hit);
+    if (row && exitRow?.warned && hit.rowId === exitRow.id && megaBallTimer <= 0 && gameTimer <= exitRow.until) {
+        row.afterFever = true;
+    }
+    return row;
+}
+
 function snapshotFatalRow(hit) {
     if (!(hit.rowId > 0) || hit.ghost || hit.wipeT > 0) return null;
     // Camera faces +Z. Higher world X appears on the LEFT of the screen.
@@ -4529,11 +4803,36 @@ function snapshotFatalRow(hit) {
     return { index, costs, held: ballCount };
 }
 
-// One paid choice per run. Copy numbers only: pooled cubes may already belong to another row at death.
+// Keep the first payment for the recap. Later choices may overlap while the next row
+// is still in contact. Never keep pooled cube references.
 let feverFork = null, retryFork = '';
 const forkNote = document.getElementById('fork-note');
+const pendingForks = [];
+const switchesLabel = L('Switches', '전환', '切替', '切換');
+let lastForkFired = null, mixCount = 0, mixNoteUntil = 0, retryMixCount = null;
+let mixBest = null;
+try {
+    const raw = localStorage.getItem('sb_mix_best');
+    if (/^(0|[1-9]\d*)$/.test(raw) && Number.isSafeInteger(Number(raw))) mixBest = Number(raw);
+} catch (e) { /* storage unavailable */ }
+function recordMixBest() {
+    if (!isCleanRun() || lastForkFired === null || (mixBest !== null && mixCount <= mixBest)) return;
+    mixBest = mixCount;
+    try { localStorage.setItem('sb_mix_best', String(mixBest)); } catch (e) { /* session only */ }
+}
+function resetForks(retrying = false) {
+    retryFork = retrying && feverFork ? forkPayment(feverFork) : '';
+    retryMixCount = retrying && lastForkFired !== null ? mixCount : null;
+    pendingForks.length = 0;
+    feverFork = lastForkFired = null;
+    mixCount = mixNoteUntil = 0;
+    forkNote.textContent = '';
+}
+function forkMethod(fired) {
+    return fired ? L('FEVER', '피버', 'フィーバー', '狂熱') : L('SAVE', '공 보존', '温存', '留球');
+}
 function paidFork(cube, tier) {
-    if (feverFork || !cube.rowId || cube.hp <= 0 || feverCharge < 7 || feverCharge > 10 || !isCleanRun()) return null;
+    if (!cube.rowId || cube.hp <= 0 || feverCharge < 7 || feverCharge > 10 || !isCleanRun()) return null;
     const row = snapshotFatalRow(cube);
     if (!row) return null;
     const { held, costs, index } = row;
@@ -4549,9 +4848,10 @@ function paidFork(cube, tier) {
     return null;
 }
 function linkForkRow(id) {
-    if (feverFork && feverFork.target === id) {
+    for (const f of pendingForks) {
+        if (f.target !== id || f.z != null) continue;
         const next = cubes.find(c => c.active && c.rowId === id);
-        if (next) feverFork.z = next.originalPos.z;
+        if (next) f.z = next.originalPos.z;
     }
 }
 function forkGauge(charge) {
@@ -4561,21 +4861,54 @@ function forkPayment(f) {
     return '−' + f.cost + ' · ' + forkGauge(f.fired ? FEVER_CHARGE : f.after);
 }
 function showForkNote() {
-    if (!retryFork || gameState !== 'playing' || !isCleanRun() || tutorialOverlay.style.display !== 'none') return;
+    if (gameState !== 'playing' || !isCleanRun() || tutorialOverlay.style.display !== 'none') return;
+    if (retryExit) {
+        forkNote.textContent = afterFever;
+        forkNote.append(document.createElement('br'), retryExit);
+        return;
+    }
+    if (mixNoteUntil > gameTimer) {
+        forkNote.textContent = forkMethod(lastForkFired) + ' ✓';
+        forkNote.append(document.createElement('br'), switchesLabel + ' ' + mixCount);
+        return;
+    }
+    if (!retryFork) return;
     forkNote.textContent = feverFork ? L('THIS RUN', '이번 판', '今回', '本次') : L('LAST RUN', '지난 판', '前回', '上次');
+    if (!feverFork && retryMixCount !== null) forkNote.append(' ↔ ' + retryMixCount);
     forkNote.append(document.createElement('br'), feverFork ? forkPayment(feverFork) : retryFork);
     if (feverFork) feverFork.noteUntil = gameTimer + 2.5;
 }
 function finishForkRow() {
-    const f = feverFork;
-    if (f && f.noteUntil && gameTimer >= f.noteUntil) {
-        forkNote.textContent = '';
-        f.noteUntil = 0;
+    if (retryExit && gameTimer >= 2) {
+        retryExit = forkNote.textContent = '';
+        showForkNote();
     }
-    if (!f || f.result || f.z == null || gameState !== 'playing' || !isCleanRun() || megasThisRun !== f.megas) return;
-    // The back of the collision interval includes the current ball radius.
-    if (playerWorldZ >= f.z + (megaBallTimer > 0 ? 0.95 : 0.75)) {
+    if (mixNoteUntil && gameTimer >= mixNoteUntil) {
+        mixNoteUntil = 0;
+        if (!retryExit) forkNote.textContent = '';
+    }
+    if (feverFork?.noteUntil && gameTimer >= feverFork.noteUntil) {
+        feverFork.noteUntil = 0;
+        if (!mixNoteUntil && !retryExit) forkNote.textContent = '';
+    }
+    if (!pendingForks.length || gameState !== 'playing' || !isCleanRun()) return;
+    for (let i = 0; i < pendingForks.length;) {
+        const f = pendingForks[i];
+        if (megasThisRun !== f.megas) {
+            pendingForks.splice(i, 1);
+            continue;
+        }
+        // The back of the collision interval includes the current ball radius.
+        if (f.z == null || playerWorldZ < f.z + (megaBallTimer > 0 ? 0.95 : 0.75)) {
+            i++;
+            continue;
+        }
+        pendingForks.splice(i, 1);
         f.result = { remaining: ballCount, gain: score + Math.floor(gameTimer) - f.points };
+        if (lastForkFired !== null && lastForkFired !== f.fired) mixCount++;
+        lastForkFired = f.fired;
+        mixNoteUntil = gameTimer + 2.5;
+        showForkNote();
     }
 }
 function renderFork(f) {
@@ -4583,10 +4916,12 @@ function renderFork(f) {
     const other = L('Side', '옆칸', '隣', '旁格') + ' −' + f.alt + ' · ' + forkGauge(f.altCharge);
     const result = f.result ? '<strong>' + L('Past next row ', '다음 줄 뒤 ', '次の列の後 ', '通過下一排後 ') +
         f.result.remaining + L(' balls', '개', '個', ' 顆') + ' · +' + f.result.gain + L(' pts', '점', '点', ' 分') + '</strong>' : '';
-    return '<div class="rx-fork"><b>' + actual + '</b>  |  ' + other + result + '</div>';
+    const mix = lastForkFired === null ? '' : '<div>' + forkMethod(false) + ' ↔ ' + forkMethod(true) +
+        ' · ' + switchesLabel + ' ' + mixCount + ' · ' + L('Best ', '최고 ', '最高 ', '最高 ') + mixBest + '</div>';
+    return '<div class="rx-fork"><b>' + actual + '</b>  |  ' + other + result + mix + '</div>';
 }
 
-function renderFatalRow({ index, costs, held }) {
+function renderFatalRow({ index, costs, held, afterFever: tagged }) {
     let escape = -1;
     for (const i of [index - 1, index + 1]) {
         if (costs[i] > 0 && costs[i] < held && (escape < 0 || costs[i] < costs[escape])) escape = i;
@@ -4600,7 +4935,19 @@ function renderFatalRow({ index, costs, held }) {
     const direction = escape < 0 ? '' : '<b>' + (escape < index ? '←' : '→') + '</b> ';
     const alt = escape < 0 ? '' : '<b> −' + costs[escape] + ' = ' + (held - costs[escape]) + '</b>';
     return '<div class="rx-lanes">' + cells.join('') + '</div><div class="rx-held">' +
+        (tagged ? '<span class="exit-label">' + afterFever + ' · </span>' : '') +
         direction + L('BALLS: ', '공: ', 'ボール: ', '球數: ') + held + alt + '</div>';
+}
+function renderDeathReview() {
+    let why = deathReason;
+    const cost = fatalRow?.afterFever ? fatalRow.costs[fatalRow.index] : 0;
+    if (why && cost > 0) {
+        why = L('Cube ', '큐브 ', 'キューブ ', '方塊 ') + cost +
+            L(' · Need ', ' · 필요 ', ' · 必要 ', ' · 需要 ') + (cost + 1) +
+            L(' · Held ', ' · 보유 ', ' · 手持ち ', ' · 持有 ') + fatalRow.held;
+    }
+    return (why ? '<div class="rx-why">' + why + '</div>' : '') +
+        (fatalRow ? renderFatalRow(fatalRow) : '');
 }
 // 판이 끝날 때 한 번. isNew 는 "이전 기록이 있었고 그걸 넘었을 때"만 true — 첫 판은 전부 신기록이라 의미가 없다.
 function commitRecords() {
@@ -5749,7 +6096,7 @@ function checkCollisions() {
                     continue;
                 }
                 deathReason = L("Iron cubes can't be smashed — steer around them", '철 큐브는 부술 수 없어요. 옆으로 피하세요', '鉄のキューブは壊せません。横によけよう', '鐵方塊撞不碎，請從旁邊繞過');
-                fatalRow = snapshotFatalRow(cube);
+                fatalRow = fatalSnapshot(cube);
                 playSound('ironCube');
                 cameraShake = 0.5;
                 // 나머지 세 사망 지점(레이저·바 침식·큐브 과충돌)은 전부 파티클을 뿌리는데
@@ -5773,9 +6120,13 @@ function checkCollisions() {
                 addCombo(!(LOOP_FX && tier === 2));   // 주황은 오르는 다섯 음이 콤보음을 대신한다(같은 순간 같은 파형이라 뭉개진다)
                 chargeFever(FEVER_TIER_CHARGE[tier], cube, tier);
                 if (fork) {
-                    feverFork = { ...fork, left: ballCount, after: feverCharge, fired: feversThisRun > fork.fires };
+                    const payment = { ...fork, left: ballCount, after: feverCharge, fired: feversThisRun > fork.fires };
+                    pendingForks.push(payment);
                     linkForkRow(fork.target);
-                    showForkNote();
+                    if (!feverFork) {
+                        feverFork = payment;
+                        showForkNote();
+                    }
                 }
                 cubesBrokenThisRun++;
                 const mult = comboMultiplier();
@@ -5799,7 +6150,7 @@ function checkCollisions() {
                 // Not enough balls - bounce back, offer revive / game over
                 // (원인 문구는 hp·공 수를 깎기 **전에** 잡는다)
                 deathReason = L('That cube needed ', '이 큐브에 필요한 공 ', '必要なボールは', '撞碎這塊需要 ') + (cube.hp + 1) + L(' balls — you had ', '개 · 보유 ', '個・手持ちは', ' 顆球，你有 ') + ballCount + L('', '개', '個', ' 顆');
-                fatalRow = snapshotFatalRow(cube);
+                fatalRow = fatalSnapshot(cube);
                 cube.hp -= ballCount;
                 ballCount = 0;
                 updateCubeText(cube);
@@ -6080,9 +6431,7 @@ function showReviveScreen() {
     touchAreaEl.style.display = 'none';
     pauseBtn.style.display = 'none';
     const rs = document.getElementById('revive-screen');
-    document.getElementById('revive-review').innerHTML =
-        (deathReason ? '<div class="rx-why">' + deathReason + '</div>' : '') +
-        (fatalRow ? renderFatalRow(fatalRow) : '');
+    document.getElementById('revive-review').innerHTML = renderDeathReview();
     rs.style.display = 'flex';
     rs.scrollTop = 0;
 
@@ -6158,9 +6507,9 @@ async function reviveVia(method) {
 }
 
 function doRevive() {
+    resetExitCue();
     revivesUsed++;
-    feverFork = null;
-    retryFork = forkNote.textContent = '';
+    resetForks();
     fatalRow = null;
     deathReason = '';
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
@@ -6222,7 +6571,9 @@ function declineRevive() {
     finalizeGameOver();
 }
 
-function activateMegaBall() {
+function activateMegaBall(fromGauge = false) {
+    resetExitCue();
+    if (fromGauge) exitRow = { until: Infinity };
     if (megaBallTimer <= 0) {
         feverMaxShown = false;
         preMegaBallSpeed = velocity.z;
@@ -6525,6 +6876,8 @@ function showRowGain() {
 }
 
 function clearLoopFx() {
+    diveActive = false;
+    hideAirTrack();
     for (const f of flyers) { f.active = false; f.mesh.visible = false; }
     flyersInFlight = growPending = 0;
     for (const p of pips) { p.active = false; p.el.style.display = 'none'; }
@@ -6651,7 +7004,10 @@ const DIVE_SPEED = 18;
 function fastFall() {
     hideFirstRunHint();
     if (canJump) return;                                        // already grounded
-    if (velocity.y > -DIVE_SPEED) velocity.y = -DIVE_SPEED;     // never slow an existing faster drop
+    if (velocity.y > -DIVE_SPEED) { // never slow an existing faster drop
+        velocity.y = -DIVE_SPEED;
+        diveActive = true;
+    }
     playSound('move');
 }
 
@@ -6701,7 +7057,8 @@ function dragMove(x, y) {
     // 창 안의 이동만 본다 → 직전 가로 조향 거리가 섞이지 않는다(조향 직후 점프 플릭 유실 방지).
     const o = flickSamples[0];
     const fdx = x - o.x, fdy = y - o.y;
-    if (Math.abs(fdy) > FLICK_PX && Math.abs(fdy) > 1.5 * Math.abs(fdx) && now - lastFlickAt > 250) {
+    // 같은 홀드의 되튐만 막고, 손을 뗐다 다시 그으면 즉시 플릭을 받는다.
+    if (Math.abs(fdy) > FLICK_PX && Math.abs(fdy) > 1.5 * Math.abs(fdx) && (!flickInDrag || now - lastFlickAt > 250)) {
         lastFlickAt = now; flickInDrag = true;
         if (fdy < 0) handleSwipeUp(); else handleSwipeDown();
         flickSamples = [{ x, y, t: now }];
@@ -6798,6 +7155,7 @@ const pauseScreen = document.getElementById('pause-screen');
 function pauseGame() {
     if (gameState !== 'playing') return;
     gameState = 'paused';
+    hideAirTrack();
     releaseSteeringGesture();
     pauseBtn.style.display = 'none';
     pauseScreen.style.display = 'flex';
@@ -6923,6 +7281,13 @@ function updateBestScoreDisplay() {
     } else {
         el.textContent = '';
     }
+    if (mixBest !== null) {
+        const row = document.createElement('span');
+        row.className = 'clean-best';
+        row.textContent = forkMethod(false) + ' ↔ ' + forkMethod(true) + ' · ' +
+            L('Best switches ', '최다 전환 ', '最多切替 ', '最多切換 ') + mixBest;
+        el.append(row);
+    }
 }
 
 // First-run control hint — a lightweight, NON-blocking banner shown once on the very
@@ -6953,9 +7318,14 @@ function hideFirstRunHint() {
 }
 
 function startGame() {
-    retryFork = gameState === 'result' && isCleanRun() && feverFork ? forkPayment(feverFork) : '';
-    feverFork = null;
-    forkNote.textContent = '';
+    resetExitCue();
+    if (gameState === 'result' && isCleanRun() && fatalRow?.afterFever) {
+        const cost = fatalRow.costs[fatalRow.index];
+        retryExit = cost < 0
+            ? L('Avoid iron', '철 피하기', '鉄を避ける', '避開鐵塊')
+            : L('Cube < balls', '큐브 < 공', 'キューブ < ボール', '方塊 < 球數');
+    }
+    resetForks(gameState === 'result' && isCleanRun());
     gaugeGeo = coinGeo = null;
     initAudio();
     bgmStart();
@@ -6986,8 +7356,8 @@ function startGame() {
 }
 
 function goHome() {
-    feverFork = null;
-    retryFork = forkNote.textContent = '';
+    resetExitCue();
+    resetForks();
     gameState = 'menu';
     clearLoopFx();
     bgmStop();
@@ -7153,6 +7523,7 @@ function finalizeGameOver() {
     }
     document.getElementById('best-score-result').textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
     recordCleanBest(finalScore);
+    recordMixBest();
     appendCleanBest(document.getElementById('best-score-result'), true);
 
     // ---- Coin reward: collected coins + score bonus ----
@@ -7230,9 +7601,7 @@ function renderResultExtra(finalScore, prevBest, isBest, rec) {
     const bar = (cls, pct, left, right) =>
         '<div class="rx-row"><div class="rx-label"><span>' + left + '</span><span>' + right + '</span></div>' +
         '<div class="rx-bar ' + cls + '"><div style="width:' + pct + '%"></div></div></div>';
-    let html = '';
-    if (deathReason) html += '<div class="rx-why">' + deathReason + '</div>';
-    if (fatalRow) html += renderFatalRow(fatalRow);
+    let html = renderDeathReview();
     if (feverFork && isCleanRun()) html += renderFork(feverFork);
     if (prevBest > 0) {
         const pct = Math.max(0, Math.min(100, Math.round(finalScore / prevBest * 100)));
@@ -7660,6 +8029,7 @@ function updateFeverHUD() {
     const warn = mega && megaBallTimer <= 1 && (reducedMotion() || Math.floor(megaBallTimer * 6) % 2 === 0);   // 동작 줄이기면 깜빡이지 않고 경고색 고정
     // 보조 글은 한 줄: 방금 찬 양 > 곧 끝남 > 지급 비활성 > 상한 > 칸 파괴 보상 / 한 방 전 지시
     const [subKind, sub] = chargeNote.t > 0 ? ['plus', chargeNote.text]
+        : mega && megaBallTimer <= 1 && !exitMarker.hidden ? ['exit', L('[ ENDING! ]', '[ 곧 종료! ]', '[ 終了間近！ ]', '[ 即將結束！ ]')]
         : mega && megaBallTimer <= 1 ? ['end', L('ENDING!', '곧 종료!', '終了間近！', '即將結束！')]
         : mega ? ['', FEVER_BALLS_PER_CUBE <= 0 ? L('SMASH!', '부숴요!', '壊せ！', '撞碎！') : ballCount >= FEVER_BALL_CAP ? L('BALLS FULL', '공 가득', 'ボール満タン', '球數已滿') : L('CUBES → BALLS', '큐브 → 공', 'キューブ→球', '方塊 → 球')]
         : mode === 'ready' ? ['ready', READY_TEXT[need]]
@@ -7709,7 +8079,7 @@ function chargeFever(n, cube, tier) {
         feverCharge = 0;
         feverMegaActive = true;
         feversThisRun++;
-        activateMegaBall();
+        activateMegaBall(true);
         showBanner(L('FEVER!', '피버!', 'フィーバー！', '狂熱！'), FEVER_BALLS_PER_CUBE <= 0 ? L('SMASH EVERYTHING', '모두 부수세요', '全部壊そう', '通通撞碎') : ballCount >= FEVER_BALL_CAP ? L('FULL · FREE SMASH', '공 가득 · 소모 없이 파괴', '満タン・消費なしで破壊', '球數已滿・撞碎不耗球') : L('+', '큐브마다 공 +', 'キューブごとにボール＋', '每撞碎一塊 +') + FEVER_BALLS_PER_CUBE + L(' BALLS PER CUBE', '', '', ' 顆球'), '#ff3df0');
         if (!LOOP_FX) playSound('getMega');
         else {
@@ -8062,6 +8432,7 @@ function update() {
 
             if (megaBallTimer <= 0) {
                 megaBallMesh.visible = false;
+                if (exitRow) exitRow.until = gameTimer + 1;
                 velocity.z = preMegaBallSpeed;
                 feverMegaActive = false;
                 if (LOOP_FX) playNotes([523, 392, 262], 0.07, 'triangle', 0.05);
@@ -8244,6 +8615,7 @@ function update() {
         camera.lookAt(mainBallGroup.position.x * 0.3, 0.5, playerWorldZ + 12);
         skyMesh.position.copy(camera.position);
         camera.updateMatrixWorld();
+        placeExitCue();
         placeBallCount();
         placeWorldPopups();
         placeCoinFlies();
@@ -8323,6 +8695,7 @@ function moveBall(dt, tutorialMode) {
             if (ballY <= BALL_GROUND_Y) {
                 ballY = BALL_GROUND_Y;
                 canJump = true;
+                diveActive = false;
                 didJumpDuringCollision = false;
             }
         } else if (!lastCube || didJumpDuringCollision) {
@@ -8331,6 +8704,7 @@ function moveBall(dt, tutorialMode) {
             if (ballY <= BALL_GROUND_Y) {
                 ballY = BALL_GROUND_Y;
                 readyToBounceOnGround = false;
+                diveActive = false;
                 velocity.y = BOUNCE_SPEED;
             }
         }

@@ -2,7 +2,9 @@ import SwiftUI
 import UIKit
 import WebKit
 import StoreKit
+#if canImport(GoogleMobileAds)
 import GoogleMobileAds
+#endif
 import SafariServices
 import MessageUI
 
@@ -97,16 +99,20 @@ struct WebView: UIViewRepresentable {
         var parent: WebView
         weak var webView: WKWebView?
         private var retryOverlay: UIView?
+        #if canImport(GoogleMobileAds)
         private var rewardedAdManager: RewardedAdManager?
         private var interstitialAdManager: InterstitialAdManager?
+        #endif
 
         init(_ parent: WebView) {
             self.parent = parent
             super.init()
+            #if canImport(GoogleMobileAds)
             if nativeAdsEnabled {
                 self.rewardedAdManager = RewardedAdManager(coordinator: self)
                 self.interstitialAdManager = InterstitialAdManager()
             }
+            #endif
         }
 
         private func safeEvaluateJavaScript(_ js: String) {
@@ -333,6 +339,7 @@ struct WebView: UIViewRepresentable {
                     else if action == "showInterstitial" { self.triggerInterstitialClosed() }
                     return
                 }
+                #if canImport(GoogleMobileAds)
                 guard let rootVC = self.getRootViewController() else {
                     if action == "showRewardedAd" { self.triggerRewardCallback(success: false) }
                     else { self.triggerInterstitialClosed() }
@@ -349,6 +356,10 @@ struct WebView: UIViewRepresentable {
                 default:
                     break
                 }
+                #else
+                if action == "showRewardedAd" { self.triggerRewardCallback(success: false) }
+                else if action == "showInterstitial" { self.triggerInterstitialClosed() }
+                #endif
             }
         }
 
@@ -416,7 +427,10 @@ struct WebView: UIViewRepresentable {
             Task { @MainActor in
                 switch action {
                 case "purchase":
-                    await handlePurchase(productId: body["productId"] as? String ?? "")
+                    await handlePurchase(productId: body["productId"] as? String ?? "",
+                                         requestId: body["requestId"] as? String)
+                case "recoverPurchases":
+                    await StoreKitManager.shared.recoverPurchases()
                 case "finishTransaction":
                     // Web confirms the server granted the reward — finish the held
                     // transaction so StoreKit stops redelivering it.
@@ -437,26 +451,31 @@ struct WebView: UIViewRepresentable {
         @MainActor
         func setupStoreKitBridge() {
             StoreKitManager.shared.onDeferredTransaction = { [weak self] txId, productId in
-                self?.triggerIAP(name: "iapDeferredTransaction", data: """
-                    { "success": true, "transactionId": "\(txId)", "productId": "\(productId)" }
-                """)
+                self?.triggerIAP(name: "iapDeferredTransaction", data: [
+                    "success": true, "transactionId": txId, "productId": productId
+                ])
             }
         }
 
         @MainActor
-        private func handlePurchase(productId: String) async {
+        private func handlePurchase(productId: String, requestId: String?) async {
+            var response: [String: Any] = ["success": false, "productId": productId]
+            response["requestId"] = requestId
             do {
-                let product = try await StoreKitManager.shared.product(for: productId)
-                if let transaction = try await StoreKitManager.shared.purchase(product) {
-                    triggerIAP(name: "iapPurchase", data: """
-                        { "success": true, "transactionId": "\(transaction.id)", "productId": "\(transaction.productID)" }
-                    """)
-                } else {
-                    triggerIAP(name: "iapPurchase", data: #"{ "success": false, "error": "cancelled", "productId": "\#(productId)" }"#)
+                switch try await StoreKitManager.shared.purchase(productId: productId) {
+                case .verified(let transaction):
+                    response["success"] = true
+                    response["transactionId"] = String(transaction.id)
+                case .cancelled: response["error"] = "cancelled"
+                case .pending: response["error"] = "pending"
+                case .busy: response["error"] = "busy"
+                case .unverified: response["error"] = "unverified"
+                case .unknown: response["error"] = "unknown"
                 }
             } catch {
-                triggerIAP(name: "iapPurchase", data: #"{ "success": false, "error": "failed", "productId": "\#(productId)" }"#)
+                response["error"] = "failed"
             }
+            triggerIAP(name: "iapPurchase", data: response)
         }
 
         // Dormant while all SKUs are consumables (restoreNonConsumables returns []);
@@ -464,8 +483,7 @@ struct WebView: UIViewRepresentable {
         @MainActor
         private func handleRestore() async {
             let restored = await StoreKitManager.shared.restoreNonConsumables()
-            let ids = restored.map { "\"\($0)\"" }.joined(separator: ", ")
-            triggerIAP(name: "iapRestore", data: "{ \"success\": true, \"productIds\": [\(ids)] }")
+            triggerIAP(name: "iapRestore", data: ["success": true, "productIds": restored])
         }
 
         // MARK: - Game Center (leaderboards)
@@ -505,14 +523,17 @@ struct WebView: UIViewRepresentable {
             }
         }
 
-        private func triggerIAP(name: String, data: String) {
+        private func triggerIAP(name: String, data: [String: Any]) {
+            guard let bytes = try? JSONSerialization.data(withJSONObject: data),
+                  let json = String(data: bytes, encoding: .utf8) else { return }
             DispatchQueue.main.async {
-                self.safeEvaluateJavaScript("window.__bridgeCallbacks('\(name)', \(data));")
+                self.safeEvaluateJavaScript("window.__bridgeCallbacks('\(name)', \(json));")
             }
         }
     }
 }
 
+#if canImport(GoogleMobileAds)
 // MARK: - Rewarded Ads
 
 @MainActor
@@ -637,3 +658,4 @@ class InterstitialAdManager: NSObject, FullScreenContentDelegate {
         onClose?(); onClose = nil; interstitial = nil; load()
     }
 }
+#endif

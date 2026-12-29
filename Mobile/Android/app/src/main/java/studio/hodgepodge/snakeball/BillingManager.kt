@@ -3,6 +3,7 @@ package studio.hodgepodge.snakeball
 import android.app.Activity
 import android.util.Log
 import com.android.billingclient.api.*
+import com.android.billingclient.api.BillingClient.BillingResponseCode as Code
 
 /**
  * BillingManager — Google Play Billing Library wrapper.
@@ -15,7 +16,7 @@ class BillingManager(
     // Result of an ACTIVE, user-initiated purchase (an in-flight web promise is
     // waiting on it). Do NOT consume here — the web verifies + grants server-side
     // and then calls finishTransaction() to consume.
-    private val onPurchaseResult: (success: Boolean, purchaseToken: String?, productId: String?, error: String?) -> Unit,
+    private val onPurchaseResult: (productId: String, requestId: String?, purchaseToken: String?, error: String?) -> Unit,
     // A purchase re-surfaced with NO in-flight promise: a prior purchase that was
     // never consumed (app killed before grant), or ITEM_ALREADY_OWNED. The web
     // verifies + grants + finishes it out of band. Prevents "paid, got nothing".
@@ -31,7 +32,7 @@ class BillingManager(
         )
     }
 
-    private var billingClient: BillingClient = BillingClient.newBuilder(activity)
+    private val billingClient: BillingClient = BillingClient.newBuilder(activity)
         .setListener(this)
         // Billing v8 removed the no-arg enablePendingPurchases(). One-time products
         // only — Snakeball sells consumables, so do NOT add enablePrepaidPlans().
@@ -40,153 +41,216 @@ class BillingManager(
         )
         .build()
 
-    private var productDetailsList: List<ProductDetails> = emptyList()
-    private var isConnected = false
-
-    // ─── Connection ──────────────────────────────────────
-
-    fun startConnection(onReady: () -> Unit = {}) {
-        billingClient.startConnection(object : BillingClientStateListener {
-            override fun onBillingSetupFinished(billingResult: BillingResult) {
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    isConnected = true
-                    Log.d(TAG, "Billing client connected")
-                    onReady()
-                } else {
-                    Log.e(TAG, "Billing setup failed: ${billingResult.debugMessage}")
-                }
-            }
-
-            override fun onBillingServiceDisconnected() {
-                isConnected = false
-                Log.w(TAG, "Billing service disconnected")
-            }
-        })
+    // Main thread only. Keep the exact attempt alive through the sheet even if
+    // the JS promise times out. Never rebind a late result to a newer JS id.
+    private class Attempt(val productId: String, val requestId: String?) {
+        var launchedAt: Long? = null
     }
+    private var active: Attempt? = null
+    private val seenTokens = mutableSetOf<String>()
+    private val waiting = mutableListOf<(Boolean) -> Unit>()
+    private var destroyed = false
 
-    private fun ensureConnected(action: () -> Unit) {
-        if (isConnected) {
-            action()
-        } else {
-            startConnection { action() }
+    // Startup, onResume and JS-ready recovery can all arrive during setup.
+    private fun connect(callback: (Boolean) -> Unit) {
+        if (destroyed) return
+        if (billingClient.isReady) return callback(true)
+        waiting.add(callback)
+        if (waiting.size > 1) return
+        try {
+            billingClient.startConnection(object : BillingClientStateListener {
+                override fun onBillingSetupFinished(result: BillingResult) {
+                    activity.runOnUiThread { connected(result.responseCode == Code.OK) }
+                }
+
+                override fun onBillingServiceDisconnected() {
+                    activity.runOnUiThread {
+                        connected(false)
+                        // A sheet may still send its result after disconnection.
+                        active?.takeIf { it.launchedAt == null }?.let { complete(it, "failed") }
+                    }
+                }
+            })
+        } catch (_: RuntimeException) {
+            connected(false)
         }
     }
 
-    // ─── Load Products ───────────────────────────────────
+    private fun connected(ready: Boolean) {
+        val callbacks = waiting.toList()
+        waiting.clear()
+        callbacks.forEach { it(ready) }
+    }
 
-    private fun loadProductDetails(onLoaded: () -> Unit) {
-        ensureConnected {
-            val productList = PRODUCT_IDS.map { id ->
-                QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(id)
-                    .setProductType(BillingClient.ProductType.INAPP)
-                    .build()
-            }
-            val params = QueryProductDetailsParams.newBuilder()
-                .setProductList(productList)
-                .build()
+    private fun complete(attempt: Attempt, error: String?, token: String? = null) {
+        if (active !== attempt) return
+        active = null
+        onPurchaseResult(attempt.productId, attempt.requestId, token, error)
+    }
 
-            // v8 changed the callback's second arg from List<ProductDetails> to
-            // QueryProductDetailsResult; the list moved to .productDetailsList.
-            billingClient.queryProductDetailsAsync(params) { billingResult, queryResult ->
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    productDetailsList = queryResult.productDetailsList
-                } else {
-                    Log.e(TAG, "Failed to load products: ${billingResult.debugMessage}")
+    fun purchase(productId: String, requestId: String?) {
+        if (active != null || productId !in PRODUCT_IDS || destroyed) {
+            onPurchaseResult(productId, requestId, null, if (active != null) "busy" else "failed")
+            return
+        }
+        val attempt = Attempt(productId, requestId)
+        active = attempt
+        // Abandon a stuck preflight before a late callback can open a sheet.
+        activity.window.decorView.postDelayed({
+            if (attempt.launchedAt == null) complete(attempt, "failed")
+        }, 30_000)
+        queryOwned { owned ->
+            if (active !== attempt) return@queryOwned
+            owned?.forEach { seenTokens.add(it.purchaseToken) }
+            val existing = owned?.firstOrNull { productId in it.products }
+            when {
+                owned == null -> complete(attempt, "failed")
+                existing == null -> loadAndLaunch(attempt)
+                existing.purchaseState == Purchase.PurchaseState.PURCHASED -> {
+                    complete(attempt, "owned")
+                    deferPurchase(existing)
                 }
-                onLoaded()
+                existing.purchaseState == Purchase.PurchaseState.PENDING -> complete(attempt, "pending")
+                else -> complete(attempt, "failed")
             }
         }
     }
 
-    // ─── Purchase ─────────────────────────────────────────
-
-    fun purchase(productId: String) {
-        ensureConnected {
-            val launch = {
-                val productDetails = productDetailsList.find { it.productId == productId }
-                if (productDetails == null) {
-                    Log.e(TAG, "Product not found: $productId")
-                    onPurchaseResult(false, null, productId, "product_not_found")
-                } else {
-                    val billingFlowParams = BillingFlowParams.newBuilder()
-                        .setProductDetailsParamsList(
-                            listOf(
-                                BillingFlowParams.ProductDetailsParams.newBuilder()
-                                    .setProductDetails(productDetails)
-                                    .build()
-                            )
-                        )
-                        .build()
-
-                    val result = billingClient.launchBillingFlow(activity, billingFlowParams)
-                    if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                        Log.e(TAG, "Launch billing flow failed: ${result.debugMessage}")
-                        onPurchaseResult(false, null, productId, "launch_failed")
+    private fun loadAndLaunch(attempt: Attempt) {
+        val product = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(attempt.productId)
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+        val params = QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()
+        try {
+            billingClient.queryProductDetailsAsync(params) { result, query ->
+                activity.runOnUiThread {
+                    if (active !== attempt) return@runOnUiThread
+                    val details = query.productDetailsList.firstOrNull { it.productId == attempt.productId }
+                    if (result.responseCode != Code.OK || details == null || activity.isFinishing || activity.isDestroyed) {
+                        complete(attempt, "failed")
+                        return@runOnUiThread
+                    }
+                    try {
+                        val item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(details).build()
+                        val flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(item)).build()
+                        attempt.launchedAt = System.currentTimeMillis()
+                        val launch = billingClient.launchBillingFlow(activity, flow)
+                        if (launch.responseCode != Code.OK) failFlow(attempt, launch.responseCode)
+                    } catch (_: RuntimeException) {
+                        complete(attempt, if (attempt.launchedAt == null) "failed" else "unknown")
                     }
                 }
             }
-            // Make sure we have product details before launching the flow.
-            if (productDetailsList.isEmpty()) loadProductDetails { launch() } else launch()
+        } catch (_: RuntimeException) {
+            complete(attempt, "failed")
         }
     }
 
-    // ─── PurchasesUpdatedListener ─────────────────────────
-
-    override fun onPurchasesUpdated(billingResult: BillingResult, purchases: MutableList<Purchase>?) {
-        when (billingResult.responseCode) {
-            BillingClient.BillingResponseCode.OK -> {
-                purchases?.forEach { purchase ->
-                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-                        val productId = purchase.products.firstOrNull() ?: ""
-                        onPurchaseResult(true, purchase.purchaseToken, productId, null)
-                    }
-                }
-            }
-            BillingClient.BillingResponseCode.USER_CANCELED -> {
-                onPurchaseResult(false, null, null, "cancelled")
-            }
-            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                // A previously-purchased consumable wasn't consumed yet. Google
-                // does NOT pass the purchase list here (`purchases` is null), so
-                // the old forEach was a no-op and the in-flight web promise hung
-                // forever. Query the owned purchases and re-deliver them out of
-                // band (verify + grant + consume) instead.
+    private fun failFlow(attempt: Attempt, code: Int, afterLaunch: Boolean = false) {
+        when (code) {
+            Code.USER_CANCELED -> complete(attempt, "cancelled")
+            Code.ITEM_ALREADY_OWNED -> {
+                complete(attempt, "owned")
                 redeliverUnconsumedPurchases()
             }
-            else -> {
-                Log.e(TAG, "Purchase error: ${billingResult.responseCode} - ${billingResult.debugMessage}")
-                onPurchaseResult(false, null, null, "failed")
+            else -> complete(attempt, if (afterLaunch) "unknown" else "failed")
+        }
+    }
+
+    override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
+        activity.runOnUiThread {
+            if (destroyed) return@runOnUiThread
+            val attempt = active?.takeIf { it.launchedAt != null }
+            if (result.responseCode != Code.OK) {
+                if (attempt != null) failFlow(attempt, result.responseCode, afterLaunch = true)
+                else if (result.responseCode == Code.ITEM_ALREADY_OWNED) redeliverUnconsumedPurchases()
+                return@runOnUiThread
+            }
+            if (purchases.isNullOrEmpty()) {
+                if (attempt != null) complete(attempt, "unknown")
+                return@runOnUiThread
+            }
+            // Play also sends pending approvals and other purchases to this
+            // listener. Never use the latest JS id for an ambiguous receipt.
+            for (purchase in purchases) {
+                val token = purchase.purchaseToken
+                val fresh = seenTokens.add(token)
+                if (attempt == null || !fresh || purchase.products.singleOrNull() != attempt.productId) {
+                    deferPurchase(purchase)
+                    continue
+                }
+                if (purchases.size != 1 || purchase.purchaseTime < (attempt.launchedAt ?: Long.MAX_VALUE)) {
+                    // Clock skew or a batch prevents positive attribution.
+                    // Close this attempt without crediting a specific JS request.
+                    // Verification still uses only the deferred store token.
+                    complete(attempt, "unknown")
+                    deferPurchase(purchase)
+                    continue
+                }
+                when (purchase.purchaseState) {
+                    Purchase.PurchaseState.PURCHASED ->
+                        if (token.isNotBlank()) complete(attempt, null, token) else complete(attempt, "unknown")
+                    Purchase.PurchaseState.PENDING -> complete(attempt, "pending")
+                    else -> complete(attempt, "unknown")
+                }
             }
         }
     }
 
-    // ─── Recovery: re-deliver unconsumed purchases ────────
-    // Play Billing REQUIRES querying owned purchases on startup/resume so a
-    // purchase that wasn't consumed (app killed before the server grant, or
-    // ITEM_ALREADY_OWNED) is delivered again. Each is handed to the web out of
-    // band to verify + grant + consume — so money is never taken without reward.
-    fun redeliverUnconsumedPurchases() {
-        ensureConnected {
-            val params = QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.INAPP)
-                .build()
-            billingClient.queryPurchasesAsync(params) { result, purchases ->
-                if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
-                purchases.forEach { purchase ->
-                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-                        val productId = purchase.products.firstOrNull() ?: ""
-                        onDeferredPurchase(purchase.purchaseToken, productId)
+    private fun queryOwned(callback: (List<Purchase>?) -> Unit) {
+        connect { ready ->
+            if (!ready) return@connect callback(null)
+            val params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()
+            try {
+                billingClient.queryPurchasesAsync(params) { result, purchases ->
+                    activity.runOnUiThread {
+                        if (!destroyed) callback(purchases.takeIf { result.responseCode == Code.OK })
+                    }
+                }
+            } catch (_: RuntimeException) {
+                callback(null)
+            }
+        }
+    }
+
+    private fun deferPurchase(purchase: Purchase) {
+        val id = purchase.products.singleOrNull() ?: return
+        if (id in PRODUCT_IDS && purchase.purchaseState == Purchase.PurchaseState.PURCHASED &&
+            purchase.purchaseToken.isNotBlank()) {
+            onDeferredPurchase(purchase.purchaseToken, id)
+        }
+    }
+
+    fun redeliverUnconsumedPurchases(onResume: Boolean = false) {
+        // Capture the sheet before querying. Never settle a different request
+        // that started while Play was fetching the inventory.
+        val sheet = active?.takeIf { onResume && it.launchedAt != null }
+        queryOwned { owned ->
+            if (owned == null) return@queryOwned
+            if (sheet != null && active === sheet) {
+                val item = owned.singleOrNull { sheet.productId in it.products }
+                if (item != null && item.products.singleOrNull() == sheet.productId &&
+                    item.purchaseToken.isNotBlank() &&
+                    item.purchaseTime >= (sheet.launchedAt ?: Long.MAX_VALUE) &&
+                    seenTokens.add(item.purchaseToken)) {
+                    // Inventory proves ownership, not a JS request id. Keep
+                    // the receipt out of band even when releasing the sheet.
+                    when (item.purchaseState) {
+                        Purchase.PurchaseState.PURCHASED -> complete(sheet, "owned")
+                        Purchase.PurchaseState.PENDING -> complete(sheet, "pending")
                     }
                 }
             }
+            owned.forEach(::deferPurchase)
         }
     }
 
     // ─── Consume (consumables → consume also acknowledges) ─
 
     fun finishTransaction(purchaseToken: String, productId: String) {
-        ensureConnected {
+        connect { ready ->
+            if (!ready) return@connect
             val params = ConsumeParams.newBuilder()
                 .setPurchaseToken(purchaseToken)
                 .build()
@@ -197,6 +261,9 @@ class BillingManager(
     }
 
     fun destroy() {
+        destroyed = true
+        waiting.clear()
+        active = null
         billingClient.endConnection()
     }
 }
