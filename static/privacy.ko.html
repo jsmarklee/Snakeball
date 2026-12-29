@@ -49,7 +49,7 @@
   <li><strong>거래 영수증</strong> — 구매를 확인하고 아이템을 지급할 수 있도록 스토어가 서명된 영수증을 보냅니다. 회사는 카드 번호, 청구지 주소, Apple / Google / 토스 계정 정보를 받지 <em>않습니다</em>. 다만 앱인토스를 이용하는 경우 위에서 설명한 로그인 정보는 예외입니다.</li>
   </ul>
   <h3>광고 및 추적</h3>
-  <p><strong>현재 모든 플랫폼에서 광고가 꺼져 있으며, 광고 보상을 제공하지 않습니다.</strong> 다만 Google AdMob SDK는 앱에 연결되어 있으므로, SDK가 어떠한 데이터도 처리하지 않는다고 단정하지 않습니다. 광고가 표시되는 경우에는 비맞춤형 광고로 표시됩니다.</p>
+  <p><strong>현재 모든 플랫폼에서 광고가 꺼져 있으며, 광고 보상을 제공하지 않습니다.</strong> 이번 iOS 버전에서는 Google AdMob SDK를 제외했습니다. Android 앱에는 SDK가 연결되어 있으므로, SDK가 어떠한 데이터도 처리하지 않는다고 단정하지 않습니다. 광고가 표시되는 경우에는 비맞춤형 광고로 표시됩니다.</p>
   <p><strong>회사는 다른 회사의 앱이나 웹사이트에 걸쳐 이용자를 추적하지 않습니다.</strong> Balldozer는 앱 추적 투명성(App Tracking Transparency) 권한을 요청하지 않고 iOS 광고 식별자(IDFA)를 사용하지 않습니다. 앱의 개인정보 매니페스트에는 <code>NSPrivacyTracking = false</code>로 선언되어 있습니다. 광고 및 플랫폼 제공업체는 자체 정책에 따라 기기 및 이용 신호를 수집할 수 있습니다(3항 참조).</p>
   <h2>2. 정보의 이용 목적</h2>
   <ul>
@@ -63,7 +63,7 @@
   <h2>3. 제3자 서비스</h2>
   <ul>
   <li><strong>Google Firebase</strong> — Authentication, Firestore, Cloud Functions — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>정책</a></li>
-  <li><strong>Google AdMob</strong> — 앱에 SDK가 연결되어 있으며 현재 광고는 꺼져 있음 — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>정책</a></li>
+  <li><strong>Google AdMob</strong> — Android에만 SDK 포함, 광고 꺼짐 — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>정책</a></li>
   <li><strong>Apple Game Center</strong>(iOS) / <strong>Google Play Games</strong>(Android) — 선택적인 플랫폼 리더보드 점수 제출</li>
   <li><strong>Apple StoreKit</strong>, <strong>Google Play Billing</strong> 및 이용하는 경우 <strong>앱인토스</strong> — 플랫폼이 처리하는 결제 및 영수증 확인</li>
   </ul>

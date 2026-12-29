@@ -49,7 +49,7 @@
   <li><strong>Transaction receipts</strong> — the store sends us a signed receipt so we can verify the purchase and grant the item. We do <em>not</em> receive your card number, billing address, or your Apple / Google / Toss account details, other than the Apps in Toss login information described above where that applies.</li>
   </ul>
   <h3>Ads and tracking</h3>
-  <p><strong>Ads are currently turned off on all platforms, and no ad rewards are offered.</strong> The Google AdMob SDK is still linked in the app, so we do not claim that it processes no data. Where ads are shown, they are non-personalized.</p>
+  <p><strong>Ads are currently turned off on all platforms, and no ad rewards are offered.</strong> This iOS release excludes the Google AdMob SDK. The Android app still includes it, so we do not claim that it processes no data. Where ads are shown, they are non-personalized.</p>
   <p><strong>We do not track you across other companies’ apps or websites.</strong> Balldozer does not request App Tracking Transparency permission and does not use the iOS Advertising Identifier (IDFA); the app’s privacy manifest declares <code>NSPrivacyTracking = false</code>. Ad and platform providers may still collect device and usage signals under their own policies (see section 3).</p>
   <h2>2. How we use information</h2>
   <ul>
@@ -63,7 +63,7 @@
   <h2>3. Third-party services</h2>
   <ul>
   <li><strong>Google Firebase</strong> — Authentication, Firestore, Cloud Functions — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>policy</a></li>
-  <li><strong>Google AdMob</strong> — SDK linked in the app; ads are currently off — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>policy</a></li>
+  <li><strong>Google AdMob</strong> — SDK included on Android only, ads off — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>policy</a></li>
   <li><strong>Apple Game Center</strong> (iOS) / <strong>Google Play Games</strong> (Android) — optional native leaderboard submission</li>
   <li><strong>Apple StoreKit</strong>, <strong>Google Play Billing</strong> and, where used, <strong>Apps in Toss</strong> — purchase processing and receipt verification, handled by the platform</li>
   </ul>

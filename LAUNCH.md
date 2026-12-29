@@ -1,6 +1,6 @@
 # Snakeball — 출시 체크리스트 (형이 할 일)
 
-**2026-12-26 · 출시 보류.** [현행 순서와 중단 기준](docs/PRELAUNCH-RUNBOOK.md#rc26)을 먼저 확인한다. 7월 경제 초기화와 9월 복구 전환은 완료됐다. createdAt 백필과 MIGRATION_CUTOFF_MS 갱신은 다시 실행하지 않는다. 아래는 과거 체크리스트다. 시크릿·배포 상태는 [9월 기록](docs/audit/2026-09-04-release-readiness.md)과 현재 콘솔에서 대조한다. 별도 승인 전 배포·제출·운영 변경 금지.
+**2026-12-29 · 제출 및 공개 보류.** [현행 순서와 중단 기준](docs/PRELAUNCH-RUNBOOK.md#ready29)을 먼저 확인한다. 7월 경제 초기화와 9월 복구 전환은 완료됐다. createdAt 백필과 MIGRATION_CUTOFF_MS 갱신은 다시 실행하지 않는다. [계정 소유자의 현재 확인 항목](docs/STORE_SUBMISSION.md)을 기준으로 한다. 아래는 과거 체크리스트다. 과거 광고 활성화·키 생성·운영 명령을 그대로 실행하지 않는다. 시크릿·배포 상태는 [9월 기록](docs/audit/2026-09-04-release-readiness.md)과 현재 콘솔에서 대조한다. 별도 승인 전 배포·제출·운영 변경 금지.
 
 ---
 

@@ -13,6 +13,7 @@ for (const page of ['privacy','terms']){
     assert.equal(doc.match(/<h2\b/g).length,page==='privacy'?11:12);
     assert(!/<script|onload=|javascript:/i.test(doc));
     assert(doc.includes('mailto:support@hodgepodge.studio'));
+    assert(/iOS.*AdMob SDK.*Android/.test(doc), page+lang+' SDK disclosure');
     if(page==='privacy'){
       assert(doc.includes("id='delete'"));
       assert(doc.includes('mailto:support@hodgepodge.studio?subject=Balldozer%20Data%20Deletion%20Request'));

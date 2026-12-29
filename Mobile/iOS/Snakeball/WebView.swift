@@ -2,7 +2,9 @@ import SwiftUI
 import UIKit
 import WebKit
 import StoreKit
+#if canImport(GoogleMobileAds)
 import GoogleMobileAds
+#endif
 import SafariServices
 import MessageUI
 
@@ -97,16 +99,20 @@ struct WebView: UIViewRepresentable {
         var parent: WebView
         weak var webView: WKWebView?
         private var retryOverlay: UIView?
+        #if canImport(GoogleMobileAds)
         private var rewardedAdManager: RewardedAdManager?
         private var interstitialAdManager: InterstitialAdManager?
+        #endif
 
         init(_ parent: WebView) {
             self.parent = parent
             super.init()
+            #if canImport(GoogleMobileAds)
             if nativeAdsEnabled {
                 self.rewardedAdManager = RewardedAdManager(coordinator: self)
                 self.interstitialAdManager = InterstitialAdManager()
             }
+            #endif
         }
 
         private func safeEvaluateJavaScript(_ js: String) {
@@ -333,6 +339,7 @@ struct WebView: UIViewRepresentable {
                     else if action == "showInterstitial" { self.triggerInterstitialClosed() }
                     return
                 }
+                #if canImport(GoogleMobileAds)
                 guard let rootVC = self.getRootViewController() else {
                     if action == "showRewardedAd" { self.triggerRewardCallback(success: false) }
                     else { self.triggerInterstitialClosed() }
@@ -349,6 +356,10 @@ struct WebView: UIViewRepresentable {
                 default:
                     break
                 }
+                #else
+                if action == "showRewardedAd" { self.triggerRewardCallback(success: false) }
+                else if action == "showInterstitial" { self.triggerInterstitialClosed() }
+                #endif
             }
         }
 
@@ -522,6 +533,7 @@ struct WebView: UIViewRepresentable {
     }
 }
 
+#if canImport(GoogleMobileAds)
 // MARK: - Rewarded Ads
 
 @MainActor
@@ -646,3 +658,4 @@ class InterstitialAdManager: NSObject, FullScreenContentDelegate {
         onClose?(); onClose = nil; interstitial = nil; load()
     }
 }
+#endif

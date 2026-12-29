@@ -8,13 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		0004C71C0DB7C73C92200CCD /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7273166EA1489FC1C6D7C155 /* WebView.swift */; };
+		260DCBD6D4FB184FE6D6878E /* RecoveryCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76E77EC31D39229D98F3CDE2 /* RecoveryCredentialStore.swift */; };
 		32AB65CC3FAD97521B8087BA /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43EF99DFC1C0E0D44F3125B1 /* ContentView.swift */; };
 		53B0AD5DF31042A3124D5F1B /* SnakeballApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE91299D49CDE32DB1EC3EF /* SnakeballApp.swift */; };
-		74906B2E7ABAF083E99D99E1 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = 819976B19D0BA66E42CC94DE /* GoogleMobileAds */; };
 		90E9D17C426BC79134275D5D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0F646BE5CEA3DCB9477B44DA /* Assets.xcassets */; };
 		96056E5748247F43AB025EC3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 554D0E36FEE34A567DDA7B08 /* PrivacyInfo.xcprivacy */; };
 		9F6A2F686C3106EA20B6F6D3 /* StoreKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01333EFD487216A451147446 /* StoreKitManager.swift */; };
-		A1C4E8926B1748F5A9D70231 /* RecoveryCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D219A43E8650C1F9247EAB /* RecoveryCredentialStore.swift */; };
 		C417EA9E755AA05F671FC197 /* GameCenterManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675B7616D8FB4C55CD64AD86 /* GameCenterManager.swift */; };
 /* End PBXBuildFile section */
 
@@ -26,21 +25,10 @@
 		554D0E36FEE34A567DDA7B08 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		675B7616D8FB4C55CD64AD86 /* GameCenterManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenterManager.swift; sourceTree = "<group>"; };
 		7273166EA1489FC1C6D7C155 /* WebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebView.swift; sourceTree = "<group>"; };
-		B7D219A43E8650C1F9247EAB /* RecoveryCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryCredentialStore.swift; sourceTree = "<group>"; };
+		76E77EC31D39229D98F3CDE2 /* RecoveryCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecoveryCredentialStore.swift; sourceTree = "<group>"; };
 		964FE30603263DA0C1BE642A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		DA335F51393EE52289BF1709 /* Snakeball.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Snakeball.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		4801269383A380FEF09C55F4 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				74906B2E7ABAF083E99D99E1 /* GoogleMobileAds in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		051CD221820E974C4FBEA391 = {
@@ -59,7 +47,7 @@
 				675B7616D8FB4C55CD64AD86 /* GameCenterManager.swift */,
 				964FE30603263DA0C1BE642A /* Info.plist */,
 				554D0E36FEE34A567DDA7B08 /* PrivacyInfo.xcprivacy */,
-				B7D219A43E8650C1F9247EAB /* RecoveryCredentialStore.swift */,
+				76E77EC31D39229D98F3CDE2 /* RecoveryCredentialStore.swift */,
 				2BE91299D49CDE32DB1EC3EF /* SnakeballApp.swift */,
 				01333EFD487216A451147446 /* StoreKitManager.swift */,
 				7273166EA1489FC1C6D7C155 /* WebView.swift */,
@@ -84,7 +72,6 @@
 			buildPhases = (
 				C253B653631E7E31325EDA0D /* Sources */,
 				E5AC309E10851E99157CBD5C /* Resources */,
-				4801269383A380FEF09C55F4 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -92,7 +79,6 @@
 			);
 			name = Snakeball;
 			packageProductDependencies = (
-				819976B19D0BA66E42CC94DE /* GoogleMobileAds */,
 			);
 			productName = Snakeball;
 			productReference = DA335F51393EE52289BF1709 /* Snakeball.app */;
@@ -122,9 +108,6 @@
 			);
 			mainGroup = 051CD221820E974C4FBEA391;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				FE93514B94B6C12D1BF47491 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 572170625863E770FF78DC19 /* Products */;
 			projectDirPath = "";
@@ -154,9 +137,9 @@
 			files = (
 				32AB65CC3FAD97521B8087BA /* ContentView.swift in Sources */,
 				C417EA9E755AA05F671FC197 /* GameCenterManager.swift in Sources */,
+				260DCBD6D4FB184FE6D6878E /* RecoveryCredentialStore.swift in Sources */,
 				53B0AD5DF31042A3124D5F1B /* SnakeballApp.swift in Sources */,
 				9F6A2F686C3106EA20B6F6D3 /* StoreKitManager.swift in Sources */,
-				A1C4E8926B1748F5A9D70231 /* RecoveryCredentialStore.swift in Sources */,
 				0004C71C0DB7C73C92200CCD /* WebView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -353,25 +336,6 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		FE93514B94B6C12D1BF47491 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 13.1.0;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		819976B19D0BA66E42CC94DE /* GoogleMobileAds */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = FE93514B94B6C12D1BF47491 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
-			productName = GoogleMobileAds;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 9CA61B5BF3DC5D8AA4E26F1C /* Project object */;
 }
