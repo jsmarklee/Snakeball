@@ -7057,7 +7057,8 @@ function dragMove(x, y) {
     // 창 안의 이동만 본다 → 직전 가로 조향 거리가 섞이지 않는다(조향 직후 점프 플릭 유실 방지).
     const o = flickSamples[0];
     const fdx = x - o.x, fdy = y - o.y;
-    if (Math.abs(fdy) > FLICK_PX && Math.abs(fdy) > 1.5 * Math.abs(fdx) && now - lastFlickAt > 250) {
+    // 같은 홀드의 되튐만 막고, 손을 뗐다 다시 그으면 즉시 플릭을 받는다.
+    if (Math.abs(fdy) > FLICK_PX && Math.abs(fdy) > 1.5 * Math.abs(fdx) && (!flickInDrag || now - lastFlickAt > 250)) {
         lastFlickAt = now; flickInDrag = true;
         if (fdy < 0) handleSwipeUp(); else handleSwipeDown();
         flickSamples = [{ x, y, t: now }];
