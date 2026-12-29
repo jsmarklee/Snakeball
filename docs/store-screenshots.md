@@ -1,5 +1,13 @@
 # 스토어 스크린샷
 
+## 2026-12-29 · 현행 등록 세트
+
+[미리보기](store/out/current/preview.jpg) · [Apple 등록본](store/out/current/apple-medium) · [Play 등록본](store/out/current/play-phone). 로컬 산출물은 gitignore 대상이다. 언어별 주행, 점프, 결과 복기, 스킨, 홈 순으로 각각 다섯 장이다. 영어·한국어·일본어·대만 번체만 등록했다.
+
+[캡처 도구](../tools/capture-store-current.mjs)는 공유 heavy 잠금 안에서 Playwright와 Chromium으로 실행한다. 현행 게임 원본, 외부 요청 차단, 고정 해시 Three.js, 저장 언어와 정상 입력을 썼다. 실기기 촬영은 아니다. 미리보기의 Apple 원본은 1320×2868이며 현재 콘솔 중형 슬롯용으로 sips -z 2622 1206으로 축소한 PNG 20장을 등록했다. Play는 1080×1920 PNG 20장, 기존 언어별 1024×500 배너와 앱 아이콘의 512px 축소본을 등록했다. 미디어 관리자에서 대형·상속 슬롯은 별도 확인이 필요하다.
+
+## 이전 세트 · 신규 등록에 재사용하지 않음
+
 한국어 · English · 日本語 · 繁體中文 4개 언어, App Store 6.9" + Google Play 2개 규격.
 **총 40장** = 4 언어 × 2 규격 × 5 프레임.
 
