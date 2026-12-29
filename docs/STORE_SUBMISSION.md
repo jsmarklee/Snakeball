@@ -2,14 +2,46 @@
 
 표기명은 **Balldozer / 볼도저**, Toss 설정의 `appName`은 `balldozer`다. 콘솔에 옮길 4개 언어 문구는 [store-listing.md](store-listing.md), 제출 이미지는 [store-screenshots.md](store-screenshots.md)에 있다. 무료 다운로드와 소비성 인앱 상품 4종이 제출안에 있다. 출시 국가, 상품 등록, 서명과 계정 상태는 실제 콘솔에서 확인한다. Toss 제출안은 한국 전용이다. [콘솔 관문](PRELAUNCH-RUNBOOK.md) · [상품과 오너 항목](../LAUNCH.md)
 
+## 12월 29일 · 계정 소유자가 처리할 일
+
+1. **계정과 서명.** [App Store Connect](https://appstoreconnect.apple.com/)의 계약·세금·은행 정보와 서명 팀을 확인한다. [Play Console](https://play.google.com/console/)에서 프로덕션 접근 가능 여부와 기존 업로드 키 유무를 확인한다. 현재 로컬 Android 업로드 서명 설정이 없다. 기존 키가 있다면 교체하지 않는다. 인증 정보는 공식 화면 또는 로컬 보안 저장소에만 입력한다.
+2. **판매와 권리.** 판매 국가·등급 설문·상품 가격·지원 메일 수신 및 삭제 요청 처리 가능 여부를 확정한다. 함께 만든 자료의 현 버전 사용·출시 권한, 아래 개인정보 고지와 실제 운영 주체·보존 기간을 확인한다. 오래된 자료는 필요할 때만 개인 정보를 가린 사본을 쓴다. 원본·개인 이메일 링크·기기 식별자를 심사 메모에 넣지 않는다.
+3. **검증 접근과 승인.** Apple 샌드박스와 Play 라이선스 테스트 계정 접근, 테스트용 UID 승인과 테스트 기기 사용 범위를 정한다. 테스트 업로드, Hosting 및 규칙 운영 반영, 심사 제출, 공개는 해당 시점별로 승인한다. iPhone 사용은 현재 보류다. 실제 결제는 필요 없다.
+
+### 준비된 스토어 입력 자료
+
+[앱 소개 4개 언어](store-listing.md) · [이미지 목록](store-screenshots.md) · [출시 검증](PRELAUNCH-RUNBOOK.md#ready29). 기존 홍보 이미지는 이전 버전에서 만들었다. 공개 전 최종 후보의 실제 화면과 맞추고 첫 세 장에서 피버 직전 선택, 점프·착지, 실패 복기를 보여준다. 현지 가격은 스토어 결제창에서 확인한다. 아래 표는 표시 이름과 지급 설명이며 가격 변경은 없다.
+
+| 상품 ID | English | 한국어 | 日本語 | 繁體中文 |
+|---|---|---|---|---|
+| coins.5000 | Pouch of Coins · 5,000 coins | 코인 주머니 · 코인 5,000개 | コインの袋 · コイン5,000枚 | 金幣袋 · 5,000 枚金幣 |
+| coins.30000 | Chest of Coins · 30,000 coins | 코인 상자 · 코인 30,000개 | コインの宝箱 · コイン30,000枚 | 金幣寶箱 · 30,000 枚金幣 |
+| gems.small | Handful of Gems · 50 gems | 젬 한 줌 · 젬 50개 | ひと握りのジェム · ジェム50個 | 一把寶石 · 50 顆寶石 |
+| gems.big | Bag of Gems · 200 gems | 젬 주머니 · 젬 200개 | ジェムの袋 · ジェム200個 | 寶石袋 · 200 顆寶石 |
+
+### App Review Notes 초안
+
+> Tap TAP TO PLAY on the home screen. No manual sign-in or purchase is required to run. An internet connection is needed to load the game and verify purchases.
+>
+> Swipe left or right to change one of five lanes, up to jump, and down to land early. Your ball count must exceed the number on a cube. A cheap lane preserves your tail. A more costly break can fill the Fever meter faster. Green, yellow and orange breaks add 1, 2 and 5 segments respectively. At 12, Fever lets you clear rows and recover balls. Plan the landing before it ends. After a collision, check the lane recap and tap PLAY AGAIN to try another route for free.
+>
+> SHOP → Get Coins contains four consumables. Purchases are verified on the server. Unfinished purchases are rechecked. SETTINGS → Recovery Code transfers an existing account. SETTINGS → Delete My Data starts permanent deletion. Advertising is disabled in this version.
+
+[Apple 4.1 및 4.2](https://developer.apple.com/app-store/review/guidelines/#design) 대응은 직접 조작 가능한 선택과 결과를 우선한다. 별도 소명 시 공동 개발한 과거 시제품을 다시 만들었다는 설명과 검증 가능한 개발 자료를 준비한다. 장르 최초나 경쟁작보다 앞섰다는 주장은 하지 않는다. 승인 여부는 Apple의 판단이다.
+
+### 방침과 삭제 URL
+
+- 공개 예정 기준 주소는 https://snakeball-game.web.app/privacy.html 이며 앱 밖 삭제 요청은 https://snakeball-game.web.app/privacy.html#delete 로 연결한다. 새 앵커와 다국어는 배포 후 공개 주소에서 재확인하고 콘솔에 입력한다.
+- 로컬 [English](../static/privacy.html) · [한국어](../static/privacy.ko.html) · [日本語](../static/privacy.ja.html) · [繁體中文](../static/privacy.zh-TW.html). 각 페이지에서 같은 언어의 약관과 삭제 요청 이메일을 연다. [Apple 자동 생성 계정 삭제](https://developer.apple.com/support/offering-account-deletion-in-your-app/)와 [Play 외부 요청 경로](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en)를 대조한다. 이메일은 앱 밖의 추가 수단이며 앱 내 삭제에는 이메일을 요구하지 않는다.
+
 ## 연령 등급 설문
 
-이전 초안은 폭력·공포·성적 콘텐츠, 도박·유료 확률형 아이템, 사용자 간 채팅을 없음으로 분류했다. 공개 랭킹에는 사용자가 정한 1–16자 닉네임이 표시되며 서버 금칙어 검사를 거친다. 내장 구매와 랭킹 닉네임을 설문에 반영하고, 제출 빌드의 실제 광고·SDK 설정과 위치정보 항목을 확인한다. 주 체크아웃의 웹에서 광고 플래그는 꺼져 있으며, 개인정보처리방침에는 광고가 제공될 때 비개인화 방식이라고 명시돼 있다. 예전 예상 등급은 App Store 4+와 Play 전체이용가였고, 확정 등급은 콘솔 설문 결과를 기록한다.
+이전 초안은 폭력·공포·성적 콘텐츠, 도박·유료 확률형 아이템, 사용자 간 채팅을 없음으로 분류했다. 공개 랭킹에는 사용자가 정한 1–16자 닉네임이 표시되며 서버 금칙어 검사를 거친다. 내장 구매와 랭킹 닉네임을 설문에 반영하고, 제출 빌드의 실제 광고·SDK 설정과 위치정보 항목을 확인한다. 이번 후보는 웹과 양 앱 모두 광고를 끄고 방침에 SDK 연결 상태를 기재했다. 예전 예상 등급은 App Store 4+와 Play 전체이용가였고, 확정 등급은 콘솔 설문 결과를 기록한다.
 
 ## Play 데이터 보안 설문
 
 제출 빌드의 수집·공유 항목을 [개인정보처리방침 소스](../static/privacy.html), [iOS 개인정보 매니페스트](../Mobile/iOS/Snakeball/PrivacyInfo.xcprivacy), 이 Mac의 작업본 `docs/audit/2026-09-04-account-recovery-implementation.md`와 대조한다. 운영 선언은 각 플랫폼 빌드와 실제 SDK 설정을 확인한 뒤 제출한다.
 
-- 수집 항목을 익명 계정 ID, 앱별 복구 식별자, 게임 활동·진행 데이터, 공개 닉네임·점수, 구매 영수증, 보안용 IP 로그로 구분한다. Toss 앱별 사용자 키는 Toss 구매 흐름에서 해당된다. 복구 식별자는 앱별 값으로 설명한다.
+- 수집 항목을 익명 계정 ID, 앱별 복구 식별자, 게임 활동·진행 데이터, 공개 닉네임·점수, 구매 영수증, 보안용 IP 로그로 구분한다. 토스에서는 첫 계정 연결·복구 및 주문 확인 시 구매 없이도 앱별 사용자 키와 연결 시각을 저장할 수 있다. 복구 식별자는 앱별 값으로 설명한다.
 - Firebase, 광고가 켜진 빌드의 AdMob, 선택형 네이티브 랭킹과 각 플랫폼 결제 서비스의 수집·공유 분류를 각각 확인한다. 기존 정책은 앱 간 추적을 하지 않는다고 명시한다. 전송 암호화, 계정 연결 여부, 삭제 후 거래 검증 기록의 처리도 제출 답변에 반영한다.
 - 게임의 **Settings → Delete My Data** 경로, 외부 삭제 요청 경로 및 실제 삭제 결과는 제출 전에 확인한다. 세부 실기기 검증 목록은 이 Mac의 작업본 `docs/audit/2026-09-04-release-readiness.md`의 `Manual release tests`에 있다. [출시 런북](PRELAUNCH-RUNBOOK.md)

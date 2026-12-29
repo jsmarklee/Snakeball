@@ -37,6 +37,14 @@
 		<string>hp-snarl</string>
 		<string>hp-slots</string>
 	</array>
+	<!-- The game and native recovery UI select translations programmatically. -->
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ko</string>
+		<string>ja</string>
+		<string>zh-Hant</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Balldozer</string>
 	<key>CFBundleName</key>

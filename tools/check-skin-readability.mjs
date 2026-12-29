@@ -201,23 +201,28 @@ for (let i = 0; i < solid.length; i++)
     grants.set(m[1], `${Number(m[3]).toLocaleString('en-US')} ${m[2]}`);
   if (grants.size < 3) die(`STORE 지급량을 ${grants.size}개밖에 못 읽었다`);
 
-  let checked = 0;
-  const visit = (node) => {
-    if (Array.isArray(node)) return node.forEach(visit);
-    if (!node || typeof node !== 'object') return;
-    if (node.productID && Array.isArray(node.localizations)) {
-      const want = grants.get(node.productID);
-      if (want)
-        for (const loc of node.localizations) {
-          checked++;
-          if (loc.description !== want)
-            fails.push(`[3] ${node.productID} 설명 '${loc.description}' ≠ 실제 지급 '${want}'`);
-        }
-    }
-    Object.values(node).forEach(visit);
-  };
-  visit(doc);
-  if (checked === 0) die('.storekit 에서 대조할 상품을 하나도 못 찾았다');
+  const seen = new Set(), ids = new Set();
+  for (const product of doc.products) {
+    const want = grants.get(product.productID);
+    if (!want || seen.has(product.productID) || !product.internalID || ids.has(product.internalID))
+      die('Unknown or duplicate StoreKit product: ' + product.productID);
+    seen.add(product.productID);
+    ids.add(product.internalID);
+    const [n, unit] = want.split(' ');
+    const expected = unit === 'coins'
+      ? [want, '코인 '+n+'개', 'コイン'+n+'枚', n+' 枚金幣']
+      : [want, '젬 '+n+'개', 'ジェム'+n+'個', n+' 顆寶石'];
+    const locales = ['en_US', 'ko_KR', 'ja_JP', 'zh_TW'];
+    const labels = storeBlock[1].split("id:'"+product.productID+"'")[1].match(/title:L\(([^)]*)\)/)[1];
+    const names = Array.from(labels.matchAll(/'([^']+)'/g), m => m[1]);
+    if (product.localizations.length !== locales.length) die('StoreKit locale count: ' + product.productID);
+    locales.forEach((locale, i) => {
+      const loc = product.localizations.find(l => l.locale === locale);
+      if (!loc || loc.description !== expected[i] || !names[i] || loc.displayName !== names[i])
+        fails.push('[3] ' + product.productID + ' localized name/grant mismatch: ' + locale);
+    });
+  }
+  if (seen.size !== grants.size || grants.size !== 4) die('StoreKit requires all four products');
 }
 
 const accents = palettes.filter((p) => p.accent !== undefined).length;
