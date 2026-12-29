@@ -18,8 +18,8 @@
 `~/repos/LessonLearned`(20/21/30) 1:1 대조로 누락돼 있던 핵심 픽스를 적용했습니다.
 
 **보안/안정성 (배포 필요):**
-- **IAP environment 게이트** (`functions/iapVerification.js`) — Sandbox/Xcode/라이선스-테스트 영수증이 $0로 실재화를 발행하던 구멍을 막음. 비-Production은 `config/test_accounts` 화이트리스트에 든 UID만 허용. (플레이북 §9-4 A1)
-  - ⚠️ **테스트 결제하려면**: Firestore에서 `config/test_accounts` 문서에 `{ uids: ["<내 익명 UID>"] }`를 넣어야 Sandbox/TestFlight 구매가 지급됩니다. 안 넣으면 테스터 구매가 `permission-denied`로 거부됩니다(정상 동작). 출시 후엔 빼기.
+- **IAP 테스트 조건** (`functions/iapVerification.js`) Apple 서버가 검증한 iOS Sandbox는 UID 등록 없이 허용한다. 별도 테스트 계정으로 격리한다. Xcode 로컬 구매는 Apple 서버 검증을 대체할 수 없다.
+  - Android 라이선스 테스트는 `config/test_accounts`에 승인된 UID가 있어야 한다. 무단 운영 변경 금지. [현행 서명·지급 검증 결과](docs/STORE_SUBMISSION.md) 참고.
 - **firestore.rules** — 서버 모더레이션 필드 `name`(+`bestScore`)을 클라 쓰기 화이트리스트에서 제거(욕설 닉네임이 리더보드로 새던 우회 차단). (§5)
 - **hosting 캐시 헤더**(`firebase.json`) — 진입 문서 `/`가 1시간 캐시돼 배포가 WebView에 안 닿던 함정 수정. (§30 §9)
 - **Firestore long-polling**(`index.html`) — WebView에서 리더보드 쿼리가 영영 hang하던 문제 + 8초 read 타임아웃. (§30 §9 / §21 P2.4)
