@@ -1,11 +1,11 @@
 # 스토어 스크린샷
 
-## 12월 30일 · 미등록 최신 후보
+## 12월 30일 · 양쪽 콘솔 초안 저장 완료
 
-[전체 비교](store/out/rc36/preview.jpg) · [iPhone 1320×2868](store/out/rc36/appstore-6.9) · [iPhone 1206×2622](store/out/rc36/apple-medium) · [Android](store/out/rc36/play-phone). 각 규격에 en, ko, ja, zh-Hant 5장씩. 운영 콘솔 등록본과 분리했다. 촬영 원본은 d9bd3aa75ad1…이며 Playwright Chromium에서 외부 요청 없이 정상 시작 후 좌측·점프·실패·홈·상점 순으로 캡처했다. 화면 순번은 주행, 점프, 실패 이유와 재시도, 스킨, 홈이다. 8개 결과에 현지화된 원인이 있고 iPhone 영어판은 허들, 나머지는 숫자 큐브였다. 중형은 큰 화면을 축소했다. 실기기 촬영 및 결제 심사 전용 이미지는 아니다. 기존 등록본은 수정하지 않았다.
+[전체 비교](store/out/rc36/preview.jpg) · [iPhone 1320×2868](store/out/rc36/appstore-6.9) · [iPhone 1206×2622](store/out/rc36/apple-medium) · [Android](store/out/rc36/play-phone). 각 규격에 en, ko, ja, zh-Hant 5장씩. 기존 파일과 분리했다. [언어별 문구와 화면 묶음](store/out/rc36/Balldozer-locales.zip) 촬영 원본은 d9bd3aa75ad1…이며 Playwright Chromium에서 외부 요청 없이 정상 시작 후 좌측·점프·실패·홈·상점 순으로 캡처했다. 화면 순번은 주행, 점프, 실패 이유와 재시도, 스킨, 홈이다. 8개 결과에 현지화된 원인이 있고 iPhone 영어판은 허들, 나머지는 숫자 큐브였다. 중형은 큰 화면을 축소했다. 실기기 촬영 및 결제 심사 전용 이미지는 아니다. 17시 기존 보관함 원본은 남기고 각 등록정보의 연결을 새 이미지로 교체했다. 두 스토어 모두 01~05 순서를 확인했다.
 
 
-## 2026-12-29 · 현행 등록 세트
+## 2026-12-29 · 이전 등록 세트
 
 [미리보기](store/out/current/preview.jpg) · [Apple 등록본](store/out/current/apple-medium) · [Play 등록본](store/out/current/play-phone). 로컬 산출물은 gitignore 대상이다. 언어별 주행, 점프, 결과 복기, 스킨, 홈 순으로 각각 다섯 장이다. 영어·한국어·일본어·대만 번체만 등록했다.
 
