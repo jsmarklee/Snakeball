@@ -1,5 +1,11 @@
 # 스토어 콘솔 제출 확인
 
+## 2026-12-30 22시 56분 KST · Google Play 버전 2, 결제 함수 수정 반영
+
+- 사용자 승인으로 verifyAndFulfillPurchase 한 개만 배포했다. 최초 사전 검사에서 firebase-admin 부재로 중단, 잠금 파일 기반 npm ci 후 같은 검사를 통과했다. 운영 리비전 00009-pey → 00010-mob ACTIVE, 트래픽 100%, 비밀 바인딩 8개 버전 동일. 배포된 모듈과 로컬 바이트 일치. 이전에 장애 주입을 포함한 Android 모의 검사에서 7/20이던 구버전이 20/20으로 개선됐다. 실제 결제 증거와 구분한다.
+- 버전 1은 Play 사전 검사를 통과했지만 Galaxy A16에서 첫 실행 시 InitializationProvider → WorkDatabase 생성 오류로 종료됐다. 기존 APK DEX와 R8 usage에서 WorkDatabase_Impl 공개 무인자 생성자 제거 확인. 이름과 생성자만 보존하는 규칙 적용. 기존 Studio 서명도 올바른 AAB 생성 후 별도 서명 파일 부재로 실패 표시되던 문제를 수정했다. Studio 주입값을 확인하고 일반 CLI는 서명 설정이 없으면 packageReleaseBundle에서 패키징 전에 중단한다. 격리 음성 검사로 실패와 AAB 미생성 확인.
+- Studio 42초 빌드 성공. 같은 업로드 인증서, 버전 코드 2, 1.0.0, 공개 ()V 생성자 확인. AAB SHA-256 3751f61b0c0c64fcddee06f2a6f6f743cf2c9bfa3abc859657380f664698dcb9. 이전 AAB 및 오류 증거는 docs/private/play51에 보존. Play 내부 초안과 프로덕션 대기 목록에서 1을 제외하고 2로 교체했다. 노트 4개 언어 원문 일치. [게시 개요](https://play.google.com/console/u/0/developers/6547580467865214861/app/4972603284685851589/publishing)에서 2 (1.0.0) 포함 변경 15건 미제출. 테스터 배포도 하지 않았다.
+
 ## 2026-12-30 22시 40분 KST · Android 1.0.0 (1) 제출 전
 
 - 사용자 지시에 따라 Android 출시 준비와 라이선스 테스트만 진행. [게시 개요](https://play.google.com/console/u/0/developers/6547580467865214861/app/4972603284685851589/publishing)에 프로덕션 버전 1과 노트 4개 언어를 저장했다. 심사·테스터 배포·출시 미실행. 이전 iOS 접수 상태는 건드리지 않았다. 제출 후 승인 시 전체 출시로 설정되어 있으므로 제출 전 결제 결과 확인 필수.

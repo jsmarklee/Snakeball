@@ -10,6 +10,11 @@
    public *;
 }
 
+# Room creates WorkManager's database by reflection during AndroidX Startup.
+-keep class androidx.work.impl.WorkDatabase_Impl {
+    public <init>();
+}
+
 # Preserve the line number information for debugging stack traces.
 -keepattributes SourceFile,LineNumberTable
 

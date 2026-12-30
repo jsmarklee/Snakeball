@@ -13,8 +13,8 @@ Mobile/Android/
   gradle/libs.versions.toml            # version catalog (core-ktx, activity, webkit, billing, ads)
   keystore.properties.example          # copy → keystore.properties (gitignored) for release signing
   app/
-    build.gradle.kts                   # namespace/appId studio.hodgepodge.snakeball, v1.0.0 (code 1)
-    proguard-rules.pro                 # keeps the AndroidBridge JS interface
+    build.gradle.kts                   # namespace/appId studio.hodgepodge.snakeball, v1.0.0 (code 2)
+    proguard-rules.pro                 # keeps the JS bridge and Room startup constructor
     src/main/
       AndroidManifest.xml              # portrait, INTERNET, AdMob app-id, https-only
       java/studio/hodgepodge/snakeball/
@@ -63,7 +63,7 @@ the Snakeball web layer no longer calls them.
    exactly (also in `BillingManager.PRODUCT_IDS` and the web `STORE`):
    `coins.5000`, `coins.30000`, `gems.small`, `gems.big`.
 4. **Signing**. Check the registered upload certificate in Play Console first.
-   Use the existing approved key via the ignored `keystore.properties`.
+   Use the existing approved key in Studio or via the ignored `keystore.properties`.
    Never create or replace a key merely because this checkout lacks that file.
 5. Verify the adaptive launcher icon and four localized store listings.
 6. **Package name** is `studio.hodgepodge.snakeball` (applicationId) — must match the
