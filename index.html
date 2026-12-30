@@ -94,20 +94,22 @@ html:lang(ja) .tab { padding-inline: 3px; }
 }
 @keyframes popupFade { from { opacity: 1; } to { opacity: 0; } }
 
-#result-screen {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    display: none; flex-direction: column; align-items: center;
-    padding: max(6px, env(safe-area-inset-top)) 12px max(6px, env(safe-area-inset-bottom));
+/* Preserve the actual road at impact. Lift it above the controls at 1:1 scale. */
+canvas.impact { transform: translateY(-27%); }
+#result-screen, #revive-screen {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+    padding: max(5vh, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
     overflow-y: auto; touch-action: pan-y;
-    background: rgba(10, 10, 26, 0.9);
+    background: linear-gradient(#08051a 0%, rgba(8,5,26,.89) 24%, rgba(8,5,26,.29) 43%,
+        rgba(8,5,26,.10) 60%, #090619 73%);
+    color: white; text-align: center; text-shadow: 0 2px 6px #090619;
 }
-#result-screen > * { flex-shrink: 0; }
-#result-screen > :first-child { margin-top: auto; }
-#result-screen > :last-child { margin-bottom: auto; }
-#result-screen h2 { color: #e87352; font-size: 28px; margin-bottom: 20px; }
-#final-score { color: #fff; font-size: 64px; font-weight: 900; margin-bottom: 10px; }
+#result-screen > *, #revive-screen > * { flex-shrink: 0; }
+#result-screen h2, #revive-screen h2 { color: #fff; font-size: 24px; font-weight: 800; margin-bottom: 5px; }
+#final-score { color: #fff; font-size: clamp(46px, 9vh, 78px); line-height: 1.1; font-weight: 900; }
 #result-screen h2.new-best { color: var(--gold); }
-#best-score-result { color: #fff; font-size: 16px; margin-bottom: 10px; text-align: center; }
+#best-score-result { color: #fff; font-size: 16px; margin-top: 4px; }
+#result-screen .big-btn, #revive-screen .big-btn { min-height: 44px; text-shadow: none; }
 #tutorial-overlay {
     position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none;
     padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
@@ -168,18 +170,11 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .pill:active { transform: scale(0.94); }
 .pill .ico { font-size: 16px; }
 
-/* Coin icon — drawn in CSS rather than the 🪙 emoji, which Apple renders as a SILVER
-   coin (Android/Windows render it gold). The in-world pickup is gold
-   (MeshStandardMaterial color 0xffd23f, emissive 0xaa7a00, metalness 0.9), so the
-   emoji made a gold coin visibly turn silver as it flew into the HUD. These stops
-   mirror that material: bright core, #ffd23f body, darkened rim. */
+/* Use the pickup face everywhere, including the small price and reward labels. */
 .coin-ico {
     display: inline-block; width: 1em; height: 1em; border-radius: 50%;
-    /* 1em 짜리(상점 가격 버튼 등)에서는 바깥 스톱이 면적을 다 먹어 갈색으로 보인다.
-       금색 본체(#ffd23f)를 넓게 깔고 어두운 테는 마지막 12%만 준다. */
-    background: radial-gradient(circle at 34% 30%,
-        #fff6c2 0%, #ffd94f 46%, #f0b527 82%, #b8800c 100%);
-    box-shadow: inset 0 0 0 0.075em rgba(255,255,255,0.4), 0 0 0.4em rgba(255,210,63,0.45);
+    background: #ffd23f var(--coin-face, none) center / contain no-repeat;
+    box-shadow: 0 0 0.35em rgba(255,210,63,0.3);
     vertical-align: -0.12em; flex-shrink: 0;
 }
 .pill .plus { color: var(--mint); font-weight: 900; margin-left: 2px; }
@@ -270,7 +265,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
     transform: translate(-100%, -50%);
 }
 #exit-row i + i { transform: translateY(-50%) rotate(180deg); }
-#fever-gauge[data-sub="exit"] .fg-sub, .rx-held .exit-label { color: #ffac38; }
+#fever-gauge[data-sub="exit"] .fg-sub { color: #ffac38; }
 #fork-note:not(:empty) {
     position: absolute; bottom: calc(100% + 4px); right: 0;
     padding: 3px 5px; background: rgba(8,8,24,.86); border-radius: 4px;
@@ -353,18 +348,13 @@ html:lang(ja) .tab { padding-inline: 3px; }
     position: absolute; top: calc(74px + env(safe-area-inset-top, 0px)); left: 16px; display: none;
     color: #ffd23f; font-size: min(15px, 4vw); font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.7);
 }
-/* Revive review */
-.rx-why { color: #ffb3a0; font-size: 15px; text-align: center; margin-bottom: 10px; }
-.rx-lanes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 6px; }
-.rx-lanes span {
-    background: rgba(255,255,255,.08); color: #fff; text-align: center;
-    font-size: 15px; font-weight: 800; line-height: 30px;
-    border: 2px solid transparent; border-radius: 7px;
+#revive-review, #result-extra {
+    margin-top: auto; width: 100%; max-width: 380px; font-weight: 700;
+    text-align: center; line-height: 1.35; text-wrap: balance; word-break: keep-all;
 }
-.rx-lanes .hit { border-color: #ff886e; color: #ffb3a0; background: #47242c; }
-.rx-lanes .escape { border-color: var(--mint); color: var(--mint); background: #113b38; }
-.rx-held { font-size: 14px; color: #fff; font-weight: 700; text-align: center; margin-bottom: 9px; }
-.rx-held b { color: var(--mint); }
+.impact-title { color: #ff9586; font-size: clamp(18px, 5.5vw, 24px); font-weight: 900; }
+.impact-detail { color: #fff; font-size: 16px; margin-top: 4px; }
+.impact-fever { color: #ffd23f; font-size: 14px; }
 #run-coins {
     position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px;
     color: var(--gold); font-size: 18px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.6);
@@ -433,8 +423,18 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
 }
 .card.equipped { border-color: var(--mint); box-shadow: 0 0 14px rgba(99,248,207,0.3); }
 .swatch {
-    width: 52px; height: 52px; border-radius: 50%;
-    box-shadow: inset -6px -6px 12px rgba(0,0,0,0.4), 0 0 14px rgba(255,255,255,0.15);
+    width: min(100%, 106px); aspect-ratio: 106 / 60; position: relative;
+    pointer-events: none;
+    background: radial-gradient(ellipse 46% 12% at 52% 87%, #08071ba6, transparent);
+}
+.swatch canvas { position: absolute; height: auto; }
+.swatch canvas:nth-child(1) { width: 15%; left: 1%; top: 15%; }
+.swatch canvas:nth-child(2) { width: 22%; left: 11%; top: 31%; }
+.swatch canvas:nth-child(3) { width: 32%; left: 24%; top: 33%; }
+.swatch canvas:last-child { width: 51%; left: 45%; top: 2%; }
+@keyframes skin-hue { to { filter: hue-rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) {
+    .swatch.cycle canvas:last-child { animation: skin-hue 5s linear infinite; }
 }
 .card .name { color: #fff; font-size: 15px; font-weight: 700; }
 .card .desc { color: #fff; font-size: 14px; line-height: 1.4; min-height: 40px; }
@@ -492,52 +492,44 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
 .big-btn.ad { background: linear-gradient(135deg, var(--gold), #ff9f1c); }
 .big-btn.ghost { background: rgba(255,255,255,0.1); color: #fff; }
 
-/* Revive overlay */
-#revive-screen {
-    position: absolute; inset: 0; display: none; flex-direction: column;
-    align-items: center; justify-content: center; z-index: 40;
-    background: rgba(10,10,26,0.92); backdrop-filter: blur(4px); padding: 16px;
-    overflow-y: auto; touch-action: pan-y;
-}
-#revive-screen > * { flex-shrink: 0; }
-#revive-screen h2 { color: #fff; font-size: 24px; font-weight: 800; margin-bottom: 10px; }
-#revive-review { width: 100%; max-width: 360px; }
+#revive-screen { z-index: 40; }
 .revive-ring {
-    width: 110px; height: 110px; border-radius: 50%; margin-bottom: 22px; position: relative;
-    background: conic-gradient(var(--mint) var(--p,100%), rgba(255,255,255,0.1) 0);
-    display: flex; align-items: center; justify-content: center;
+    width: 70px; height: 70px; border-radius: 50%; margin: 6px 0; position: relative;
+    background: conic-gradient(var(--mint) var(--p,100%), #373649 0);
+    display: grid; place-items: center;
 }
-.revive-ring::after {
-    content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #0c0c1e;
+.revive-ring::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #0c0c1e; }
+.revive-ring .num { position: relative; z-index: 1; font-size: 32px; font-weight: 900; }
+#result-coins {
+    color: var(--gold); font-size: 22px; font-weight: 800; margin-top: 7px;
+    display: flex; align-items: center; gap: 4px;
 }
-.revive-ring .num { position: relative; z-index: 1; color: #fff; font-size: 44px; font-weight: 900; }
-#revive-screen .btns { width: 100%; max-width: 360px; }
-@media (max-height: 660px) {
-    #revive-screen .revive-ring { width: 60px; height: 60px; margin-bottom: 6px; }
-    #revive-screen .num { font-size: 26px; }
-    #revive-screen .big-btn { padding: 9px; min-height: 44px; font-size: 16px; }
+#revive-screen .btns, #result-buttons {
+    display: flex; flex-direction: column; width: 100%; max-width: 340px; margin-top: 12px;
+}
+#result-screen #back-home, #revive-screen #revive-no { background: transparent; margin-top: 0; }
+#result-buttons .big-btn, #revive-screen .btns .big-btn { margin-top: 4px; padding-block: 12px; }
+@media (max-height: 730px) {
+    #result-screen, #revive-screen { padding-block: max(10px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
+    #result-screen h2, #revive-screen h2 { font-size: 19px; margin: 0; }
+    #final-score { font-size: 40px; }
+    #result-coins, #best-score-result { font-size: 16px; margin-top: 2px; }
+    #revive-screen .revive-ring { width: 50px; height: 50px; margin: 4px 0; }
+    #revive-screen .num { font-size: 24px; }
+    #revive-screen .btns, #result-buttons { margin-top: 4px; }
+    #result-screen .big-btn, #revive-screen .btns .big-btn { padding-block: 7px; font-size: 16px; }
+    .impact-detail { font-size: 14px; margin-top: 1px; }
+}
+@media (max-height: 640px) {
+    #revive-screen .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+    #revive-free, #revive-ad { grid-column: 1 / -1; }
+    #revive-screen .btns .big-btn { font-size: 14px; padding-inline: 4px; }
+    #revive-no { grid-column-end: -1; }
 }
 @media (max-height: 460px) {
-    #revive-screen { justify-content: flex-start; padding: 8px 16px; }
-    #revive-screen h2 { display: none; }
-    #revive-screen .btns { order: -1; margin-bottom: 10px; }
-}
-
-/* Result screen additions */
-#result-coins {
-    color: var(--gold); font-size: 22px; font-weight: 800; margin-bottom: 8px;
-    display: flex; align-items: center; gap: 6px;
-}
-#result-extra { width: 100%; max-width: 340px; margin-top: 10px; color: #ffb3a0; text-align: center; font-size: 16px; line-height: 1.4; }
-#result-buttons { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 340px; margin-top: 14px; }
-#result-buttons .big-btn { margin-top: 0; }
-@media (max-height: 720px) {
-    #result-screen h2 { font-size: 22px; margin-bottom: 2px; }
-    #final-score { font-size: 40px; margin-bottom: 2px; }
-    #best-score-result, #result-coins, .rx-why, .rx-held, #result-extra { margin-bottom: 5px; }
-    #result-coins { font-size: 18px; }
-    #result-buttons { margin-top: 3px; }
-    #result-screen .big-btn { padding: 9px; min-height: 44px; }
+    #revive-screen h2, #result-screen h2 { display: none; }
+    #result-screen, #revive-screen { background: rgba(8,5,26,.79); }
+    #result-coins, #best-score-result { margin: 1px; }
 }
 
 /* Toast */
@@ -712,13 +704,13 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
 
     <div id="revive-screen">
         <h2>CONTINUE?</h2>
-        <div id="revive-review"></div>
         <div class="revive-ring"><span class="num" id="revive-count">5</span></div>
+        <div id="revive-review"></div>
         <div class="btns">
             <button class="big-btn" id="revive-free">RESTART FREE</button>
             <button class="big-btn ad" id="revive-ad">▶  WATCH AD TO REVIVE</button>
-            <button class="big-btn ghost" id="revive-gem" style="margin-top:10px">💎 <span id="revive-gem-cost">5</span>  REVIVE NOW</button>
-            <button class="big-btn ghost" id="revive-no" style="margin-top:10px">No thanks</button>
+            <button class="big-btn ghost" id="revive-gem">💎 <span id="revive-gem-cost">5</span>  REVIVE NOW</button>
+            <button class="big-btn ghost" id="revive-no">No thanks</button>
         </div>
     </div>
 
@@ -732,7 +724,7 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
             <button class="big-btn ad" id="double-coins"><span>▶ DOUBLE <span class="coin-ico"></span></span></button>
             <button class="big-btn" id="play-again">PLAY AGAIN</button>
         </div>
-        <button class="big-btn ghost" id="back-home" style="max-width:340px;margin-top:10px">HOME</button>
+        <button class="big-btn ghost" id="back-home" style="max-width:340px">HOME</button>
     </div>
 
     <div id="pause-screen">
@@ -1087,7 +1079,7 @@ const SKINS = [
     { id:'coral',   name:L('Coral', '코랄', 'コーラル', '珊瑚'),    desc:L('Warm & loud.', '강렬한 산호색', '鮮やかな珊瑚色', '亮眼的暖色調'),           cost:{coins:900},  color:0xe84f24, emissive:0x8f3f2a, ei:0.4, metal:0.3, rough:0.2 },
     { id:'gold',    name:L('Gold', '골드', 'ゴールド', '黃金'),     desc:L('Shiny flex.', '눈부신 금빛', 'まばゆい金色', '閃耀金光'),            cost:{coins:1800}, color:0xffac3f, emissive:0xaa5800, ei:0.5, metal:0.9, rough:0.1 },
     { id:'ruby',    name:L('Ruby', '루비', 'ルビー', '紅寶石'),     desc:L('Deep red glow.', '짙은 붉은빛', '深紅の輝き', '深紅光芒'),         cost:{coins:2800}, color:0xff2d55, emissive:0xaa0022, ei:0.7, metal:0.6, rough:0.1 },
-    { id:'galaxy',  name:L('Galaxy', '은하', '銀河', '銀河'),   desc:L('Cosmic purple.', '우주를 담은 보라색', '宇宙を映す紫', '星空紫'),         cost:{gems:30},    color:0xb347b4, emissive:0x6a2faa, ei:0.8, metal:0.7, rough:0.1 },
+    { id:'galaxy',  name:L('Galaxy', '은하', '銀河', '銀河'),   desc:L('A rolling starfield.', '구르는 별과 성운', '転がる星空', '滾動的星海'),         cost:{gems:30},    tex:'galaxy', color:0xffffff, emissive:0x42168b, ei:0.42, metal:0.18, rough:0.36 },
     { id:'rainbow', name:L('Rainbow', '무지개', 'レインボー', '彩虹'),  desc:L('Animated hue cycle.', '계속 바뀌는 빛깔', '変わり続ける色', '七彩變色'),    cost:{gems:80},    color:0xffffff, emissive:0xff0000, ei:0.9, metal:0.8, rough:0.1, rainbow:true },
     // --- Object skins (procedural CanvasTexture, no animation needed — they just roll) ---
     { id:'beach',     name:L('Beach Ball', '비치볼', 'ビーチボール', '海灘球'),  desc:L('Summer vibes.', '한여름의 바닷가', '夏のビーチ気分', '夏日風情'),        cost:{coins:800},  tex:'beachball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.1, rough:0.55 },
@@ -2052,10 +2044,7 @@ async function claimDaily() {
     await submitEarn('claimDaily', 'claimDaily', {});
 }
 
-// 🪙 이모지는 **Apple 에서만 은색**으로 렌더된다(안드로이드·윈도우는 금색). 게임의 코인은
-// 3D 픽업부터 HUD 까지 전부 금색이라, 이모지를 쓴 자리만 은색 코인이 섞여 나온다.
-// → innerHTML 로 들어가는 자리는 CSS 코인(.coin-ico)을, textContent 인 toast 는 이모지를 쓴다.
-// 두 함수를 나눠 둔 이유가 이것이다. 합치지 말 것.
+// Keep toasts plain text. The coin token becomes a DOM icon at display time.
 const COIN_ICO = '<span class="coin-ico"></span>';
 function rewardText(r) {          // toast 전용 — textContent 라 마크업이 안 먹는다
     const parts = [];
@@ -2082,7 +2071,18 @@ const $ = (id) => document.getElementById(id);
 let toastTimer = null;
 function toast(msg) {
     const el = $('toast'); if (!el) return;
-    el.textContent = msg; el.classList.add('show');
+    el.replaceChildren();
+    String(msg).split('🪙').forEach((text, i) => {
+        if (i) {
+            const coin = document.createElement('span');
+            coin.className = 'coin-ico';
+            coin.setAttribute('role', 'img');
+            coin.setAttribute('aria-label', L('Coin', '코인', 'コイン', '金幣'));
+            el.append(coin);
+        }
+        el.append(text);
+    });
+    el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
 }
@@ -2137,19 +2137,14 @@ function renderShop() {
     const body = $('shop-body'); body.innerHTML = '';
     if (shopTab === 'skins') {
         const grid = document.createElement('div'); grid.className = 'grid';
-        for (const s of SKINS) {
+        // Show the free ball, patterns and both currencies without changing catalog IDs.
+        const featured = ['white', 'galaxy', 'mint', 'bball', 'beach', 'disco'];
+        const order = s => featured.includes(s.id) ? featured.indexOf(s.id) : featured.length;
+        for (const s of [...SKINS].sort((a, b) => order(a) - order(b))) {
             const owned = state.owned.includes(s.id);
             const equipped = state.skin === s.id;
             const card = document.createElement('div');
             card.className = 'card' + (equipped ? ' equipped' : '');
-            const hex = '#' + s.color.toString(16).padStart(6, '0');
-            const TEX_EMOJI = { beachball:'🏖️', basketball:'🏀', eightball:'🎱', watermelon:'🍉', eyeball:'👁️', disco:'🪩' };
-            const sw = s.rainbow
-                ? 'background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red)'
-                : s.tex
-                    ? 'background:radial-gradient(circle at 35% 30%, #2c2c4a, #14142a);display:flex;align-items:center;justify-content:center;font-size:26px'
-                    : `background:${hex}`;
-            const swInner = s.tex ? (TEX_EMOJI[s.tex] || '') : '';
             let btn;
             if (equipped) btn = `<button class="buy-btn owned" disabled>${L('EQUIPPED', '착용 중', '装備中', '已裝備')}</button>`;
             else if (owned) btn = `<button class="buy-btn owned" data-equip="${s.id}">${L('EQUIP', '착용', '装備', '裝備')}</button>`;
@@ -2158,8 +2153,9 @@ function renderShop() {
                 const afford = canAfford(s.cost);
                 btn = `<button class="buy-btn${gem}" data-buyskin="${s.id}" ${afford?'':'disabled'}>${costText(s.cost)}</button>`;
             }
-            card.innerHTML = `<div class="swatch" style="${sw}">${swInner}</div><div class="name">${s.name}</div>` +
+            card.innerHTML = `<div class="swatch" aria-hidden="true"></div><div class="name">${s.name}</div>` +
                 `<div class="desc">${s.desc}</div>${btn}`;
+            window.__previewSkin?.(card.firstElementChild, s);
             grid.appendChild(card);
         }
         body.appendChild(grid);
@@ -4460,6 +4456,7 @@ function makeCoinFace() {
     return face;
 }
 const coinFace = makeCoinFace();
+document.documentElement.style.setProperty('--coin-face', 'url("' + coinFace.image.toDataURL() + '")');
 const coinGeometry = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 32);
 coinGeometry.rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
 // Sample only the amber edge on the cylinder wall, not a stretched copy of the face.
@@ -4771,7 +4768,7 @@ let records = loadRecords();
 function saveRecords() { try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) {} }
 let maxDistThisRun = 0;
 let deathReason = '', resultReason = '';
-let fatalRow = null;
+let fatalRow = null, fatalBalls = null;
 
 // Only gauge fever carries a forecast. A pickup can extend the timer independently.
 const exitMarker = document.getElementById('exit-row');
@@ -4829,6 +4826,9 @@ function placeExitCue() {
     if (visible && megaBallTimer > 0) row.warned = true;
 }
 function fatalSnapshot(hit) {
+    // Front-facing digits on a stacked block would be covered by the stopped ball.
+    // Only shift the hit label within its face. spawnCube resets it on pool reuse.
+    if (hit.sprite.position.z < 0) hit.sprite.position.y = 0.27;
     const row = snapshotFatalRow(hit);
     if (row && exitRow?.warned && hit.rowId === exitRow.id && megaBallTimer <= 0 && gameTimer <= exitRow.until) {
         row.afterFever = true;
@@ -4957,33 +4957,26 @@ function finishForkRow() {
         showForkNote();
     }
 }
-function renderFatalRow({ index, costs, held, afterFever: tagged }) {
-    let escape = -1;
-    for (const i of [index - 1, index + 1]) {
-        if (costs[i] > 0 && costs[i] < held && (escape < 0 || costs[i] < costs[escape])) escape = i;
+function renderDeathReview(target) {
+    const panel = document.getElementById(target);
+    panel.replaceChildren();
+    const line = (kind, text) => {
+        const el = document.createElement('div');
+        el.className = 'impact-' + kind;
+        el.textContent = text;
+        panel.append(el);
+    };
+    if (fatalRow?.afterFever) line('fever', afterFever);
+    if (!fatalBalls) {
+        if (resultReason || deathReason) line('title', resultReason || deathReason);
+        return;
     }
-    const cells = costs.map((cost, i) => {
-        const value = cost === null ? '·' : cost < 0 ? '∞' : cost;
-        if (i === index) return '<span class="hit">× ' + value + '</span>';
-        if (i === escape) return '<span class="escape">' + value + '</span>';
-        return '<span>' + value + '</span>';
-    });
-    const direction = escape < 0 ? '' : '<b>' + (escape < index ? '←' : '→') + '</b> ';
-    const alt = escape < 0 ? '' : '<b> −' + costs[escape] + ' = ' + (held - costs[escape]) + '</b>';
-    return '<div class="rx-lanes">' + cells.join('') + '</div><div class="rx-held">' +
-        (tagged ? '<span class="exit-label">' + afterFever + ' · </span>' : '') +
-        direction + L('BALLS: ', '공: ', 'ボール: ', '球數: ') + held + alt + '</div>';
-}
-function renderDeathReview() {
-    let why = deathReason;
-    const cost = fatalRow?.afterFever ? fatalRow.costs[fatalRow.index] : 0;
-    if (why && cost > 0) {
-        why = L('Cube ', '큐브 ', 'キューブ ', '方塊 ') + cost +
-            L(' · Need ', ' · 필요 ', ' · 必要 ', ' · 需要 ') + (cost + 1) +
-            L(' · Held ', ' · 보유 ', ' · 手持ち ', ' · 持有 ') + fatalRow.held;
-    }
-    return (why ? '<div class="rx-why">' + why + '</div>' : '') +
-        (fatalRow ? renderFatalRow(fatalRow) : '');
+    const { needed, held } = fatalBalls;
+    const short = needed - held;
+    line('title', L(short === 1 ? 'One ball short' : `${short} balls short`,
+        `공 ${short}개가 부족했어요`, `あと${short}個で突破`, `還差 ${short} 顆球`));
+    line('detail', L(`Needed ${needed}  ·  Had ${held}`, `필요한 공 ${needed}개  ·  내 공 ${held}개`,
+        `必要 ${needed}個  ·  手持ち ${held}個`, `需要 ${needed} 顆  ·  持有 ${held} 顆`));
 }
 // 판이 끝날 때 한 번. isNew 는 "이전 기록이 있었고 그걸 넘었을 때"만 true — 첫 판은 전부 신기록이라 의미가 없다.
 function commitRecords() {
@@ -5195,7 +5188,7 @@ function resetF2RunState() {
     stageArch.visible = false;
     maxDistThisRun = 0;
     deathReason = resultReason = '';
-    fatalRow = null;
+    fatalRow = fatalBalls = null;
     document.getElementById('result-extra').replaceChildren();
     bestLine.active = records.dist >= BEST_LINE_MIN_DIST;
     bestLine.z = records.dist;
@@ -6190,6 +6183,7 @@ function checkCollisions() {
                 // Not enough balls - bounce back, offer revive / game over
                 // (원인 문구는 hp·공 수를 깎기 **전에** 잡는다)
                 const needed = cube.hp + 1;
+                fatalBalls = { needed, held: ballCount };
                 resultReason = L(`Needed ${needed} balls, had ${ballCount}`, `공 ${needed}개가 필요한데 ${ballCount}개였어요`,
                     `ボールが${needed}個必要なのに${ballCount}個しかなかった`, `需要 ${needed} 顆球，但你只有 ${ballCount} 顆`);
                 deathReason = L('That cube needed ', '이 큐브에 필요한 공 ', '必要なボールは', '撞碎這塊需要 ') + (cube.hp + 1) + L(' balls — you had ', '개 · 보유 ', '個・手持ちは', ' 顆球，你有 ') + ballCount + L('', '개', '個', ' 顆');
@@ -6424,7 +6418,9 @@ function reviveOptions() {
 function triggerDeath() {
     if (pendingDeathHandled) return;
     pendingDeathHandled = true;
-    clearLoopFx();        // settleFlyers 가 아니다 — 공이 0 이라 꼬리가 숨으면 결과 화면의 흩날림이 사라진다
+    clearLoopFx();
+    renderer.domElement.classList.add('impact');
+    ballCountSprite.visible = false;
     releaseSteeringGesture();
     if (window.SB) SB.vibrate('error');
 
@@ -6457,7 +6453,6 @@ function showReviveScreen() {
     gameState = 'revive';
     bgmStop();
     if (!opt.any) { declineRevive(); return; }
-    // throw the trailing balls for drama but keep run alive
     const gemCost = opt.gemCost;
     const gemBtn = document.getElementById('revive-gem');
     // 젬 버튼 3상태 — disabled 죽은 버튼은 만들지 않는다.
@@ -6481,7 +6476,7 @@ function showReviveScreen() {
     touchAreaEl.style.display = 'none';
     pauseBtn.style.display = 'none';
     const rs = document.getElementById('revive-screen');
-    document.getElementById('revive-review').innerHTML = renderDeathReview();
+    renderDeathReview('revive-review');
     rs.style.display = 'flex';
     rs.scrollTop = 0;
 
@@ -6557,10 +6552,12 @@ async function reviveVia(method) {
 }
 
 function doRevive() {
+    renderer.domElement.classList.remove('impact');
+    ballCountSprite.visible = true;
     resetExitCue();
     revivesUsed++;
     resetForks();
-    fatalRow = null;
+    fatalRow = fatalBalls = null;
     deathReason = resultReason = '';
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
     document.getElementById('revive-screen').style.display = 'none';
@@ -7476,6 +7473,8 @@ function updateTutorial(dt) {
 }
 
 function startGame() {
+    renderer.domElement.classList.remove('impact');
+    ballCountSprite.visible = true;
     resetExitCue();
     if (gameState === 'result' && isCleanRun() && fatalRow?.afterFever) {
         const cost = fatalRow.costs[fatalRow.index];
@@ -7513,6 +7512,8 @@ function startGame() {
 }
 
 function goHome() {
+    renderer.domElement.classList.remove('impact');
+    ballCountSprite.visible = true;
     resetExitCue();
     resetForks();
     gameState = 'menu';
@@ -7650,17 +7651,6 @@ function finalizeGameOver() {
     bgmStop();
     pauseBtn.style.display = 'none';
 
-    // Throw following balls
-    for (const fb of followingBalls) {
-        if (fb.active) {
-            fb.throwVel = new THREE.Vector3(
-                (Math.random() - 0.5) * 10,
-                Math.random() * 8 + 2,
-                (Math.random() - 0.5) * 10
-            );
-        }
-    }
-
     const finalScore = score + Math.floor(gameTimer);
     document.getElementById('final-score').textContent = finalScore;
 
@@ -7680,7 +7670,7 @@ function finalizeGameOver() {
     const best = document.getElementById('best-score-result');
     best.hidden = finalScore >= bestScore;
     best.textContent = best.hidden ? '' : L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
-    document.getElementById('result-extra').textContent = resultReason;
+    renderDeathReview('result-extra');
     recordCleanBest(finalScore);
     recordMixBest();
 
@@ -7730,18 +7720,12 @@ function finalizeGameOver() {
     // and broke at the internal space — orphaning ▶ on a line by itself.
     dbl.innerHTML = '<span>▶ ' + L('DOUBLE', '2배 받기', '2倍にする', '領取雙倍') + ' <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
 
-    // Delay showing result screen (let the throw animation play)
-    setTimeout(() => {
-        if (gameState !== 'result' || epoch !== resultEpoch) return;
-        gameUI.style.display = 'none';
-        touchAreaEl.style.display = 'none';
-        tutorialOverlay.style.display = 'none';
-        resultScreen.style.display = 'flex';
-        resultScreen.scrollTop = 0;
-        if (window.SB) SB.updateBadges();
-    // 1500ms 는 죽음 → 결과 사이의 죽은 시간이었다. 공 흩날리는 연출은 앞 0.5s 에
-    // 다 읽히고, 부활 화면이 사라진 지금은 이 대기가 그대로 체감 지연이 된다.
-    }, 700);
+    gameUI.style.display = 'none';
+    touchAreaEl.style.display = 'none';
+    tutorialOverlay.style.display = 'none';
+    resultScreen.style.display = 'flex';
+    resultScreen.scrollTop = 0;
+    if (window.SB) SB.updateBadges();
 }
 
 async function doubleCoins() {
@@ -8299,14 +8283,41 @@ let skinFx = null;          // active skin's special effect id ('disco' | 'eyegl
 // Procedural object-skin textures (equirectangular 2:1 canvas → CanvasTexture).
 // Sphere geometry is unchanged — the ball just rolls, so no animation is needed.
 const _skinTexCache = {};
-function getSkinTexture(name) {
-    if (_skinTexCache[name]) return _skinTexCache[name];
+function paintSkinCanvas(name) {
     const W = 512, H = 256;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const x = cv.getContext('2d');
     const cx = W / 2, cy = H / 2;
     const fill = (c) => { x.fillStyle = c; x.fillRect(0, 0, W, H); };
-    if (name === 'beachball') {
+    if (name === 'galaxy') {
+        fill('#321462');
+        let seed = 73891;
+        const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+        // Wrap the star belt across the longitude seam. Never consume run RNG.
+        for (let i = 0; i < 260; i++) {
+            const u = rand() * W;
+            const band = cy + Math.sin(u / W * Math.PI * 4) * 48;
+            const cloud = i < 55, bright = i % 9 === 0;
+            const v = cloud ? band + (rand() - 0.5) * 52 : rand() * H;
+            const r = cloud ? 34 + rand() * 54 : bright ? 4 : 0.8 + rand() * 1.6;
+            for (let px = u - W; px < W + r * 2; px += W) {
+                if (px < -r * 2) continue;
+                if (cloud) {
+                    const g = x.createRadialGradient(px, v, 0, px, v, r);
+                    g.addColorStop(0, ['#ee62ffbd', '#6848ffba', '#57bdffa6'][i % 3]);
+                    g.addColorStop(1, '#732af000');
+                    x.fillStyle = g; x.fillRect(px - r, v - r, 2 * r, 2 * r);
+                } else {
+                    x.fillStyle = bright ? '#ffffff' : '#e2eeffda';
+                    x.beginPath(); x.arc(px, v, r, 0, 2 * Math.PI); x.fill();
+                    if (bright) {
+                        x.fillRect(px - 1, v - 8, 2, 16);
+                        x.fillRect(px - 8, v - 1, 16, 2);
+                    }
+                }
+            }
+        }
+    } else if (name === 'beachball') {
         const cols = ['#ff4757','#ffffff','#ffa502','#ffffff','#2ed573','#ffffff','#1e90ff','#ffffff'];
         const seg = W / cols.length;
         cols.forEach((c, i) => { x.fillStyle = c; x.fillRect(i * seg, 0, seg + 1, H); });
@@ -8367,13 +8378,77 @@ function getSkinTexture(name) {
             }
         }
     }
-    const tex = new THREE.CanvasTexture(cv);
+    return cv;
+}
+
+function getSkinTexture(name) {
+    if (_skinTexCache[name]) return _skinTexCache[name];
+    const tex = new THREE.CanvasTexture(paintSkinCanvas(name));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.anisotropy = 4;
     _skinTexCache[name] = tex;
     return tex;
 }
+
+// Orthographic sphere thumbnail from the same UV artwork as the run.
+// Cache only small sprites. Opening the shop allocates no WebGL textures.
+const skinSprites = new Map();
+function skinSprite(s, head) {
+    const animatedHead = head && (s.rainbow || s.fx === 'disco');
+    const key = s.id + (animatedHead ? '-lit' : '');
+    if (skinSprites.has(key)) return skinSprites.get(key);
+    const size = 112, sprite = document.createElement('canvas');
+    sprite.width = sprite.height = size;
+    const ctx = sprite.getContext('2d');
+    if (s.tex) {
+        const map = _skinTexCache[s.tex]?.image || paintSkinCanvas(s.tex);
+        const pixels = map.getContext('2d').getImageData(0, 0, map.width, map.height).data;
+        const out = ctx.createImageData(size, size);
+        const front = s.tex === 'basketball' ? 0.16 : 0.25;
+        for (let y = 0; y < size; y++) {
+            const ny = (2 * y + 1) / size - 1;
+            const row = Math.floor((0.5 + Math.asin(ny) / Math.PI) * map.height);
+            for (let x = 0; x < size; x++) {
+                const nx = (2 * x + 1) / size - 1, z2 = 1 - nx * nx - ny * ny;
+                if (z2 < 0) continue;
+                const u = front + Math.atan2(nx, Math.sqrt(z2)) / (2 * Math.PI);
+                const col = Math.floor(((u + 1) % 1) * map.width);
+                const src = (row * map.width + col) * 4, dst = (y * size + x) * 4;
+                out.data[dst] = pixels[src];
+                out.data[dst + 1] = pixels[src + 1];
+                out.data[dst + 2] = pixels[src + 2];
+                out.data[dst + 3] = 255;
+            }
+        }
+        ctx.putImageData(out, 0, 0);
+    }
+    ctx.scale(size, size);
+    ctx.beginPath(); ctx.arc(0.5, 0.5, 0.5, 0, Math.PI * 2); ctx.clip();
+    if (!s.tex || animatedHead) {
+        ctx.fillStyle = s.rainbow ? (head ? '#ff4763' : '#ffdfdf')
+            : animatedHead ? '#1cdcff61' : '#' + s.color.toString(16).padStart(6, '0');
+        ctx.fillRect(0, 0, 1, 1);
+    }
+    const light = ctx.createRadialGradient(0.31, 0.24, 0, 0.5, 0.5, 0.5);
+    light.addColorStop(0, '#ffffffdf');
+    light.addColorStop(0.09 + s.rough * 0.18, '#ffffff37');
+    light.addColorStop(0.46, '#ffffff00');
+    light.addColorStop(0.88, '#04042278');
+    light.addColorStop(1, '#d7e8ff70');
+    ctx.fillStyle = light; ctx.fillRect(0, 0, 1, 1);
+    skinSprites.set(key, sprite);
+    return sprite;
+}
+window.__previewSkin = (host, s) => {
+    host.classList.toggle('cycle', !!s.rainbow || s.fx === 'disco');
+    for (const size of [32, 48, 68, 112]) {
+        const ball = document.createElement('canvas');
+        ball.width = ball.height = size;
+        ball.getContext('2d').drawImage(skinSprite(s, size === 112), 0, 0, size, size);
+        host.appendChild(ball);
+    }
+};
 
 function applyActiveSkin() {
     if (!window.SB) return;
@@ -8511,6 +8586,11 @@ function update() {
             // 서버는 600초에서 크레딧을 자르므로(상한 180,200) 약 815초 이후엔 이 레일만으로는 부족하지만,
             // 정상 플레이는 초당 10~30 이라 그 근처에 가지 않는다.
             if (score > SCORE_RAIL_PER_SEC * gameTimer + 100) score = Math.floor(SCORE_RAIL_PER_SEC * gameTimer + 100);
+            if (gameState !== 'playing') {
+                // Keep the last approach camera and tail instead of advancing past contact.
+                renderer.render(scene, camera);
+                return;
+            }
             updateStage(dt);
             // F2: 점수 신기록은 배너 대신 점수 숫자를 금색으로 — 배너는 도로 위 최장 거리 선이 쓴다(둘이 겹치지 않게).
             if (!newBestShown && bestScore > 0 && score + Math.floor(gameTimer) > bestScore) {
@@ -8734,20 +8814,10 @@ function update() {
         if (gameState !== 'tutorial') updateUI();
     }
 
-    // Result screen: throw balls animation
-    if (gameState === 'result') {
-        for (const fb of followingBalls) {
-            if (fb.active && fb.throwVel) {
-                fb.throwVel.y -= 15 * dt;
-                fb.mesh.position.x += fb.throwVel.x * dt;
-                fb.mesh.position.y += fb.throwVel.y * dt;
-                fb.mesh.position.z += fb.throwVel.z * dt;
-            }
-        }
+    if (gameState !== 'result' && gameState !== 'revive') {
+        updateShards(dt);
+        updateParticles(dt);
     }
-
-    updateShards(dt);
-    updateParticles(dt);
     updateAirPhase(inputLive());
     drawBalls(tailBatch, followingBalls);
     drawBalls(flyerBatch, flyers);
