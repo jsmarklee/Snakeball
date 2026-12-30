@@ -1,3 +1,7 @@
+## 2026-12-30 21시 · iOS 심사 초안
+
+[제출 기록](docs/STORE_SUBMISSION.md)과 [스크린샷 기록](docs/store-screenshots.md) 상단 참조. 기존 제출 준비 검토를 재사용하고 Apple 콘솔에서 빌드·연락처·스크린샷 40장·상품 4종을 재검증했다. console48review(gpt-6.3-astra medium) 독립 개인정보 검토에서 광고 표기와 분석 목적 차이를 확인했다. 실제 사용자 정보와 다른 앱의 자료는 기록하지 않는다. 다음은 판매 지역과 개인정보 신고 확정. 최종 제출·출시 별도 승인 전 금지.
+
 ## 2026-12-30 · 스킨·코인·충돌 화면 및 스토어 준비
 
 아래 차선 변경까지 포함한 운영판. 스킨 가치를 기호 대신 실제 주행 모습으로 판단하게 하고, 충돌 장면과 공 부족 수량을 함께 보여주며, 모든 코인은 주행 금화와 일치시킨다. [SYBO의 컬렉션](https://sybo.helpshift.com/hc/en/5-subway-surfers/faq/146-collections/?p=ios)에서 소장품 구분 원리만 참고했다. 14개 스킨에 실제 무늬의 머리·꼬리 미리보기, 은하 무늬, 회전과 동작 줄이기 대응. 가격·능력·지급·광고 변경 없음. 지불 의향은 미측정. [Apple 상품 이미지 지침](https://developer.apple.com/app-store/promoting-in-app-purchases/)을 참고해 옛 이름·근거 없는 보너스 문구 제거.
