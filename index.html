@@ -96,7 +96,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
 
 /* Preserve the actual road at impact. Lift it above the controls at 1:1 scale. */
 canvas.impact { transform: translateY(-27%); }
-#result-screen, #revive-screen {
+#result-screen {
     position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     padding: max(5vh, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
     overflow-y: auto; touch-action: pan-y;
@@ -104,12 +104,12 @@ canvas.impact { transform: translateY(-27%); }
         rgba(8,5,26,.10) 60%, #090619 73%);
     color: white; text-align: center; text-shadow: 0 2px 6px #090619;
 }
-#result-screen > *, #revive-screen > * { flex-shrink: 0; }
-#result-screen h2, #revive-screen h2 { color: #fff; font-size: 24px; font-weight: 800; margin-bottom: 5px; }
+#result-screen > * { flex-shrink: 0; }
+#result-screen h2 { color: #fff; font-size: 24px; font-weight: 800; margin-bottom: 5px; }
 #final-score { color: #fff; font-size: clamp(46px, 9vh, 78px); line-height: 1.1; font-weight: 900; }
 #result-screen h2.new-best { color: var(--gold); }
 #best-score-result { color: #fff; font-size: 16px; margin-top: 4px; }
-#result-screen .big-btn, #revive-screen .big-btn { min-height: 44px; text-shadow: none; }
+#result-screen .big-btn { min-height: 44px; text-shadow: none; }
 #tutorial-overlay {
     position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none;
     padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
@@ -348,7 +348,7 @@ canvas.impact { transform: translateY(-27%); }
     position: absolute; top: calc(74px + env(safe-area-inset-top, 0px)); left: 16px; display: none;
     color: #ffd23f; font-size: min(15px, 4vw); font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.7);
 }
-#revive-review, #result-extra {
+#result-extra {
     margin-top: auto; width: 100%; max-width: 380px; font-weight: 700;
     text-align: center; line-height: 1.35; text-wrap: balance; word-break: keep-all;
 }
@@ -492,43 +492,28 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
 .big-btn.ad { background: linear-gradient(135deg, var(--gold), #ff9f1c); }
 .big-btn.ghost { background: rgba(255,255,255,0.1); color: #fff; }
 
-#revive-screen { z-index: 40; }
-.revive-ring {
-    width: 70px; height: 70px; border-radius: 50%; margin: 6px 0; position: relative;
-    background: conic-gradient(var(--mint) var(--p,100%), #373649 0);
-    display: grid; place-items: center;
-}
-.revive-ring::after { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: #0c0c1e; }
-.revive-ring .num { position: relative; z-index: 1; font-size: 32px; font-weight: 900; }
+#result-estimate { font-size: 14px; color: #fff; margin-right: 3px; }
 #result-coins {
     color: var(--gold); font-size: 22px; font-weight: 800; margin-top: 7px;
     display: flex; align-items: center; gap: 4px;
 }
-#revive-screen .btns, #result-buttons {
+#result-buttons {
     display: flex; flex-direction: column; width: 100%; max-width: 340px; margin-top: 12px;
 }
-#result-screen #back-home, #revive-screen #revive-no { background: transparent; margin-top: 0; }
-#result-buttons .big-btn, #revive-screen .btns .big-btn { margin-top: 4px; padding-block: 12px; }
+#result-screen #back-home { background: transparent; margin-top: 0; }
+#result-buttons .big-btn { margin-top: 4px; padding-block: 12px; }
 @media (max-height: 730px) {
-    #result-screen, #revive-screen { padding-block: max(10px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
-    #result-screen h2, #revive-screen h2 { font-size: 19px; margin: 0; }
+    #result-screen { padding-block: max(10px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
+    #result-screen h2 { font-size: 19px; margin: 0; }
     #final-score { font-size: 40px; }
     #result-coins, #best-score-result { font-size: 16px; margin-top: 2px; }
-    #revive-screen .revive-ring { width: 50px; height: 50px; margin: 4px 0; }
-    #revive-screen .num { font-size: 24px; }
-    #revive-screen .btns, #result-buttons { margin-top: 4px; }
-    #result-screen .big-btn, #revive-screen .btns .big-btn { padding-block: 7px; font-size: 16px; }
+    #result-buttons { margin-top: 4px; }
+    #result-screen .big-btn { padding-block: 7px; font-size: 16px; }
     .impact-detail { font-size: 14px; margin-top: 1px; }
 }
-@media (max-height: 640px) {
-    #revive-screen .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
-    #revive-free, #revive-ad { grid-column: 1 / -1; }
-    #revive-screen .btns .big-btn { font-size: 14px; padding-inline: 4px; }
-    #revive-no { grid-column-end: -1; }
-}
 @media (max-height: 460px) {
-    #revive-screen h2, #result-screen h2 { display: none; }
-    #result-screen, #revive-screen { background: rgba(8,5,26,.79); }
+    #result-screen h2 { display: none; }
+    #result-screen { background: rgba(8,5,26,.79); }
     #result-coins, #best-score-result { margin: 1px; }
 }
 
@@ -699,30 +684,20 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
     <div id="touch-area"></div>
 
     <!-- Pause button sits after touch-area so it's tappable above it; before the
-         revive/result overlays so those cover it when shown. -->
+         result overlay so it covers it when shown. -->
     <div id="pause-btn">❚❚</div>
-
-    <div id="revive-screen">
-        <h2>CONTINUE?</h2>
-        <div class="revive-ring"><span class="num" id="revive-count">5</span></div>
-        <div id="revive-review"></div>
-        <div class="btns">
-            <button class="big-btn" id="revive-free">RESTART FREE</button>
-            <button class="big-btn ad" id="revive-ad">▶  WATCH AD TO REVIVE</button>
-            <button class="big-btn ghost" id="revive-gem">💎 <span id="revive-gem-cost">5</span>  REVIVE NOW</button>
-            <button class="big-btn ghost" id="revive-no">No thanks</button>
-        </div>
-    </div>
 
     <div id="result-screen">
         <h2>GAME OVER</h2>
         <div id="final-score">0</div>
         <div id="best-score-result"></div>
-        <div id="result-coins"><span class="coin-ico"></span> +<span id="result-coins-amount">0</span></div>
+        <div id="result-coins"><span id="result-estimate" hidden></span><span class="coin-ico"></span> +<span id="result-coins-amount">0</span></div>
         <div id="result-extra"></div>
         <div id="result-buttons">
             <button class="big-btn ad" id="double-coins"><span>▶ DOUBLE <span class="coin-ico"></span></span></button>
             <button class="big-btn" id="play-again">PLAY AGAIN</button>
+            <button class="big-btn ghost" id="revive-gem" style="display:none"></button>
+            <button class="big-btn ad" id="revive-ad" style="display:none">▶  WATCH AD TO REVIVE</button>
         </div>
         <button class="big-btn ghost" id="back-home" style="max-width:340px">HOME</button>
     </div>
@@ -877,11 +852,8 @@ function L(en, ko, ja, tw) {
         ["DAILY", L("DAILY", "출석", "毎日", "每日")],
         ["SETTINGS", L("SETTINGS", "설정", "設定", "設定")],
         ["FEVER", L("FEVER", "피버", "フィーバー", "狂熱")],
-        ["CONTINUE?", L("CONTINUE?", "계속할까요?", "続けますか？", "要繼續嗎？")],
-        ["Keep your run alive and beat your best!", L("Keep your run alive and beat your best!", "계속 달려서 최고 기록에 도전하세요!", "走り続けて自己ベストを更新しよう！", "繼續挑戰，刷新個人紀錄！")],
         ["▶  WATCH AD TO REVIVE", L("▶  WATCH AD TO REVIVE", "▶ 광고 보고 부활", "▶ 広告を見て復活", "▶ 看廣告復活")],
         ["REVIVE NOW", L("REVIVE NOW", "지금 부활", "今すぐ復活", "立即復活")],
-        ["No thanks", L("No thanks", "그만하기", "やめる", "不用了")],
         ["GAME OVER", L("GAME OVER", "게임 종료", "ゲームオーバー", "遊戲結束")],
         ["▶ DOUBLE", L("▶ DOUBLE", "▶ 두 배", "▶ 2倍", "▶ 加倍")],
         ["PLAY AGAIN", L("PLAY AGAIN", "다시 하기", "もう一度", "再玩一次")],
@@ -2650,7 +2622,7 @@ async function startRun() {
 // submitScore — 1회성 토큰으로 점수 제출. 성공 시 myStanding 저장.
 // runStats(선택) = 텔레메트리 전용 { cubes, megas, revives, combo, balls, endReason }.
 // 서버는 안티치트 상한 검증을 통과한 런만 game_sessions 에 기록한다(index.js 2-b).
-async function submitScore(score, pickupCoins, runStats, resultEpoch) {
+async function submitScore(score, pickupCoins, runStats, resultEpoch, queueOnly = false) {
     if (!lbAvailable || !fbFns || !sessionToken || !Number.isFinite(score)) return;
     const token = sessionToken;
     sessionToken = null;        // 1회성 — 즉시 비워 중복 제출 방지
@@ -2671,6 +2643,8 @@ async function submitScore(score, pickupCoins, runStats, resultEpoch) {
             endReason: rs.endReason === 'quit' ? 'quit' : 'death',
         },
     };
+    // A departing document cannot wait for a network error to save the token.
+    if (queueOnly) { enqueueEarn({ type: 'submitScore', payload }); return; }
     try {
         const res = await fbFns.httpsCallable('submitScore')(payload);
         if (res?.data) {
@@ -2858,7 +2832,11 @@ async function flushPendingEarns() {
             // else: DUPLICATE/이미처리/무효 → terminal SUCCESS 로 dequeue (아무것도 안 함)
         }
     }
-    savePending(remaining);
+    // Preserve earns appended while this batch was in flight.
+    const latest = loadPending();
+    if (JSON.stringify(latest.slice(0, q.length)) === JSON.stringify(q)) {
+        savePending(remaining.concat(latest.slice(q.length)));
+    }
 }
 
 // Toss: charge 됐으나 서버검증이 완료되지 않은 주문(웹뷰 kill 등)을 부팅 시 재검증. 소스 =
@@ -6403,8 +6381,7 @@ function consumeBarShield(bar) {
 //  gemUpsell : 젬은 있는데 모자란다 → 광고가 꺼진 지금 IAP 가 유일한 매출이고 이 순간이
 //              게임에서 유일하게 젬 수요가 생기는 지점이므로, 버튼을 비활성화하지 말고
 //              상점(Get Coins 탭)으로 보낸다. 단 젬을 못 사는 플랫폼에선 켜지 않는다.
-// 셋 다 false 면 화면 자체를 띄우지 않는다 — 신규 설치(젬 0 + 광고 off)에게 부활 화면은
-// 매 판 끝마다 강제되는 무의미한 "No thanks" 탭 + 5초 카운트다운일 뿐이었다.
+// 실행 가능한 부활 수단이 없으면 결과를 바로 정산한다.
 function reviveOptions() {
     const gemCost = window.SB ? SB.reviveGemCost(revivesUsed) : (5 + revivesUsed * 5);
     const gems = window.SB ? (SB.state.gems || 0) : 0;
@@ -6433,18 +6410,13 @@ function triggerDeath() {
     }
 }
 
-let reviveCountdown = 0;
-let reviveInterval = null;
-let reviveStart = 0;        // 부활 카운트다운 벽시계 시작(백그라운드 체류만큼 뒤로 밀림).
-let reviveShopWatch = null; // 상점이 닫히는지 감시하는 폴러(열려있는 동안 카운트다운 정지).
+let reviveShopWatch = null; // 상점이 닫히면 부활 가능 여부를 다시 확인한다.
 let reviveEpoch = 0, reviveBusy = false, gemSent = false;
 function showReviveScreen() {
     ++reviveEpoch;
     reviveBusy = gemSent = false;
-    const free = document.getElementById('revive-free');
-    free.disabled = false;
-    free.textContent = L('RESTART FREE', '무료로 다시 시작', '無料で最初から', '免費重新開始');
-    document.getElementById('revive-no').disabled = false;
+    document.getElementById('play-again').disabled = false;
+    document.getElementById('back-home').disabled = false;
     document.getElementById('revive-ad').disabled = false;
     clearInterval(reviveShopWatch); reviveShopWatch = null;
     const opt = reviveOptions();
@@ -6472,29 +6444,10 @@ function showReviveScreen() {
     const adBtn = document.getElementById('revive-ad');
     if (adBtn) adBtn.style.display = (window.SB && SB.canShowRewardedAd()) ? '' : 'none';
 
-    gameUI.style.display = 'none';
-    touchAreaEl.style.display = 'none';
-    pauseBtn.style.display = 'none';
-    const rs = document.getElementById('revive-screen');
-    renderDeathReview('revive-review');
-    rs.style.display = 'flex';
-    rs.scrollTop = 0;
-
-    reviveCountdown = 5;
-    const numEl = document.getElementById('revive-count');
-    const ring = rs.querySelector('.revive-ring');
-    numEl.textContent = reviveCountdown;
-    ring.style.setProperty('--p', '100%');
-    clearInterval(reviveInterval);
-    reviveStart = Date.now();
-    reviveInterval = setInterval(() => {
-        const elapsed = (Date.now() - reviveStart) / 1000;
-        const remain = Math.max(0, 5 - elapsed);
-        reviveCountdown = Math.ceil(remain);
-        numEl.textContent = reviveCountdown;
-        ring.style.setProperty('--p', (remain / 5 * 100) + '%');
-        if (remain <= 0) { clearInterval(reviveInterval); declineRevive(); }
-    }, 100);
+    document.getElementById('double-coins').style.display = 'none';
+    const finalScore = score + Math.floor(gameTimer);
+    const estimate = SB.estimateRunCoins(finalScore, runCoins, gameTimer);
+    showRunResult(finalScore, finalScore > bestScore, estimate, true);
 }
 
 async function reviveVia(method) {
@@ -6502,7 +6455,6 @@ async function reviveVia(method) {
     const epoch = reviveEpoch;
     const current = () => gameState === 'revive' && epoch === reviveEpoch;
     reviveBusy = true;
-    clearInterval(reviveInterval);
     document.getElementById('revive-ad').disabled = true;
     document.getElementById('revive-ad').style.display = 'none';
     document.getElementById('revive-gem').disabled = true;
@@ -6510,16 +6462,13 @@ async function reviveVia(method) {
         const adToken = SB.newAdToken();
         const rewarded = await SB.showRewardedAd(adToken).catch(() => false);
         if (!current()) return;
-        if (!rewarded) { showReviveScreen(); return; } // re-arm countdown if ad failed
+        if (!rewarded) { showReviveScreen(); return; }
         // 서버 부활 원장/일일 캡 반영 — fire-and-forget(부활 UX 를 네트워크로 막지 않음).
         if (window.SB && adToken) SB.rewardFromAd(adToken, 'revive');
         doRevive();
     } else if (method === 'gem') {
         const opt = reviveOptions();
         // 젬이 모자라면 'Not enough gems' 토스트로 끝내지 않고 상점으로 보낸다.
-        // 상점이 열려 있는 동안 카운트다운은 멈춘 상태(reviveVia 진입부에서 clear)로 두고,
-        // 닫히면 showReviveScreen 이 잔액을 다시 계산해(사면 REVIVE NOW 로 바뀐다)
-        // 카운트다운을 재시작한다. 폴러는 스스로 정리하고 gameState 도 재확인한다.
         if (!opt.gemOk) {
             if (!opt.gemUpsell) { showReviveScreen(); return; }
             if (window.SB) { SB.vibrate('light'); SB.openShop('store'); }
@@ -6528,7 +6477,7 @@ async function reviveVia(method) {
                 const modal = document.getElementById('shop-modal');
                 if (modal && modal.classList.contains('open')) return;
                 clearInterval(reviveShopWatch); reviveShopWatch = null;
-                if (current()) showReviveScreen();   // 잔액 재평가 + 카운트다운 재시작
+                if (current()) showReviveScreen();
             }, 300);
             return;
         }
@@ -6536,8 +6485,8 @@ async function reviveVia(method) {
         const r = await SB.spendCurrency({ reason: 'revive' }, () => {
             if (!current()) return false;
             gemSent = true;
-            document.getElementById('revive-free').disabled = true;
-            document.getElementById('revive-no').disabled = true;
+            document.getElementById('play-again').disabled = true;
+            document.getElementById('back-home').disabled = true;
             return true;
         }).catch(() => ({ ok: false }));
         if (!current()) return;
@@ -6552,6 +6501,7 @@ async function reviveVia(method) {
 }
 
 function doRevive() {
+    resultScreen.style.display = 'none';
     renderer.domElement.classList.remove('impact');
     ballCountSprite.visible = true;
     resetExitCue();
@@ -6560,7 +6510,6 @@ function doRevive() {
     fatalRow = fatalBalls = null;
     deathReason = resultReason = '';
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
-    document.getElementById('revive-screen').style.display = 'none';
     pendingDeathHandled = false;
     // Put the ball back on the road. moveBall gates ALL vertical physics on
     // `if (!canJump)`, so reviving mid-air with canJump=true (set below) freezes the
@@ -6612,12 +6561,10 @@ function doRevive() {
     if (window.SB) { SB.vibrate('success'); SB.toast(L('Revived! Keep going!', '부활! 계속 달리세요!', '復活！そのまま進もう！', '復活了！繼續衝！')); }
 }
 
-function declineRevive() {
+function declineRevive(queueOnly = false) {
     if (gameState !== 'revive' || gemSent) return;
-    clearInterval(reviveInterval);
     clearInterval(reviveShopWatch); reviveShopWatch = null;   // 상점 감시 폴러 정리
-    document.getElementById('revive-screen').style.display = 'none';
-    finalizeGameOver();
+    finalizeGameOver(queueOnly);
 }
 
 function activateMegaBall(fromGauge = false) {
@@ -7226,25 +7173,20 @@ function resumeGame() {
     resumeRunAudio();
 }
 
-// 백그라운드 전환 시 자동 일시정지 + 부활 카운트다운 정지.
+// 백그라운드 전환은 부활 결정을 바꾸지 않는다.
 //  - playing: 앱이 가려지면 자동 pause(블라인드 플레이/의도치 않은 사망 방지). 복귀 시
 //    유저가 수동 resume(자동 재개 안 함 — 갑작스런 재시작 방지).
-//  - revive : 카운트다운이 벽시계(Date.now)라 백그라운드 동안에도 흘러 복귀 즉시
-//    declineRevive 될 수 있다. 가려진 시간만큼 reviveStart 를 밀어 그 동안 정지시킨다.
-let _reviveHiddenAt = 0;
+window.addEventListener('pagehide', event => {
+    if (!event.persisted && gameState === 'revive' && !gemSent) declineRevive(true);
+});
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         if (gameState === 'tutorial') releaseSteeringGesture();
         if (gameState === 'playing') pauseGame();
         else if (gameState !== 'paused') suspendRunAudio();
-        if (gameState === 'revive') _reviveHiddenAt = Date.now();
     } else {
         if (gameState === 'playing') resumeRunAudio();
         if (gameState === 'tutorial') initAudio();
-        if (gameState === 'revive' && _reviveHiddenAt) {
-            reviveStart += Date.now() - _reviveHiddenAt;
-            _reviveHiddenAt = 0;
-        }
     }
 });
 function quitToMenu() {
@@ -7493,7 +7435,6 @@ function startGame() {
 
     mainMenu.style.display = 'none';
     resultScreen.style.display = 'none';
-    document.getElementById('revive-screen').style.display = 'none';
     gameUI.style.display = 'block';
     touchAreaEl.style.display = 'block';
     pauseBtn.style.display = 'flex';
@@ -7526,7 +7467,6 @@ function goHome() {
     pauseBtn.style.display = 'none';
     pauseScreen.style.display = 'none';
     resultScreen.style.display = 'none';
-    document.getElementById('revive-screen').style.display = 'none';
     gameUI.style.display = 'none';
     touchAreaEl.style.display = 'none';
     document.getElementById('run-coins').style.display = 'none';
@@ -7644,15 +7584,41 @@ window.__reconcileRunCoins = (earned, epoch) => {
 };
 let coinsDoubled = false;
 
-function finalizeGameOver() {
+// One visible panel. Only finalizeGameOver commits a run; a revive continues it.
+function showRunResult(finalScore, isBest, coins, pending) {
+    document.getElementById('final-score').textContent = finalScore;
+    const title = resultScreen.querySelector('h2');
+    title.classList.toggle('new-best', isBest);
+    title.textContent = isBest ? L('NEW BEST!', '최고 점수 경신!', '最高得点更新！', '刷新最高分！')
+        : L('GAME OVER', '게임 종료', 'ゲームオーバー', '遊戲結束');
+    const best = document.getElementById('best-score-result');
+    best.hidden = finalScore >= bestScore;
+    best.textContent = best.hidden ? '' : L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
+    renderDeathReview('result-extra');
+    const label = document.getElementById('result-estimate');
+    label.hidden = !pending;
+    label.textContent = pending ? L('Estimated', '예상', '見込み', '預估') : '';
+    document.getElementById('result-coins-amount').textContent = coins;
+    if (!pending) {
+        document.getElementById('revive-gem').style.display = 'none';
+        document.getElementById('revive-ad').style.display = 'none';
+    }
+    pauseBtn.style.display = gameUI.style.display = touchAreaEl.style.display = 'none';
+    tutorialOverlay.style.display = 'none';
+    if (resultScreen.style.display !== 'flex') resultScreen.scrollTop = 0;
+    resultScreen.style.display = 'flex';
+}
+
+function finalizeGameOver(queueOnly = false) {
     const epoch = ++resultEpoch;
     baseConfirmed = doubleBusy = false;
     gameState = 'result';
+    document.getElementById('play-again').disabled = false;
+    document.getElementById('back-home').disabled = false;
     bgmStop();
     pauseBtn.style.display = 'none';
 
     const finalScore = score + Math.floor(gameTimer);
-    document.getElementById('final-score').textContent = finalScore;
 
     const isBest = finalScore > bestScore;
     if (isBest) {
@@ -7663,14 +7629,6 @@ function finalizeGameOver() {
     } else {
         playSound('gameOver');
     }
-    const title = resultScreen.querySelector('h2');
-    title.classList.toggle('new-best', isBest);
-    title.textContent = isBest ? L('NEW BEST!', '최고 점수 경신!', '最高得点更新！', '刷新最高分！')
-        : L('GAME OVER', '게임 종료', 'ゲームオーバー', '遊戲結束');
-    const best = document.getElementById('best-score-result');
-    best.hidden = finalScore >= bestScore;
-    best.textContent = best.hidden ? '' : L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore;
-    renderDeathReview('result-extra');
     recordCleanBest(finalScore);
     recordMixBest();
 
@@ -7684,7 +7642,7 @@ function finalizeGameOver() {
         : runCoins + Math.floor(finalScore / 10);
     coinsDoubled = false;
     if (window.SB) SB.addCoins(lastRunBaseCoins, true);   // 낙관적 표시 — submitScore 가 서버값으로 reconcile
-    document.getElementById('result-coins-amount').textContent = lastRunBaseCoins;
+    showRunResult(finalScore, isBest, lastRunBaseCoins, false);
 
     // ---- Report run for missions / stats ----
     if (window.SB) {
@@ -7704,7 +7662,7 @@ function finalizeGameOver() {
     window.SB && SB.submitScore && SB.submitScore(finalScore, runCoins, {
         cubes: cubesBrokenThisRun, megas: megasThisRun, revives: revivesUsed,
         combo: bestComboThisRun, balls: ballCountPeak, endReason: 'death',
-    }, epoch);
+    }, epoch, queueOnly);
     // ---- 네이티브 리더보드(Game Center / Play Games)에도 추가 제출 ----
     window.SB && SB.submitNativeScore && SB.submitNativeScore(finalScore);
 
@@ -7720,11 +7678,6 @@ function finalizeGameOver() {
     // and broke at the internal space — orphaning ▶ on a line by itself.
     dbl.innerHTML = '<span>▶ ' + L('DOUBLE', '2배 받기', '2倍にする', '領取雙倍') + ' <span class="coin-ico"></span> (+' + lastRunBaseCoins + ')</span>';
 
-    gameUI.style.display = 'none';
-    touchAreaEl.style.display = 'none';
-    tutorialOverlay.style.display = 'none';
-    resultScreen.style.display = 'flex';
-    resultScreen.scrollTop = 0;
     if (window.SB) SB.updateBadges();
 }
 
@@ -7775,19 +7728,15 @@ window.__onRewardedAdAvailability = () => {
 
 // Button handlers
 document.getElementById('tap-to-play').addEventListener('click', enterFromMenu);
-document.getElementById('play-again').addEventListener('click', startGame);
-document.getElementById('back-home').addEventListener('click', goHome);
-
-// Revive screen handlers
+function leaveResult(next) {
+    if (document.getElementById('shop-modal').classList.contains('open')) return;
+    if (gameState === 'revive') declineRevive();
+    if (gameState === 'result') next();
+}
+document.getElementById('play-again').addEventListener('click', () => leaveResult(startGame));
+document.getElementById('back-home').addEventListener('click', () => leaveResult(goHome));
 document.getElementById('revive-ad').addEventListener('click', () => reviveVia('ad'));
 document.getElementById('revive-gem').addEventListener('click', () => reviveVia('gem'));
-document.getElementById('revive-free').addEventListener('click', event => {
-    event.stopPropagation();
-    if (gameState !== 'revive' || gemSent || document.getElementById('shop-modal').classList.contains('open')) return;
-    declineRevive();
-    if (gameState === 'result') startGame();
-});
-document.getElementById('revive-no').addEventListener('click', () => declineRevive());
 
 // Double-coins (rewarded ad) on result
 document.getElementById('double-coins').addEventListener('click', doubleCoins);

@@ -79,12 +79,12 @@ window.__run = async (opts = {}) => {
   window.__t.triggerDeath();
   await sleep(150);
   out.afterDeath = window.__t.state();
-  out.reviveScreen = vis('revive-screen'); out.reviveAdBtn = vis('revive-ad'); out.reviveGemBtn = vis('revive-gem');
+  out.reviveScreen = window.__t.state() === 'revive' && vis('result-screen'); out.reviveAdBtn = vis('revive-ad'); out.reviveGemBtn = vis('revive-gem');
   if (opts.tapReviveAd && out.reviveAdBtn) {
     document.getElementById('revive-ad').click();
     await sleep(opts.adWait || 2500);
     out.afterReviveAd = window.__t.state(); out.reviveAdBtnAfter = vis('revive-ad');
-    if (out.afterReviveAd === 'revive') { await sleep(5600); out.afterCountdown = window.__t.state(); }
+    if (out.afterReviveAd === 'revive') { await sleep(5600); out.afterIdle = window.__t.state(); }
   }
   return out;
 };
