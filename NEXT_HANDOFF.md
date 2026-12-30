@@ -1,3 +1,11 @@
+## 2026-12-30 23시 06분 · Play 테스트 지급 전 중단
+
+사용자 결정으로 내부 테스트 배포와 심사 제출 보류. Galaxy 버전 2 업데이트 후 Play의 스토어 설치 요구로 사용자 승인받아 로컬판으로 교체했다. iap52plan·iap52design·iap52post가 gpt-6.3-astra medium으로 검토. 격리 실험에서 구매 옵션 토큰을 명시해도 네 상품 모두 코드 4. 본문 변경 없이 원본 로컬판과 잔액 유지. 임시 테스터 등록 없음. [기록](docs/STORE_SUBMISSION.md) 참조. 다음은 실제 결제 계정과 라이선스 목록 일치 및 상품 전파 확인 후 조건 변화가 있을 때만 재시도. 서명 다른 Play판으로 옮길 때 저장 보호 및 별도 승인 필요.
+
+## 2026-12-30 22시 56분 · Play 2 및 운영 결제 함수
+
+[제출 기록](docs/STORE_SUBMISSION.md) 상단 참조. 사용자 승인 범위는 공유 결제 함수 단독 배포와 Galaxy 테스트. 심사 제출 보류. billing51pre 운영 범위 검수, fix52plan·fix52design·gate52·post52의 독립 검토(gpt-6.3-astra medium)를 거쳐 시작 오류 수정 및 버전 교체. 서명 없는 CLI 차단, 실제 AAB 생성자, 운영 소스 일치와 장애 모의 검사 통과. 실기기 검증은 버전 2로만 한다. 이전 1은 실행 불가.
+
 ## 2026-12-30 22시 42분 · Google Play 심사 전
 
 [등록과 남은 관문](docs/STORE_SUBMISSION.md) 및 [캡처](docs/store-screenshots.md) 참조. Android 스토어 준비와 결제 테스트만 승인. play51plan → play51design → provider51pre → play51post는 별도 gpt-6.3-astra medium 검토, SDK 자동 시작 차단과 서명본 검증 범위 분리. AGP 검증용 사본과 링크 제거, 사용자 원본 .idea 및 check-iap-grants.cjs 보존. Play 서명 범용 APK를 받은 뒤 macOS 다운로드 폴더 접근 제한. docs/private/play51에서 이어서 APK 검증 후 새 Android 복구 계정 1개만 테스트 동안 허용하고 종료 즉시 회수한다. 라이선스 테스트 결제수단 표시 없으면 중단. 심사 제출·테스터 배포 금지.

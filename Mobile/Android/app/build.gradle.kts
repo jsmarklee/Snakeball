@@ -6,7 +6,7 @@ plugins {
 }
 
 // Load release signing credentials from ../keystore.properties (gitignored).
-// Uploadable bundles fail closed when it is absent. CI/devs may opt into a clearly
+// Studio can supply signing properties directly. CI/devs may opt into a clearly
 // non-uploadable R8 validation build with -PallowDebugReleaseSigning=true.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
@@ -15,6 +15,15 @@ val keystoreProperties = Properties().apply {
     }
 }
 val allowDebugReleaseSigning = providers.gradleProperty("allowDebugReleaseSigning").orNull == "true"
+// Check presence only. Never log or capture injected credentials in a task.
+fun signingInput(name: String) = providers.gradleProperty("android.injected.signing.$name").orNull
+val signingInputs = listOf("store.file", "store.password", "key.alias", "key.password")
+val hasSigningInput = signingInputs.any { signingInput(it) != null }
+val injectedRelease = signingInputs.all { !signingInput(it).isNullOrBlank() } &&
+    !signingInput("key.alias")!!.trim().equals("androiddebugkey", ignoreCase = true) &&
+    file(signingInput("store.file")!!).canonicalFile.let {
+        it.isFile && !it.name.equals("debug.keystore", ignoreCase = true)
+    }
 
 android {
     namespace = "studio.hodgepodge.snakeball"
@@ -24,7 +33,7 @@ android {
         applicationId = "studio.hodgepodge.snakeball"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
 
         // AdMob app ID injected into AndroidManifest via ${admobAppId}.
@@ -80,11 +89,13 @@ android {
     }
 }
 
-// Never produce an upload-looking AAB with the debug key by accident. Local release/R8
-// validation can opt in explicitly with -PallowDebugReleaseSigning=true.
-tasks.matching { it.name == "bundleRelease" }.configureEach {
+// Fail before packaging. Check the resulting certificate separately before upload.
+tasks.matching { it.name == "packageReleaseBundle" || it.name == "bundleRelease" }.configureEach {
     doFirst {
-        if (!keystorePropertiesFile.exists() && !allowDebugReleaseSigning) {
+        if (hasSigningInput && !injectedRelease) {
+            throw GradleException("Incomplete or debug signing inputs for release.")
+        }
+        if (!injectedRelease && !keystorePropertiesFile.exists() && !allowDebugReleaseSigning) {
             throw GradleException(
                 "Release signing is not configured. Create Mobile/Android/keystore.properties " +
                     "or pass -PallowDebugReleaseSigning=true for a non-uploadable validation build."
