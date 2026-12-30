@@ -1,3 +1,7 @@
+## 2026-12-30 22시 42분 · Google Play 심사 전
+
+[등록과 남은 관문](docs/STORE_SUBMISSION.md) 및 [캡처](docs/store-screenshots.md) 참조. Android 스토어 준비와 결제 테스트만 승인. play51plan → play51design → provider51pre → play51post는 별도 gpt-6.3-astra medium 검토, SDK 자동 시작 차단과 서명본 검증 범위 분리. AGP 검증용 사본과 링크 제거, 사용자 원본 .idea 및 check-iap-grants.cjs 보존. Play 서명 범용 APK를 받은 뒤 macOS 다운로드 폴더 접근 제한. docs/private/play51에서 이어서 APK 검증 후 새 Android 복구 계정 1개만 테스트 동안 허용하고 종료 즉시 회수한다. 라이선스 테스트 결제수단 표시 없으면 중단. 심사 제출·테스터 배포 금지.
+
 ## 2026-12-30 22시 13분 · iOS 심사 대기
 
 [제출 기록](docs/STORE_SUBMISSION.md) 상단 참조. 4개 언어 방침 게시 및 iOS 심사 제출·출시 사용자 승인으로 이전 보류 갱신. release50plan·release50design·release50post(gpt-6.3-astra medium) 독립 검토와 운영 검증 완료. 173개 지역, 승인 후 자동 출시 설정, 빌드 2와 인앱 네 건 모두 심사 대기. 제출 반복 금지. 다음은 Apple 결과 확인이며 유사성 문의 전에는 공동 개발자의 정보나 과거 메일을 전송하지 않는다.

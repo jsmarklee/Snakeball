@@ -62,6 +62,12 @@
             android:name="com.google.android.gms.games.APP_ID"
             android:value="@string/games_app_id"/>
 
+        <!-- MainActivity initializes Play Games explicitly only with a configured ID.
+             Prevent the library provider from starting before that check. -->
+        <provider
+            android:name="com.google.android.gms.games.provider.PlayGamesInitProvider"
+            tools:node="remove" />
+
         <!-- The Ads SDK contributes a ContentProvider that runs before MainActivity.
              Remove it while ads are disabled; MainActivity performs explicit initialization
              behind NATIVE_ADS_ENABLED when a future release intentionally enables ads. -->

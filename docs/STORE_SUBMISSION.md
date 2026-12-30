@@ -1,5 +1,15 @@
 # 스토어 콘솔 제출 확인
 
+## 2026-12-30 22시 40분 KST · Android 1.0.0 (1) 제출 전
+
+- 사용자 지시에 따라 Android 출시 준비와 라이선스 테스트만 진행. [게시 개요](https://play.google.com/console/u/0/developers/6547580467865214861/app/4972603284685851589/publishing)에 프로덕션 버전 1과 노트 4개 언어를 저장했다. 심사·테스터 배포·출시 미실행. 이전 iOS 접수 상태는 건드리지 않았다. 제출 후 승인 시 전체 출시로 설정되어 있으므로 제출 전 결제 결과 확인 필수.
+- Play Games SDK 21 자동 시작 provider 제거, ID 설정 시 명시 초기화 유지. 격리 debug·release APK와 AAB 빌드 통과(검증 전용 키). 최소 24·대상 36, BILLING, HTTPS 전용, 광고 ID 권한 및 자동 초기화 없음. 사용자 생성 키로 Studio에서 서명한 Mobile/Android/app/release/app-release.aab만 업로드. SHA-256 26ad2bf6034f7dd60bdb9e91aedf35c677f806846e2f26d66f5cc4df00fb21a4. jarsigner 검증 성공, 자체 서명 체인 경고. Play에서 1 (1.0.0)로 처리. 키·비밀번호는 저장소 외부 백업 필요.
+- 기존 사업자 지위와 약관, [IARC 약관](https://web.iarcservices.com/terms) 동의 및 지원 주소 제공, 설문 완료(디지털 상품 있음, 유료 랜덤 상품 없음, 한국 전체이용가·PEGI 3·ESRB Everyone). Apple과 같이 중국 본토·베트남 제외, Rest of World 제외한 명시 지역 175개 Targeted. 실제 판매 가능 지역 수와 다를 수 있다.
+- 데이터 보안에 User IDs, Purchase history(선택), App interactions, Other actions, Diagnostics, Device or other IDs 및 전송 암호화, 서비스 제공자 처리, 익명 인증과 전체 [계정 삭제](https://snakeball-game.web.app/privacy.html#delete) 경로 저장. 광고 ID 선언 누락 차단 1건을 미사용으로 해결해 15건 제출 버튼 활성 확인. 자동 검사는 당시 진행 중.
+- [일회성 상품](https://play.google.com/console/u/0/developers/6547580467865214861/app/4972603284685851589/one-time-products) 4종 4개 언어, 각각 buy 옵션 Active 174개 지역. coins.5000 USD 0.99 / KRW 1,300, coins.30000 4.99 / 6,500, gems.small 2.99 / 4,000, gems.big 9.99 / 13,000. Play 환산가 기준. 상품 활성화와 결제 성공은 별개다.
+
+- 운영 verifyAndFulfillPurchase 리비전 00009-pey의 영수증 모듈은 0950ddd와 동일. 웹과 운영 함수 **소스**에 모의 Play 응답을 붙인 4종 테스트에서 취소 무지급, 재구매, 커밋 전후 앱 중단 및 재전달 복구 확인. 신규 서버 전용 Android 검사 20건에 구버전을 넣으면 7건 성공, 13건 실패(신규 소비 시각 필드 기대 등 포함). 별도 장애 주입에서 coins.30000 지급 후 첫 소비 실패 → 동일 토큰 재요청 후 잔액 30,037 유지, 서버 소비 시도 1회 및 완료 0회. 실제 앱의 별도 소비 시도는 모의하지 않았다. ecd7b4a가 포함된 로컬 서버 검사 32/32는 이전 동일 소스 근거. 운영 반영과 갤럭시 실결제 없는 테스트는 별도 확인 필요.
+
 ## 2026-12-30 22시 13분 KST · Apple 심사 접수 및 승인 후 자동 출시
 
 이전 제출 보류와 방침 초안 상태를 대체한다. 사용자 요청으로 4개 언어 방침 게시, iOS 심사 제출 및 출시 진행. Google Play와 토스는 이번 대상에 포함하지 않았다.
