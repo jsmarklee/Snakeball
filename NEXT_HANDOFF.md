@@ -1,3 +1,11 @@
+## 2026-12-30 · [소비 실패 복구와 iOS 제출 준비](docs/STORE_SUBMISSION.md)
+
+기존 인앱 오류 수정 지시에 따라 로컬 지급 후 재전달 복구와 동시 응답을 수정했다. npm run check:purchase 웹 모의 및 32건, 연계 8건, check:listing과 check:legal 통과. 기존 미추적 진단은 보존. 새 스크린샷과 4언어 설명은 로컬 후보. 이전 심사 메모의 복구·결과 경로와 온라인 연결 안내를 바로잡았다. 앱·서버 배포와 심사 제출 없음.
+
+iPhone 15 기존 볼도저 테스트 1→2 업데이트는 Xcode 오프라인(1011)으로 설치 전 차단. 전용 락 해제, 빌드 캐시 정리. 기기 연결과 잠금 해제 후 기존 기기 UDID를 SNAKEBALL_IPHONE_UDID에 지정하여 루트에서 python3 docs/private/rc36/phone/install.py 실행. 서명 완료된 전용 앱 및 해시 검증, 설치본 1 확인, 삭제 없는 업데이트, 2 재조회, 새 ready36 마커 확인 순서다. 별도 프로덕션 앱과 저장 데이터 보존. 기존 설정은 음악을 켜야 할 수 있다. App Store Connect 재인증 후 비공개 등록과 별도 샌드박스 검증을 계속한다.
+
+독립 역할 GPT-6.3 Astra medium. phone36pre/post, iap36plan/design → 본체와 test36 → iap36post, ios36plan/design 및 store36pre → 캡처·문구 → ios36post. iOS 운영 웹과 방침이 로컬과 다르며 사용자 승인 전 운영 반영 금지.
+
 ## 2026-12-30 · [결과 정리와 주행 음악](docs/polish/fever-retry-plan.md)
 
 웹 d9bd3aa75ad1…와 public 일치. 공의 투영 원을 걷고 결과를 한 번의 점수 표시와 실패 원인 중심으로 정리했다. 일반 112 BPM, 피버 144 BPM, 효과음과 음악을 따로 저장한다. 기존 무음 설정을 존중한다. 다음은 iPhone에서 음악을 켠 뒤 피버 전환과 경고음 균형, 결과 화면을 확인한다. 기존 iPhone 테스트 설치본과 운영판은 이전 버전이다. 꼬리 움직임, 광고와 결제 정책은 바꾸지 않았다.

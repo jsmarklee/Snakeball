@@ -165,6 +165,7 @@ async function verifyWithGooglePlay(purchaseToken, productId, packageName, servi
     transactionId: data.orderId || purchaseToken,
     productId,
     purchaseToken,
+    consumptionState: data.consumptionState,
     environment: data.purchaseType === 0 ? "Sandbox" : "Production",
   };
 }
@@ -324,6 +325,34 @@ async function verifyWithToss(orderId, tossBaseUrl, mtlsCert, mtlsKey, tossUserK
   };
 }
 
+// 지급은 이미 커밋됐다. 소비 또는 표시 저장이 실패해도 잔액을 다시 변경하지 않는다.
+// 구버전 원장, 소비 응답 유실, 기기에서 먼저 소비한 경우도 재전달 시 Play 상태로 구분한다.
+async function finishAndroidConsumption(txRef, token, sku, secrets, replay) {
+  const packageName = secrets.androidPackageName || BUNDLE_ID;
+  const credentials = secrets.googlePlayServiceAccount;
+  try {
+    if (replay) {
+      const purchase = await verifyWithGooglePlay(token, sku, packageName, credentials);
+      if (purchase.consumptionState !== 0 && purchase.consumptionState !== 1) {
+        throw new Error("UNKNOWN_CONSUMPTION_STATE");
+      }
+      if (purchase.consumptionState === 0) {
+        await consumeGooglePlayPurchase(token, sku, packageName, credentials);
+      }
+    } else {
+      await consumeGooglePlayPurchase(token, sku, packageName, credentials);
+    }
+    await txRef.update({ android_consumed_at: FieldValue.serverTimestamp() });
+  } catch {
+    // 원본 오류에는 영수증 토큰이나 인증 헤더가 포함될 수 있다.
+    console.error("Google Play consumption pending");
+  }
+}
+
+function priorResult(prior) {
+  return { success: true, productId: prior.product_id, grant: prior.grant, already_processed: true };
+}
+
 // ─── 메인 검증 + 지급 로직 ──────────────────────────────────
 
 /**
@@ -352,8 +381,12 @@ async function verifyAndFulfill(uid, platform, transactionId, productId, secrets
     // productId 로 재조회하지 않는다(재검증 없는 early-return 에서 클라 주장 상품을
     // 지급액으로 되돌려주면 잠재적 비싼상품 echo). 실제로 처리된 값만 반환.
     const prior = priorDoc.data() || {};
-    console.log(`Transaction already processed (key=${dedupKey})`);
-    return { success: true, productId: prior.product_id, grant: prior.grant, already_processed: true };
+    if (platform === "android" && prior.platform === platform && prior.uid === uid &&
+        Object.hasOwn(PRODUCTS, productId) && prior.product_id === productId && prior.transaction_id === String(transactionId) &&
+        !prior.android_consumed_at) {
+      await finishAndroidConsumption(txRef, String(transactionId), prior.product_id, secrets, true);
+    }
+    return priorResult(prior);
   }
 
   // 2. 플랫폼별 영수증 검증. 지급 상품 tier(effectiveProductId)는 iOS/Android 는 검증된
@@ -442,11 +475,11 @@ async function verifyAndFulfill(uid, platform, transactionId, productId, secrets
   }
 
   // 4. Firestore 트랜잭션으로 원자적 dedup + 지급 (동시 구매 race condition 방지).
-  await db.runTransaction(async (transaction) => {
+  const existing = await db.runTransaction(async (transaction) => {
     const txDoc = await transaction.get(txRef);
     if (txDoc.exists) {
-      // 검증 사이에 다른 호출이 먼저 처리함 — 중복 지급 스킵.
-      return;
+      // 재시도될 수 있으므로 최종 커밋된 콜백의 값으로만 신규 지급을 판단한다.
+      return txDoc.data() || {};
     }
     const userDoc = await transaction.get(userRef);
     const userData = userDoc.exists ? userDoc.data() : {};
@@ -473,22 +506,12 @@ async function verifyAndFulfill(uid, platform, transactionId, productId, secrets
     });
   });
 
+  if (existing) return priorResult(existing);
   console.log(`[IAP] granted: uid=${uid} platform=${platform} product=${effectiveProductId} grant=${JSON.stringify(grant)}`);
 
-  // 지급 트랜잭션 후 Android 소비성 구매를 서버에서 consume. 지급은 이미 원자적으로
-  // 커밋됐고 dedup 원장(processed_transactions)이 재지급을 막으므로, consume 실패는
-  // 로그만 남기고 지급을 되돌리지 않는다(환불/취소 회수는 RTDN 스윕이 담당 — 아래 TODO).
-  // TODO(infra): Pub/Sub RTDN(voidedPurchases) 스윕으로 환불/취소된 구매를 원장에서
-  //   회수. 현재는 미구축이라 서버 consume + 3일 자동취소 회피만 보장한다.
+  // 소비 실패 시 같은 영수증의 재전달에서 복구한다. 환불 사후 회수(RTDN)는 별도다.
   if (platform === "android") {
-    const packageName = secrets.androidPackageName || BUNDLE_ID;
-    try {
-      await consumeGooglePlayPurchase(
-        String(transactionId), effectiveProductId, packageName, secrets.googlePlayServiceAccount
-      );
-    } catch (e) {
-      console.error(`Google Play consume failed (grant already committed): txId=${transactionId}, error=${e.message}`);
-    }
+    await finishAndroidConsumption(txRef, String(transactionId), effectiveProductId, secrets, false);
   }
 
   return { success: true, productId: effectiveProductId, grant, already_processed: false };

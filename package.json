@@ -20,7 +20,7 @@
     "check:listing": "node tools/check-store-listing.mjs",
     "check:languages": "node tools/check-languages.mjs",
     "check:ads": "node tools/check-toss-ads-nofill.mjs",
-    "check:purchase": "node tools/check-purchase-flow.mjs",
+    "check:purchase": "node tools/check-purchase-flow.mjs && node tools/check-iap-recovery.cjs",
     "check:legal": "node tools/check-legal.mjs"
   },
   "devDependencies": {

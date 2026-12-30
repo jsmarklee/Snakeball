@@ -1,5 +1,14 @@
 # 스토어 콘솔 제출 확인
 
+## 2026-12-30 · iOS 우선 준비, 제출 보류
+
+- 사용자가 앞서 보고한 결제 오류 수정을 지시해 보호된 검증 모듈의 지급 후 소비 복구와 동시 응답만 수정했다. 정책·재화·검증 권한·가격은 그대로다. Android 소비가 실패해도 원장에 지급 결과를 남기며 같은 소유자·등록 상품·토큰 재전달에서만 [Google 구매 상태](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products)를 다시 확인한다. 미소비면 재시도, 이미 소비됐으면 완료 표시만 저장한다. 재전달이 없을 때 자동 복구나 환불 회수는 없다. 동시에 재전달하면 소비 요청이 겹칠 수 있다. 한 번만 보장하는 것은 지급이다.
+- 로컬 서버 모의 32/32 통과. 기존 22/23 진단은 트랜잭션 결과·완료 필드·소비 상태를 지원하지 않아 원본을 보존하고 별도 `node tools/check-iap-recovery.cjs`로 확장했다. 웹 구매 모의와 서버 연계 8건에서 잔액 한 번, 재시작 전후 종료 요청 확인. Android 4종 모두 소비 2회 시도 중 1회 성공. 연계 도구의 iOS에 Android 전용 표시를 요구한 오류를 고쳐 재검증했다. 실스토어와 운영 DB는 사용하지 않았다. 실제 iOS 샌드박스 검증은 이전 StoreKitTest와 별개다.
+- [배포본](private/sign31/AppStore/Snakeball.ipa) 1.0.0(1), SDK 27.3, iPhone. 이전 해시·서명·번들 유지. 웹은 Release 주소에서 실시간으로 읽는다. 12월 30일 조회한 운영 웹 SHA-256은 810080131661…로 로컬 d9bd3aa75ad1…와 다르고 공개 방침은 9월 4일 광고 안내가 남았다. 광고 꺼짐인 로컬 웹·방침·서버는 운영 반영하지 않았다. 매니페스트는 사용자 ID, 기기 ID, 게임 플레이 콘텐츠, 구매 내역을 기능용·연결됨·추적 없음으로 선언한다. 기존 광고 목적 신고와 실제 서비스 파트너 처리 내역을 대조해 소유자 확인 후 수정한다.
+- [등록 문구 후보](store-listing.md)와 [화면 후보](store-screenshots.md), 아래 심사 메모는 새 결과 화면에 맞춘 로컬 초안이다. 문구 39필드와 약관·방침 8페이지 검사 통과. 브라우저 두 곳 모두 재인증 필요. 로그인 후 기존 자동 배포 설정·빌드 중복 확인 → [비공개 빌드 업로드](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) 및 처리 확인 → 상품 4개 심사 화면·설명·빌드 연결 → 내부 테스트에서 실제 지급·취소·복구·재구매 검증. 상품 심사 이미지는 스킨 화면으로 대체하지 않는다. 심사 제출 및 출시는 별도 보류한다.
+- 직접 결정할 내용은 Apple 로그인, 판매 지역과 가격, 공동 자료 권리와 사업자·공시 확인, 필요한 경우 계약·정산 입력, 운영 반영 승인이다. 스토어 입력과 검증은 인증 후 계속할 작업이다. 12월 29일 콘솔 상태는 재조회 전까지 과거 근거로만 사용한다.
+
+
 ## 2026-12-29 · 서명과 결제 검사 후 보류
 
 - **Apple** 기존 인증서와 일치하는 전용 프로필 Balldozer App Store 20261229를 발급했다. Release 배포 아카이브 및 [IPA](private/sign31/AppStore/Snakeball.ipa) 1.0.0 (1) 내보내기 성공. codesign 엄격 검사, 번들 ID, Game Center, 디버깅 비활성 확인. SHA-256 `85d080d149f7c573a30117395f0815fdee5b4ceec25cb4e68d269e0298ab87ac`. 콘솔 버전과 메모를 1.0.0으로 맞췄다. 상품 4종에 각각 4언어와 175개 지역 표시 확인. 앱 자체 판매 지역과 별개다. 상품 심사용 스크린샷은 등록 확인이 안 됐다. 최종 iOS 상점에서 4개 상품이 보이는 화면을 확보해 연결한다. TestFlight 빌드와 내부 그룹 없음. 업로드·Apple 서버 검증·제출 미실행.
@@ -24,13 +33,13 @@
 3. **빌드와 결제** · Apple 제출 빌드 미연결. Play 일회성 상품 0개. 콘솔이 BILLING 포함 빌드를 요구한다. 현재 AndroidManifest.xml에는 이미 권한이 있으므로 서명한 AAB를 승인된 비공개 경로에 먼저 올린 뒤 4개를 등록한다. 아래 서명·샌드박스 관문 및 운영 웹 불일치 해소 전 심사 금지. Apple 대형 등 별도 기기 슬롯의 이전 이미지 노출도 확인한다. 기존 이미지 파일은 삭제하지 않았다.
 
 
-표기명은 **Balldozer / 볼도저**, Toss 설정의 `appName`은 `balldozer`다. 콘솔에 저장한 4개 언어 문구는 [store-listing.md](store-listing.md), 제출 이미지는 [store-screenshots.md](store-screenshots.md)에 있다. 무료 다운로드와 소비성 인앱 상품 4종이 제출안에 있다. 출시 국가, 상품 등록, 서명과 계정 상태는 실제 콘솔에서 확인한다. Toss 제출안은 한국 전용이다. [콘솔 관문](PRELAUNCH-RUNBOOK.md) · [상품과 오너 항목](../LAUNCH.md)
+표기명은 **Balldozer / 볼도저**, Toss 설정의 `appName`은 `balldozer`다. 콘솔에 저장한 문구를 최신 내용으로 수정한 4개 언어 초안은 [store-listing.md](store-listing.md), 제출 이미지와 교체 후보는 [store-screenshots.md](store-screenshots.md)에 있다. 무료 다운로드와 소비성 인앱 상품 4종이 제출안에 있다. 출시 국가, 상품 등록, 서명과 계정 상태는 실제 콘솔에서 확인한다. Toss 제출안은 한국 전용이다. [콘솔 관문](PRELAUNCH-RUNBOOK.md) · [상품과 오너 항목](../LAUNCH.md)
 
 ## 12월 29일 · 계정 소유자가 처리할 일
 
 1. **계정과 서명.** [App Store Connect](https://appstoreconnect.apple.com/)의 계약·세금·은행 정보와 서명 팀과 빌드 번호를 확인한다. 이 Mac의 Apple 배포 서명은 해결됐다. [Play Console](https://play.google.com/console/)에서 프로덕션 접근 가능 여부와 기존 업로드 키 유무를 확인한다. 현재 로컬 Android 업로드 서명 설정이 없다. 기존 키가 있다면 교체하지 않는다. 인증 정보는 공식 화면 또는 로컬 보안 저장소에만 입력한다.
 2. **판매와 권리.** 판매 국가·등급 설문·상품 가격·지원 메일 수신 및 삭제 요청 처리 가능 여부를 확정한다. 함께 만든 자료의 현 버전 사용·출시 권한, 아래 개인정보 고지와 실제 운영 주체·보존 기간을 확인한다. 오래된 자료는 필요할 때만 개인 정보를 가린 사본을 쓴다. 원본·개인 이메일 링크·기기 식별자를 심사 메모에 넣지 않는다.
-3. **검증 접근과 승인.** Apple 샌드박스와 Play 라이선스 테스트 계정 접근, Android 테스트용 UID 승인과 테스트 기기 사용 범위를 정한다. 테스트 업로드, Hosting 및 규칙 운영 반영, 심사 제출, 공개는 해당 시점별로 승인한다. iPhone 사용은 현재 보류다. 실제 결제는 필요 없다.
+3. **검증 접근과 승인.** Apple 샌드박스와 Play 라이선스 테스트 계정 접근, Android 테스트용 UID 승인과 테스트 기기 사용 범위를 정한다. 테스트 업로드, Hosting 및 규칙 운영 반영, 심사 제출, 공개는 해당 시점별로 승인한다. 12월 30일 사용자가 iPhone 테스트 앱 설치를 요청해 해당 설치에 한해 이전 보류를 해제했다. 실제 결제는 필요 없다.
 
 ### 준비된 스토어 입력 자료
 
@@ -47,9 +56,9 @@
 
 > Tap TAP TO PLAY on the home screen. No manual sign-in or purchase is required to run. An internet connection is needed to load the game and verify purchases.
 >
-> Swipe left or right to change one of five lanes, up to jump, and down to land early. Your ball count must exceed the number on a cube. A cheap lane preserves your tail. A more costly break can fill the Fever meter faster. Green, yellow and orange breaks add 1, 2 and 5 segments respectively. At 12, Fever lets you clear rows and recover balls. Plan the landing before it ends. After a collision, check the lane recap and tap PLAY AGAIN to try another route for free.
+> Swipe left or right to change one of five lanes, up to jump, and down to land early. Your ball count must exceed the number on a cube. A cheap lane preserves your tail. A more costly break can fill the Fever meter faster. Green, yellow and orange breaks add 1, 2 and 5 segments respectively. At 12, Fever lets you clear rows and recover balls. Plan the landing before it ends. If a revive is offered, you can decline it. On the results screen, a failed numbered cube shows the balls required and the balls you had. Tap PLAY AGAIN to retry for free.
 >
-> SHOP → Get Coins contains four consumables. Purchases are verified on the server. Unfinished purchases are rechecked. SETTINGS → Recovery Code transfers an existing account. SETTINGS → Delete My Data starts permanent deletion. Advertising is disabled in this version.
+> SHOP → Get Coins contains four consumables. Purchases are verified on the server. Unfinished purchases are rechecked. To transfer an account, open SETTINGS → Recovery Code on the original device and enter that code under SETTINGS → Restore from Code on the new device. SETTINGS → Delete My Data starts permanent deletion. Advertising is disabled in this version.
 
 [Apple 4.1 및 4.2](https://developer.apple.com/app-store/review/guidelines/#design) 대응은 직접 조작 가능한 선택과 결과를 우선한다. 별도 소명 시 공동 개발한 과거 시제품을 다시 만들었다는 설명과 검증 가능한 개발 자료를 준비한다. 장르 최초나 경쟁작보다 앞섰다는 주장은 하지 않는다. 승인 여부는 Apple의 판단이다.
 
