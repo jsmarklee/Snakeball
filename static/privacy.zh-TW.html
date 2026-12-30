@@ -28,16 +28,18 @@
 <main>
   <nav><a href="privacy.html" hreflang="en" lang="en">English</a><a href="privacy.ko.html" hreflang="ko" lang="ko">한국어</a><a href="privacy.ja.html" hreflang="ja" lang="ja">日本語</a><a href="privacy.zh-TW.html" hreflang="zh-TW" lang="zh-TW" aria-current="page">繁體中文</a></nav><a href="#delete">刪除帳號與資料</a>
 <h1>Balldozer — 隱私權政策</h1>
-  <p class='updated'>最後更新日期：2026 年 12 月 29 日</p>
+  <p class='updated'>最後更新日期：2026 年 12 月 30 日</p>
   <p>Balldozer（以下稱「本應用程式」或「本遊戲」）由 <strong>Hodgepodge Studio</strong>（以下稱「我們」）開發及營運。本政策說明本遊戲會收集哪些資料，以及如何使用這些資料。我們只收集營運遊戲所需的最少資訊。如有疑問，請聯絡：<a href='mailto:support@hodgepodge.studio'>support@hodgepodge.studio</a>。</p>
   <h2>1. 我們收集的資訊</h2>
   <h3>遊玩時自動收集的資訊</h3>
   <ul>
   <li><strong>匿名帳號 ID</strong> — Firebase Authentication 會建立隨機使用者 ID，讓您的進度得以儲存在我們的伺服器上。除了登入 Apps in Toss 外，本遊戲不會要求您提供姓名、電子郵件地址或電話號碼。</li>
   <li><strong>Apps in Toss 登入識別碼</strong> — 即使未購買，首次啟動時也可能請您登入以連結或復原帳號。此時或為了下單及確認未完成的訂單而登入時，Toss 會徵求您的同意，並傳回您的姓名及應用程式專屬的使用者金鑰。伺服器完成交換後，我們會立即捨棄姓名以及 OAuth 存取權杖和更新權杖，保留使用者金鑰及其與匿名帳號連結的時間，以便驗證訂單。即使取消購買，連結仍可能保留。我們不會要求取得您在 Toss 的電子郵件、電話號碼、性別、生日、國籍或 CI（韓國用於身分比對的連結資訊）。</li>
-  <li><strong>復原識別碼</strong> — 儲存在 iOS 鑰匙圈或 Android 備份儲存空間中的應用程式專屬隨機值，僅用於在重新安裝或轉移裝置後，將本遊戲重新連結至同一個匿名帳號。它不是您的 Apple Vendor ID、Android ID、廣告 ID 或硬體 ID。</li>
+  <li><strong>復原識別碼</strong> — 儲存在 iOS 鑰匙圈或 Android 備份儲存空間中的應用程式專屬隨機值，僅用於在重新安裝或轉移裝置後，將本遊戲重新連結至同一個匿名帳號。它不是您的 Apple Vendor ID、Android ID、廣告 ID 或硬體 ID。 如果應用程式未及時傳回此值，iOS 可能會將廠商識別碼（IDFV）傳送至伺服器以復原帳號。此識別碼與廣告識別碼（IDFA）不同。</li>
   <li><strong>遊戲資料</strong> — 金幣、寶石、擁有的球體造型、強化道具、每日獎勵連續紀錄、任務進度、最高分數，以及您的設定（音效、音樂、觸覺回饋）。</li>
-  <li><strong>IP 位址</strong> — 基於安全及防止濫用的目的，由 Firebase 自動記錄；在顯示廣告的情況下，AdMob 也會記錄。IP 位址絕不會顯示給其他玩家。</li>
+  <li><strong>每局遊戲紀錄</strong> — 伺服器開始一局遊戲時，會將平台、應用程式版本和開始時間與匿名帳號 ID 連結並儲存。分數通過驗證後，也可能記錄遊玩時長、分數、持有球數的最高紀錄、取得的金幣和巨型球數量、擊破的方塊數、復活次數、最高連擊及結束原因。我們會用這些紀錄分析遊戲難度與遊玩過程。</li>
+  <li><strong>服務日誌</strong> — Firebase 和 Google Cloud 會記錄 IP 位址、瀏覽器或應用程式資訊、請求時間、回應時間與狀態碼，用於驗證身分、維護安全、排查錯誤及監控服務狀態。錯誤日誌可能包含帳號 ID。Firebase Hosting 也會使用 IP 位址分析流量。</li>
+  <li><strong>本工作室的其他遊戲</strong> — 介紹其他遊戲時，我們可能會在裝置上檢查是否已安裝該遊戲。申請獎勵時，我們會將遊戲 ID 與發放紀錄儲存至帳號，避免重複發放。</li>
   </ul>
   <h3>您提供的資訊</h3>
   <ul>
@@ -62,7 +64,7 @@
   <p>由於廣告目前已關閉，我們目前不會為了顯示廣告或發放廣告獎勵而使用資料。我們不會將您的資料用於建立廣告個人檔案，或用於會產生法律效力的自動化決策。</p>
   <h2>3. 第三方服務</h2>
   <ul>
-  <li><strong>Google Firebase</strong> — Authentication、Firestore、Cloud Functions — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>政策</a></li>
+  <li><strong>Google Firebase</strong> — Authentication、Firestore、Cloud Functions, Firebase Hosting, Google Cloud Logging — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>政策</a></li>
   <li><strong>Google AdMob</strong> — 僅 Android 版本含 SDK，廣告目前關閉 — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>政策</a></li>
   <li><strong>Apple Game Center</strong>（iOS）/ <strong>Google Play Games</strong>（Android）— 可選擇是否將分數提交至平台排行榜</li>
   <li><strong>Apple StoreKit</strong>、<strong>Google Play Billing</strong>，以及在使用時的 <strong>Apps in Toss</strong> — 由平台處理購買及收據驗證</li>
@@ -72,6 +74,7 @@
   <p>您的暱稱與最高分數會依服務設計顯示於公開排行榜。除本政策所述用途外，我們僅可能在法律要求時揭露資料。</p>
   <h2>5. 資料保留</h2>
   <p>在您持續使用本遊戲期間，我們會保留您的帳號資料，包括已連結的 Apps in Toss 使用者金鑰。如果您刪除資料（請參閱第 6 節），資料會在 30 天內從我們的系統中移除。</p>
+  <p>服務日誌另有保存期限。Cloud Logging 預設儲存空間會保留 30 天的紀錄。Firebase Authentication 會保留 IP 紀錄數週，Firebase Hosting 則會保留數月。</p>
   <p>為防止重複使用購買憑證，已處理的交易識別碼等防詐欺紀錄可能會保留更久。這些紀錄不會附帶您的帳號使用者 ID（UID）或個人檔案資料。</p>
   <h2 id='delete'>6. 您的權利與選擇</h2>
   <h3>刪除帳號與資料</h3>

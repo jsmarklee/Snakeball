@@ -28,16 +28,18 @@
 <main>
   <nav><a href="privacy.html" hreflang="en" lang="en" aria-current="page">English</a><a href="privacy.ko.html" hreflang="ko" lang="ko">한국어</a><a href="privacy.ja.html" hreflang="ja" lang="ja">日本語</a><a href="privacy.zh-TW.html" hreflang="zh-TW" lang="zh-TW">繁體中文</a></nav><a href="#delete">Account and data deletion</a>
 <h1>Balldozer — Privacy Policy</h1>
-  <p class='updated'>Last updated: December 29, 2026</p>
+  <p class='updated'>Last updated: December 30, 2026</p>
   <p>Balldozer (“the app”, “the game”) is developed and operated by <strong>Hodgepodge Studio</strong> (“we”, “us”). This policy explains what data the game collects and how it is used. We collect only the minimum information needed to run the game. Questions: <a href='mailto:support@hodgepodge.studio'>support@hodgepodge.studio</a>.</p>
   <h2>1. Information we collect</h2>
   <h3>Automatically, when you play</h3>
   <ul>
   <li><strong>Anonymous account ID</strong> — Firebase Authentication creates a random user ID so your progress can be saved on our servers. Outside Apps in Toss sign-in, the game does not ask for your name, email address, or phone number.</li>
   <li><strong>Apps in Toss login identifier</strong> — when signing in to link or recover an account, place an order or check an incomplete order. This can happen on first use, even without a purchase. Toss asks for your consent and returns your name plus an app-specific user key. We discard the name and the OAuth access and refresh tokens immediately after the server exchange. We store the user key and the time it was linked to your anonymous account for verification. The link may remain even if you cancel the purchase. We do not request your Toss email, phone number, gender, birthday, nationality, or CI (Connecting Information, a Korean identity-matching value).</li>
-  <li><strong>Recovery identifier</strong> — a random app-specific value stored in iOS Keychain or Android backup storage, used only to reconnect this game to the same anonymous account after reinstall or device transfer. It is not your Apple Vendor ID, Android ID, advertising ID, or hardware ID.</li>
+  <li><strong>Recovery identifier</strong> — a random app-specific value stored in iOS Keychain or Android backup storage, used only to reconnect this game to the same anonymous account after reinstall or device transfer. It is not your Apple Vendor ID, Android ID, advertising ID, or hardware ID. If the app does not return this value in time, iOS may send the identifier for vendor (IDFV) to our server for account recovery. This is separate from the advertising identifier (IDFA).</li>
   <li><strong>Game data</strong> — coins, gems, owned ball skins, power-ups, daily-reward streak, mission progress, best score, and your settings (sound, music, haptics).</li>
-  <li><strong>IP address</strong> — automatically logged by Firebase, and by AdMob where ads are shown, for security and abuse prevention. It is never displayed to other players.</li>
+  <li><strong>Run history</strong> — When a session starts on our server, we link the platform, app version and start time to your anonymous account ID. Once the server validates your score, we may also record the duration, score, peak ball count, coins and Mega Balls collected, blocks broken, revives, best combo and how the run ended. We use these records to analyze difficulty and player progress.</li>
+  <li><strong>Service logs</strong> — Firebase and Google Cloud record IP addresses, browser or app information, request times, response times and status codes for authentication, security, troubleshooting and service monitoring. Error logs may include your account ID. Firebase Hosting also uses IP addresses for traffic analysis.</li>
+  <li><strong>Other games from our studio</strong> — If an offer is available, the app can check on your device whether a featured game is installed. If you claim a reward, we store the game ID and reward against your account to prevent duplicate grants.</li>
   </ul>
   <h3>That you provide</h3>
   <ul>
@@ -62,7 +64,7 @@
   <p>We do not currently use data to show ads or grant ad rewards, because ads are off. We do not use your data for advertising profiles or for automated decisions that produce legal effects.</p>
   <h2>3. Third-party services</h2>
   <ul>
-  <li><strong>Google Firebase</strong> — Authentication, Firestore, Cloud Functions — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>policy</a></li>
+  <li><strong>Google Firebase</strong> — Authentication, Firestore, Cloud Functions, Firebase Hosting, Google Cloud Logging — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>policy</a></li>
   <li><strong>Google AdMob</strong> — SDK included on Android only, ads off — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>policy</a></li>
   <li><strong>Apple Game Center</strong> (iOS) / <strong>Google Play Games</strong> (Android) — optional native leaderboard submission</li>
   <li><strong>Apple StoreKit</strong>, <strong>Google Play Billing</strong> and, where used, <strong>Apps in Toss</strong> — purchase processing and receipt verification, handled by the platform</li>
@@ -72,6 +74,7 @@
   <p>Your nickname and best score appear on the public leaderboard by design. Beyond the uses described in this policy, we may disclose data only where required by law.</p>
   <h2>5. Data retention</h2>
   <p>We keep your account data, including an Apps in Toss user key when linked, for as long as you keep using the game. If you delete your data (see section 6), it is removed from our systems within 30 days.</p>
+  <p>Service logs have separate retention periods. Our default Cloud Logging bucket keeps entries for 30 days. Firebase Authentication retains IP logs for a few weeks and Firebase Hosting for a few months.</p>
   <p>Anti-fraud records, such as processed transaction identifiers, may be kept longer to prevent purchase replay. These are kept without your account user ID (UID) or profile data attached.</p>
   <h2 id='delete'>6. Your rights and choices</h2>
   <h3>Delete your account and data</h3>

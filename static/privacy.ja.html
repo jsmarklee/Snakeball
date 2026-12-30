@@ -28,16 +28,18 @@
 <main>
   <nav><a href="privacy.html" hreflang="en" lang="en">English</a><a href="privacy.ko.html" hreflang="ko" lang="ko">한국어</a><a href="privacy.ja.html" hreflang="ja" lang="ja" aria-current="page">日本語</a><a href="privacy.zh-TW.html" hreflang="zh-TW" lang="zh-TW">繁體中文</a></nav><a href="#delete">アカウントとデータの削除</a>
 <h1>Balldozer — プライバシーポリシー</h1>
-  <p class='updated'>最終更新日：2026年12月29日</p>
+  <p class='updated'>最終更新日：2026年12月30日</p>
   <p>Balldozer（以下「本アプリ」または「本ゲーム」）は、<strong>Hodgepodge Studio</strong>（以下「当スタジオ」）が開発・運営しています。本ポリシーでは、本ゲームが収集するデータとその利用方法を説明します。当スタジオは、本ゲームの運営に必要な最小限の情報のみを収集します。お問い合わせ：<a href='mailto:support@hodgepodge.studio'>support@hodgepodge.studio</a></p>
   <h2>1. 収集する情報</h2>
   <h3>プレイ時に自動的に収集する情報</h3>
   <ul>
   <li><strong>匿名アカウントID</strong> — 進行状況をサーバーに保存できるよう、Firebase Authenticationがランダムなユーザー IDを作成します。Apps in Tossへのログインを除き、本ゲームが氏名、メールアドレス、電話番号の入力を求めることはありません。</li>
   <li><strong>Apps in Tossのログイン識別子</strong> — 購入しなくても、初回起動時にアカウントの連携・復旧のためログインを求めることがあります。その際や注文・未完了の注文の確認のためにログインすると、Tossがお客様の同意を求め、氏名とアプリ固有のユーザーキーを当スタジオに返します。氏名とOAuthのアクセストークンおよびリフレッシュトークンは、サーバーでの交換後ただちに破棄します。未完了の注文を含む購入を確認できるよう、ユーザーキーと匿名アカウントへの連携日時を保持します。購入をキャンセルしても連携が残る場合があります。Tossのメールアドレス、電話番号、性別、誕生日、国籍、CI（韓国の本人識別用連携情報）は要求しません。</li>
-  <li><strong>復元用識別子</strong> — iOSキーチェーンまたはAndroidのバックアップ用ストレージに保存される、アプリ固有のランダムな値です。再インストールや端末の移行後に、本ゲームを同じ匿名アカウントへ再接続するためにのみ使用します。Apple Vendor ID、Android ID、広告ID、ハードウェアIDではありません。</li>
+  <li><strong>復元用識別子</strong> — iOSキーチェーンまたはAndroidのバックアップ用ストレージに保存される、アプリ固有のランダムな値です。再インストールや端末の移行後に、本ゲームを同じ匿名アカウントへ再接続するためにのみ使用します。Apple Vendor ID、Android ID、広告ID、ハードウェアIDではありません。 アプリからこの値が時間内に返されない場合、iOSではアカウント復元のためにベンダー識別子（IDFV）をサーバーに送信することがあります。広告識別子（IDFA）とは異なります。</li>
   <li><strong>ゲームデータ</strong> — コイン、ジェム、所有しているボールスキン、パワーアップ、デイリー報酬の連続記録、ミッションの進行状況、ベストスコア、設定（効果音、音楽、触覚フィードバック）。</li>
-  <li><strong>IPアドレス</strong> — セキュリティと不正利用防止のため、Firebaseが自動的に記録します。広告が表示される場合はAdMobも記録します。他のプレイヤーに表示されることはありません。</li>
+  <li><strong>プレイ記録</strong> — サーバーでセッションを開始すると、プラットフォーム、アプリのバージョン、開始日時を匿名アカウントIDに紐づけて保存します。スコアの検証後、プレイ時間、スコア、ボールの最大所持数、獲得したコインとメガボールの数、壊したブロック数、復活回数、最高コンボ、終了理由も記録することがあります。これらの記録は難易度やプレイの流れの分析に使用します。</li>
+  <li><strong>サービスのログ</strong> — FirebaseとGoogle Cloudは認証、セキュリティ対策、障害の調査、稼働状況の確認のため、IPアドレス、ブラウザまたはアプリの情報、リクエスト日時、応答時間、ステータスコードを記録します。エラーログにアカウントIDが含まれることがあります。Firebase Hostingはアクセス分析にもIPアドレスを使用します。</li>
+  <li><strong>自社ゲームのご案内</strong> — 別のゲームをご案内する際、端末上でそのゲームがインストールされているかを確認することがあります。報酬を申請すると、重複付与を防ぐためゲームIDと付与履歴をアカウントに保存します。</li>
   </ul>
   <h3>お客様が提供する情報</h3>
   <ul>
@@ -62,7 +64,7 @@
   <p>現在は広告がオフのため、広告の表示や広告報酬の付与のためにデータを利用していません。また、広告プロファイルの作成や、法的効果を生じさせる自動化された意思決定にお客様のデータを使用しません。</p>
   <h2>3. 第三者サービス</h2>
   <ul>
-  <li><strong>Google Firebase</strong> — Authentication、Firestore、Cloud Functions — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>ポリシー</a></li>
+  <li><strong>Google Firebase</strong> — Authentication、Firestore、Cloud Functions, Firebase Hosting, Google Cloud Logging — <a href='https://firebase.google.com/support/privacy' target='_blank' rel='noopener'>ポリシー</a></li>
   <li><strong>Google AdMob</strong> — Android版のみSDKを搭載。広告は現在オフ — <a href='https://policies.google.com/privacy' target='_blank' rel='noopener'>ポリシー</a></li>
   <li><strong>Apple Game Center</strong>（iOS）/ <strong>Google Play Games</strong>（Android）— 任意で行うプラットフォームのランキングへのスコア送信</li>
   <li><strong>Apple StoreKit</strong>、<strong>Google Play Billing</strong>、および利用する場合は<strong>Apps in Toss</strong> — プラットフォームによる購入処理とレシートの確認</li>
@@ -72,6 +74,7 @@
   <p>ニックネームとベストスコアは、サービスの仕様として公開ランキングに表示されます。本ポリシーで説明する利用のほかは、法律で求められる場合に限りデータを開示することがあります。</p>
   <h2>5. データの保持</h2>
   <p>紐づけられたApps in Tossのユーザーキーを含むアカウントデータは、お客様が本ゲームを利用している間保持します。データを削除した場合（第6項参照）、30日以内に当スタジオのシステムから削除されます。</p>
+  <p>サービスのログには別の保存期間が適用されます。Cloud Loggingのデフォルトの保存先ではログを30日間保存します。IPアドレスの記録はFirebase Authenticationでは数週間、Firebase Hostingでは数か月間保持されます。</p>
   <p>処理済みの取引識別子などの不正防止記録は、購入情報の再利用を防ぐため、より長く保持する場合があります。これらの記録は、アカウントのユーザーID（UID）やプロフィールデータを紐づけない状態で保持します。</p>
   <h2 id='delete'>6. お客様の権利と選択肢</h2>
   <h3>アカウントとデータの削除</h3>
