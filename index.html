@@ -752,8 +752,8 @@ html:lang(ja) .tab { padding-inline: 3px; }
                 </select>
             </label>
             <div class="setting-row" id="set-name-row" style="cursor:pointer">Nickname<span id="set-name-val" style="color:var(--mint);font-size:14px;font-weight:700">Anonymous</span></div>
-            <div class="setting-row">Sound<div class="toggle on" id="set-sound"></div></div>
-            <div class="setting-row">Music<div class="toggle" id="set-bgm"></div></div>
+            <div class="setting-row">Sound effects<div class="toggle on" id="set-sound"></div></div>
+            <div class="setting-row">Music<div class="toggle on" id="set-bgm"></div></div>
             <div class="setting-row">Haptics<div class="toggle on" id="set-haptics"></div></div>
             <div class="setting-row" id="set-privacy-row" style="cursor:pointer">Privacy Policy<span style="color:#8a8aa8;font-size:16px">›</span></div>
             <div class="setting-row" id="set-terms-row" style="cursor:pointer">Terms of Service<span style="color:#8a8aa8;font-size:16px">›</span></div>
@@ -850,7 +850,7 @@ function L(en, ko, ja, tw) {
         ["⚙️ Settings", L("⚙️ Settings", "⚙️ 설정", "⚙️ 設定", "⚙️ 設定")],
         ["Nickname", L("Nickname", "닉네임", "ニックネーム", "暱稱")],
         ["Anonymous", L("Anonymous", "익명", "匿名", "匿名")],
-        ["Sound", L("Sound", "효과음", "効果音", "音效")],
+        ["Sound effects", L("Sound effects", "효과음", "効果音", "音效")],
         ["Music", L("Music", "음악", "音楽", "音樂")],
         ["Haptics", L("Haptics", "진동", "振動", "震動")],
         ["Privacy Policy", L("Privacy Policy", "개인정보처리방침", "プライバシーポリシー", "隱私權政策")],
@@ -1109,6 +1109,18 @@ const initialSlot = powerupSlot(puCache.last);
 savePowerups();
 
 // ---------- State ----------
+function loadSettings() {
+    const saved = load('sb_settings', null);
+    if (saved === null) return { audioVersion:2, sound:true, haptics:true, bgm:true };
+    if (typeof saved !== 'object' || Array.isArray(saved)) return { audioVersion:2, sound:false, haptics:false, bgm:false };
+    if (saved.audioVersion !== 2) {
+        // Legacy Sound muted both buses. Preserve what the player actually heard.
+        saved.bgm = saved.sound !== false && saved.bgm === true;
+        saved.audioVersion = 2;
+        save('sb_settings', saved);
+    }
+    return saved;
+}
 const state = {
     coins:   load('sb_coins', 0),
     gems:    load('sb_gems', 0),
@@ -1117,7 +1129,7 @@ const state = {
     removeAds: load('sb_removeads', false),
     powerups: initialSlot.powerups,
     armed: initialSlot.armed,
-    settings: load('sb_settings', { sound:true, haptics:true, bgm:false }),   // bgm opt-in (default off)
+    settings: loadSettings(),
     daily:    load('sb_daily', { last:'', streak:0 }),
     missions: load('sb_missions', null),
     stats:    load('sb_stats', { games:0, cubes:0, coins:0, megas:0, revives:0, bestRunScore:0, bestCombo:0, bestBalls:0 }),
@@ -3616,52 +3628,70 @@ const CUBE_TYPE_MAP = {
 // ============================================================
 // AUDIO (Web Audio API synth sounds)
 // ============================================================
-let audioCtx = null;
+let audioCtx = null, sfxGain = null;
 let soundEnabled = window.SB ? SB.soundOn() : true;
-// BGM is a separate opt-in switch (defaults OFF) — some players want SFX only.
-// It is gated by the master Sound toggle: Sound off ⇒ everything silent.
-let bgmEnabled = window.SB && SB.bgmOn ? SB.bgmOn() : false;
+let bgmEnabled = window.SB ? SB.bgmOn() : true;
+
+// Retire the entire bus, including notes scheduled in the future. Re-enabling
+// uses a fresh bus so a rapid mute/unmute cannot bring old notes back.
+function retireBus(bus) {
+    if (!bus) return;
+    try { bus.gain.value = 0; } catch {}
+    try { bus.disconnect?.(); } catch {}
+}
 window.__setSound = (on) => {
     soundEnabled = on;
-    // Keep BGM in sync with the toggle mid-run.
-    if (!on) bgmStop();
-    else if (gameState === 'playing') bgmStart();
+    if (!on) stopEffects();
+    else if (gameState === 'playing') initAudio();
 };
 window.__setBgm = (on) => {
     bgmEnabled = on;
     if (!on) bgmStop();
-    else if (gameState === 'playing' && soundEnabled) bgmStart();
+    else if (gameState === 'playing') resumeRunAudio();
 };
 
+function stopEffects() {
+    retireBus(sfxGain);
+    sfxGain = null;
+}
 function initAudio() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (document.hidden || (!soundEnabled && !bgmEnabled)) return;
+    try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // Queue even if a previous suspend has not finished yet.
+        audioCtx.resume?.()?.catch(() => {});
+    } catch {
+        bgmStop();
+        stopEffects();
+        return false;
+    }
+    if (soundEnabled && (!sfxGain || sfxGain.context !== audioCtx)) {
+        try {
+            sfxGain = audioCtx.createGain();
+            sfxGain.connect(audioCtx.destination);
+        } catch { stopEffects(); }
+    }
+    return true;
+}
+function suspendRunAudio() {
+    bgmStop();
+    stopEffects();
+    try { audioCtx?.suspend?.()?.catch(() => {}); } catch {}
+}
+function resumeRunAudio() {
+    if (initAudio()) bgmStart();
 }
 
-// Suspend audio when the app is backgrounded (WKWebView keeps the page alive, so
-// sound would otherwise play blind). The update loop already clamps dt
-// (Math.min(getDelta(), 0.05)) and rAF freezes while hidden, so physics never
-// jumps on return — we only need to gate the audio context here.
-document.addEventListener('visibilitychange', () => {
-    if (!audioCtx) return;
-    if (document.hidden) {
-        if (audioCtx.state === 'running') audioCtx.suspend();
-    } else if (soundEnabled && gameState !== 'paused' && audioCtx.state === 'suspended') {
-        // Not while paused: pauseGame() suspends the context, but the BGM scheduler is
-        // still live, so resuming here on return-to-foreground played music over the
-        // pause overlay. (Gated here rather than calling bgmStart() from resumeGame(),
-        // which would reset bgm.step and restart the loop from bar 1 every resume.)
-        audioCtx.resume();
-    }
-});
-
 function playSound(type, delay = 0) {
-    if (!soundEnabled || !audioCtx) return;
+    if (!soundEnabled || !sfxGain || !audioCtx) return;
+    try { emitSound(type, delay); } catch { stopEffects(); }
+}
+function emitSound(type, delay) {
     const now = audioCtx.currentTime + delay;
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(sfxGain);
 
     switch(type) {
         case 'jump':
@@ -3722,7 +3752,10 @@ function playSound(type, delay = 0) {
 // over the percussive breakCube. Turns a break streak into an ascending arpeggio so
 // higher combos *sound* higher (juice). `step` is the current combo count (>=2).
 function playComboTone(step) {
-    if (!soundEnabled || !audioCtx) return;
+    if (!soundEnabled || !sfxGain || !audioCtx) return;
+    try { emitComboTone(step); } catch { stopEffects(); }
+}
+function emitComboTone(step) {
     const now = audioCtx.currentTime;
     const semis = Math.min(step - 1, 24);               // cap at 2 octaves
     const freq = 330 * Math.pow(2, semis / 12);         // E4 base, +1 semitone / combo
@@ -3731,68 +3764,80 @@ function playComboTone(step) {
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.06, now);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.13);
-    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.connect(gain); gain.connect(sfxGain);
     osc.start(now); osc.stop(now + 0.14);
 }
 
 // ---------- Procedural BGM ----------------------------------------------------
-// A low-volume neon-runner loop: i–VI–III–VII (Am–F–C–G) with a driving bass and a
-// rolling triangle arpeggio. Pure Web Audio synthesis (no assets). Uses a lookahead
-// scheduler (Tale of Two Clocks) so it never drifts, and sits UNDER the SFX via a
-// dedicated gain node. Starts on run start, stops on game-over / home, respects the
-// sound toggle, and rides the existing audioCtx suspend/resume (visibility) cleanly.
+// A two-bar call and answer over four bass changes. Fever keeps the same
+// sixteenth-note cursor and slips extra replies into the gaps.
 let bgmGain = null;
-const bgm = { playing: false, step: 0, nextTime: 0, timer: null };
-const BGM_BPM = 96;                         // calm, ambient pace
-const BGM_STEP = 60 / BGM_BPM / 2;          // eighth-note grid
-const BGM_BASS = [110.00, 87.31, 130.81, 98.00];   // A2, F2, C3, G2  (one per bar)
-const BGM_CHORDS = [                                 // arp tones per bar (4 tones)
-    [220.00, 261.63, 329.63, 440.00],   // Am: A3 C4 E4 A4
-    [174.61, 220.00, 261.63, 349.23],   // F : F3 A3 C4 F4
-    [261.63, 329.63, 392.00, 523.25],   // C : C4 E4 G4 C5
-    [196.00, 246.94, 293.66, 392.00],   // G : G3 B3 D4 G4
+const bgm = { playing:false, step:0, nextTime:0, timer:null };
+const BGM_BASS = [110, 98, 87.31, 98];
+const BGM_RIFF = [
+    [220, 261.63, 329.63, 293.66, 220],
+    [196, 246.94, 293.66, 220, 196],
+    [220, 261.63, 329.63, 293.66, 220],
+    [196, 246.94, 293.66, 261.63, 246.94],
 ];
-const BGM_ARP = [0, 1, 2, 3, 2, 1, 2, 3];   // arp index per eighth within a bar
-
+const BGM_HITS = [0, 3, 6, 10, 12];
 function bgmNote(freq, time, dur, level, type) {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, time);
     g.gain.setValueAtTime(0.0001, time);
-    g.gain.exponentialRampToValueAtTime(level, time + 0.06);   // soft attack (pad-like)
-    g.gain.exponentialRampToValueAtTime(0.0008, time + dur);
+    g.gain.exponentialRampToValueAtTime(level, time + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
     o.connect(g); g.connect(bgmGain);
-    o.start(time); o.stop(time + dur + 0.02);
+    o.start(time); o.stop(time + dur + 0.01);
 }
-function bgmScheduleStep(step, time) {
-    const bar = Math.floor(step / 8) % 4;
-    const pos = step % 8;
-    // Sparse + sine = calm. One soft root per bar, arp only on quarter notes.
-    if (pos === 0) bgmNote(BGM_BASS[bar], time, 0.90, 0.09, 'sine');
-    if (pos % 2 === 0) bgmNote(BGM_CHORDS[bar][BGM_ARP[pos]], time, 0.50, 0.030, 'sine');
+function bgmScheduleStep(step, time, tick, fever) {
+    const bar = Math.floor(step / 16), pos = step % 16;
+    const riff = BGM_RIFF[bar], hit = BGM_HITS.indexOf(pos);
+    if (pos % (fever ? 4 : 8) === 0)
+        bgmNote(BGM_BASS[bar], time, tick * (fever ? 3 : 5), 0.085, 'sine');
+    if (hit >= 0)
+        bgmNote(riff[hit], time, tick * (hit === 2 ? 3 : 2), 0.046, 'triangle');
+    if (fever && (pos === 5 || pos === 9 || pos === 15))
+        bgmNote(riff[pos === 9 ? 2 : 0], time, tick, 0.029, 'sine');
 }
 function bgmScheduler() {
+    // A device can lose its audio resources on any tick, even after startup.
+    try { scheduleMusic(); } catch { bgmStop(); }
+}
+function scheduleMusic() {
     if (!bgm.playing || !audioCtx) return;
-    if (audioCtx.state !== 'running') {          // suspended (backgrounded/paused) — idle
-        bgm.nextTime = audioCtx.currentTime + 0.05;
-        bgm.timer = setTimeout(bgmScheduler, 120);
-        return;
+    const now = audioCtx.currentTime;
+    if (audioCtx.state !== 'running') {
+        bgm.nextTime = now + 0.03;
+    } else {
+        // Never replay a backlog after a long frame.
+        if (bgm.nextTime < now) bgm.nextTime = now + 0.01;
+        const fever = feverMegaActive && megaBallTimer > 0;
+        const tick = 60 / (fever ? 144 : 112) / 4;
+        while (bgm.nextTime < now + 0.095) {
+            bgmScheduleStep(bgm.step, bgm.nextTime, tick, fever);
+            bgm.nextTime += tick;
+            bgm.step = (bgm.step + 1) % 64;
+        }
     }
-    while (bgm.nextTime < audioCtx.currentTime + 0.2) {
-        bgmScheduleStep(bgm.step, bgm.nextTime);
-        bgm.nextTime += BGM_STEP;
-        bgm.step = (bgm.step + 1) % 32;          // 4 bars × 8 eighths
-    }
-    bgm.timer = setTimeout(bgmScheduler, 60);
+    bgm.timer = setTimeout(bgmScheduler, 40);
 }
 function bgmStart() {
-    if (bgm.playing || !soundEnabled || !bgmEnabled || !audioCtx) return;
-    if (!bgmGain) { bgmGain = audioCtx.createGain(); bgmGain.gain.value = 0.34; bgmGain.connect(audioCtx.destination); }
-    bgm.playing = true; bgm.step = 0; bgm.nextTime = audioCtx.currentTime + 0.08;
-    bgmScheduler();
+    if (bgm.playing || !bgmEnabled || !audioCtx || document.hidden || gameState !== 'playing') return;
+    try {
+        bgmGain = audioCtx.createGain();
+        bgmGain.gain.value = 0.34;
+        bgmGain.connect(audioCtx.destination);
+        bgm.playing = true;
+        bgm.nextTime = audioCtx.currentTime + 0.03;
+        bgmScheduler();
+    } catch { bgmStop(); }
 }
 function bgmStop() {
     bgm.playing = false;
-    if (bgm.timer) { clearTimeout(bgm.timer); bgm.timer = null; }
+    if (bgm.timer !== null) { clearTimeout(bgm.timer); bgm.timer = null; }
+    retireBus(bgmGain);
+    bgmGain = null;
 }
 
 // ============================================================
@@ -4451,7 +4496,10 @@ function applyBallScale() {
 
 // ---- 짧은 합성음(연속 음표) ----
 function playNotes(freqs, step, type, vol, delay = 0) {
-    if (!soundEnabled || !audioCtx) return;
+    if (!soundEnabled || !sfxGain || !audioCtx) return;
+    try { emitNotes(freqs, step, type, vol, delay); } catch { stopEffects(); }
+}
+function emitNotes(freqs, step, type, vol, delay) {
     const now = audioCtx.currentTime + delay;
     freqs.forEach((f, i) => {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -4459,7 +4507,7 @@ function playNotes(freqs, step, type, vol, delay = 0) {
         o.type = type; o.frequency.setValueAtTime(f, t);
         g.gain.setValueAtTime(vol, t);
         g.gain.exponentialRampToValueAtTime(0.0008, t + step * 1.8);
-        o.connect(g); g.connect(audioCtx.destination);
+        o.connect(g); g.connect(sfxGain);
         o.start(t); o.stop(t + step * 1.8 + 0.02);
     });
 }
@@ -6331,6 +6379,7 @@ function showReviveScreen() {
     // 방어 — 상점에서 아무것도 안 사고 돌아오는 등 triggerDeath 이외 경로로도 재진입한다.
     // 가용 경로가 사라졌으면 화면을 띄우지 말고 그대로 결과로 넘긴다.
     gameState = 'revive';
+    bgmStop();
     if (!opt.any) { declineRevive(); return; }
     // throw the trailing balls for drama but keep run alive
     const gemCost = opt.gemCost;
@@ -6455,6 +6504,7 @@ function doRevive() {
     hittingCube = false;
     resetFollowerTrail();     // 공이 밀려난 자리에서 꼬리 기록을 다시 시작(죽기 전 궤적을 쫓지 않게)
     gameState = 'playing';
+    resumeRunAudio();
     gameUI.style.display = 'block';
     touchAreaEl.style.display = 'block';
     pauseBtn.style.display = 'flex';
@@ -7084,7 +7134,7 @@ function pauseGame() {
     releaseSteeringGesture();
     pauseBtn.style.display = 'none';
     pauseScreen.style.display = 'flex';
-    if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+    suspendRunAudio();
     if (window.SB) SB.vibrate('light');
 }
 function resumeGame() {
@@ -7092,7 +7142,7 @@ function resumeGame() {
     pauseScreen.style.display = 'none';
     pauseBtn.style.display = 'flex';
     gameState = 'playing';
-    if (soundEnabled && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    resumeRunAudio();
 }
 
 // 백그라운드 전환 시 자동 일시정지 + 부활 카운트다운 정지.
@@ -7104,8 +7154,10 @@ let _reviveHiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         if (gameState === 'playing') pauseGame();
+        else if (gameState !== 'paused') suspendRunAudio();
         if (gameState === 'revive') _reviveHiddenAt = Date.now();
     } else {
+        if (gameState === 'playing') resumeRunAudio();
         if (gameState === 'revive' && _reviveHiddenAt) {
             reviveStart += Date.now() - _reviveHiddenAt;
             _reviveHiddenAt = 0;
@@ -7116,7 +7168,6 @@ function quitToMenu() {
     if (gameState !== 'paused') return;
     pauseScreen.style.display = 'none';
     pauseBtn.style.display = 'none';
-    if (soundEnabled && audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
     // Credit the coins/score earned this run (so quitting isn't punished) and report
     // it for missions/stats, then go straight to the menu — no result screen.
     const finalScore = score + Math.floor(gameTimer);
@@ -7248,8 +7299,6 @@ function startGame() {
     }
     resetForks(gameState === 'result' && isCleanRun());
     gaugeGeo = coinGeo = null;
-    initAudio();
-    bgmStart();
     gameState = 'playing';
 
     // 온라인 리더보드 세션 발급 (fire-and-forget — 실패해도 게임엔 영향 없음)
@@ -7269,6 +7318,8 @@ function startGame() {
     document.getElementById('run-coins').style.display = 'flex';
 
     resetGameState();
+    bgm.step = 0;
+    resumeRunAudio();
     ensureRoadsAndPatterns();
     updateUI();
     updateFollowingBalls();
@@ -8185,19 +8236,21 @@ function updateSkinFx(dt) {
             mainBallMesh.material.emissiveIntensity = still ? 0.35 : 0.35 + 0.3 * Math.sin(Date.now() * 0.02);
         }
         // four-on-the-floor kick (~130 BPM), low volume, respects sound setting
-        if (gameState === 'playing' && soundEnabled && audioCtx) {
+        if (gameState === 'playing' && soundEnabled && sfxGain && audioCtx) {
             discoBeatTimer -= dt;
             if (discoBeatTimer <= 0) {
                 discoBeatTimer = 0.46;
-                const now = audioCtx.currentTime;
-                const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-                o.type = 'sine';
-                o.frequency.setValueAtTime(150, now);
-                o.frequency.exponentialRampToValueAtTime(55, now + 0.12);
-                g.gain.setValueAtTime(0.12, now);
-                g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
-                o.connect(g); g.connect(audioCtx.destination);
-                o.start(now); o.stop(now + 0.18);
+                try {
+                    const now = audioCtx.currentTime;
+                    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    o.type = 'sine';
+                    o.frequency.setValueAtTime(150, now);
+                    o.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+                    g.gain.setValueAtTime(0.12, now);
+                    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+                    o.connect(g); g.connect(sfxGain);
+                    o.start(now); o.stop(now + 0.18);
+                } catch { stopEffects(); }
             }
         }
     } else if (discoLight.intensity !== 0) {
