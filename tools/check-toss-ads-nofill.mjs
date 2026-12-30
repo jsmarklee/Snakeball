@@ -266,7 +266,7 @@ ok(/rewardFromAd\(adToken, 'revive'\)/.test(reviveVia) && reviveVia.indexOf('if 
    '[B] 부활: 광고 보상 없이는 서버 지급 호출 금지');
 
 const fin = fnBody('finalizeGameOver');
-ok(fin.includes('dbl.style.display = canOfferDouble()') && fin.includes('}, epoch);') &&
+ok(fin.includes('dbl.style.display = canOfferDouble()') && fin.includes('}, epoch, queueOnly);') &&
    html.includes('window.__reconcileRunCoins?.(res.data.earned, resultEpoch)'), '[B] 현재 결과의 서버 지급 확인 연결');
 ok(/window\.__onRewardedAdAvailability = \(\) => \{/.test(html), '[B] 광고 로드 완료/실패 시 열린 화면의 ▶ 버튼 재판정 훅');
 ok(/SB\.prepareRewardedAd && SB\.prepareRewardedAd\(\)/.test(fnBody('startGame')), '[B] 판 시작 때 no-fill 재시도');
@@ -279,7 +279,7 @@ ok(/AD_LAST_FILL_KEY/.test(likely) && /AD_FILL_FRESH_MS/.test(likely), '[B] 미�
 const between = (a,b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
 function game(overrides = {}) {
   const els = {}, events = [];
-  const document = { getElementById: id => els[id] ??= { style: {}, disabled: false } };
+  const document = { getElementById: id => els[id] ??= { style: {}, disabled: false, classList: { contains: () => false } } };
   const SB = { platform:'toss', state:{gems:5}, hasRunSession:()=>true, reviveGemCost:()=>5, canShowRewardedAd: () => true, newAdToken: () => 'token',
     showRewardedAd: async () => true, toast: m => events.push(m), vibrate: () => {}, ...overrides };
   return new Function('document','SB','events','els', `
@@ -287,17 +287,18 @@ function game(overrides = {}) {
     const L = en => en;
     let revivesUsed = 0, gemSpendFailed = false;
     ${reviveOpt}
-    let gameState = 'result', lastRunBaseCoins = 10, reviveInterval, reviveShopWatch;
+    let gameState = 'result', lastRunBaseCoins = 10, reviveShopWatch;
     let reviveEpoch = 0, reviveBusy = false, gemSent = false;
     function doRevive() { events.push('revived'); gameState = 'playing'; }
-    function finalizeGameOver() { gameState = 'result'; }
+    let commits = 0; function finalizeGameOver() { commits++; gameState = 'result'; }
     function showReviveScreen() { events.push('retry'); }
-    ${between('let resultEpoch =', 'function finalizeGameOver()')}
+    ${between('let resultEpoch =', 'function showRunResult(')}
     ${fnBody('doubleCoins')}
     ${reviveVia}
     ${fnBody('declineRevive')}
+    ${fnBody('leaveResult')}
     ${between('window.__onRewardedAdAvailability = () =>', '// Button handlers')}
-    return { events, els, reviveOptions, doubleCoins, reviveVia, declineRevive, canOfferDouble,
+    return { events, els, leave: () => leaveResult(() => { gameState = "playing"; }), commits: () => commits, reviveOptions, doubleCoins, reviveVia, declineRevive, canOfferDouble,
       ack: window.__reconcileRunCoins, refresh: window.__onRewardedAdAvailability,
       nextResult() { resultEpoch++; baseConfirmed = doubleBusy = coinsDoubled = false; },
       revive() { gameState = 'revive'; reviveEpoch++; reviveBusy = gemSent = false; },
@@ -328,6 +329,15 @@ for (const step of ['showRewardedAd','rewardFromAd']) {
     ok(g.events.length === 0 && g.els['result-coins-amount'].textContent === 20 && g.canOfferDouble(), '다음 결과 보호');
   });
 }
+await scenario('single result without a timed transition', async () => {
+  const preview = fnBody('showReviveScreen');
+  ok(preview.includes('showRunResult(') && fin.includes('showRunResult(') &&
+     !/setInterval|setTimeout|finalizeGameOver/.test(preview) && !html.includes('id="revive-screen"'),
+     '부활과 정산에 단일 결과창 사용, 자동 전환 없음');
+  const g = game();
+  g.revive(); g.leave(); g.leave();
+  ok(g.state() === 'playing' && g.commits() === 1, '연속 재시작은 한 번만 정산');
+});
 await scenario('decline during ad', async () => {
   let resume, charges = 0;
   const g = game({ showRewardedAd: () => new Promise(r => { resume = r; }), spendCurrency: async () => { charges++; } });

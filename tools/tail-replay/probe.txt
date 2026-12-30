@@ -14,6 +14,6 @@ window.__sbProbe = (() => { let freeze = false, shield = false; const v3 = (p) =
     setBalls(n) { ballCount = n; updateFollowingBalls(); updateUI(); },
     setFreeze(on) { freeze = !!on; }, setShield(on) { shield = !!on; },
     kill() { triggerDeath(); }, decline() { declineRevive(); }, mega() { activateMegaBall(); },
-    revive() { clearInterval(reviveInterval); clearInterval(reviveShopWatch); reviveShopWatch = null;
-      document.getElementById('revive-screen').style.display = 'none'; doRevive(); },
-    restart() { clearInterval(reviveInterval); clearInterval(reviveShopWatch); reviveShopWatch = null; startGame(); } }; })();
+    revive() { clearInterval(reviveShopWatch); reviveShopWatch = null;
+      doRevive(); },
+    restart() { clearInterval(reviveShopWatch); reviveShopWatch = null; startGame(); } }; })();

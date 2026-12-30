@@ -64,7 +64,7 @@ window.__botGen = function* (policy, seed, opt = {}) {
     }
     if (m.feverGain === undefined) m.feverGain = 0; m.t = gameTimer; m.score = score + Math.floor(gameTimer); m.coins = runCoins; m.fevers = feversThisRun; m.cubes = cubesBrokenThisRun; m.combo = bestComboThisRun; m.dist = Math.round(maxDistThisRun); m.why = deathReason.slice(0, 28);
     if (window.__extra) m.x = eval(window.__extra);
-    for (let i = 0; i < 120 && document.getElementById('result-screen').style.display !== 'flex'; i++) { const rv = document.getElementById('revive-screen'); if (rv.style.display === 'flex') declineRevive(); if (gameState === 'playing') { ballCount = 0; triggerDeath(); } yield; }
+    for (let i = 0; i < 120 && gameState !== 'result'; i++) { if (gameState === 'revive') declineRevive(); if (gameState === 'playing') { ballCount = 0; triggerDeath(); } yield; }
     return m;
     function laneX(o) { return o.originalPos ? o.originalPos.x : o.mesh.position.x; }
 };

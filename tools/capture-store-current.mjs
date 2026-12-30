@@ -68,7 +68,6 @@ async function capture(format, width, height, locale) {
     await tick(1376);
     await shot(1, '#score-display');
     for (let i = 0; i < 60 && !await page.locator('#result-screen').isVisible(); ++i) {
-        if (await page.locator('#revive-no').isVisible()) await tap('#revive-no');
         await tick(480);
     }
     await tick(320);
