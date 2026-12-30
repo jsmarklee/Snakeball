@@ -1,3 +1,7 @@
+## 2026-12-30 22시 13분 · iOS 심사 대기
+
+[제출 기록](docs/STORE_SUBMISSION.md) 상단 참조. 4개 언어 방침 게시 및 iOS 심사 제출·출시 사용자 승인으로 이전 보류 갱신. release50plan·release50design·release50post(gpt-6.3-astra medium) 독립 검토와 운영 검증 완료. 173개 지역, 승인 후 자동 출시 설정, 빌드 2와 인앱 네 건 모두 심사 대기. 제출 반복 금지. 다음은 Apple 결과 확인이며 유사성 문의 전에는 공동 개발자의 정보나 과거 메일을 전송하지 않는다.
+
 ## 2026-12-30 22시 · 판매 지역과 Apple 개인정보 갱신
 
 [제출 기록](docs/STORE_SUBMISSION.md) 상단 참조. privacy49plan·privacy49design·privacy49post는 gpt-6.3-astra medium으로 기획·설계·구현을 별도 검토했다. iOS 실배포 대상 173곳과 신고 7개 유형을 콘솔에서 확인했다. 자동 출시·심사 제출 금지 유지.

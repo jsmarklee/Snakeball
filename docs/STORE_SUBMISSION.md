@@ -1,5 +1,13 @@
 # 스토어 콘솔 제출 확인
 
+## 2026-12-30 22시 13분 KST · Apple 심사 접수 및 승인 후 자동 출시
+
+이전 제출 보류와 방침 초안 상태를 대체한다. 사용자 요청으로 4개 언어 방침 게시, iOS 심사 제출 및 출시 진행. Google Play와 토스는 이번 대상에 포함하지 않았다.
+
+- 운영 Hosting de162fddddc238ff → 7835573eb3f93ffb. 배포 전 11개 파일 및 Firestore 규칙 일치 확인. 검토한 방침 4개만 static과 public에 복사하고 Hosting과 규칙을 함께 배포했다. npm run check 통과(서버 모의 32/32). 규칙은 동일해 업로드 생략, 적용 ID와 본문 불변. 배포 후 11개 URL 모두 200·원본과 동일. 변경은 [영어](https://snakeball-game.web.app/privacy.html), [한국어](https://snakeball-game.web.app/privacy.ko.html), [일본어](https://snakeball-game.web.app/privacy.ja.html), [대만 번체](https://snakeball-game.web.app/privacy.zh-TW.html) 4개뿐이며 각 삭제 앵커와 문의 경로 확인. 로컬 근거 docs/private/publish50. 임시 acorn과 링크, 빈 오류 파일 제거 확인.
+- 실제 기존 심사 메모에는 과거 개발 이력 없음. 공동 개발 이력과 메일은 유사성 질문이 있을 때만 검토하도록 보류했다. 인터넷 필요, 블록 비용과 피버 선택, 주행 통계, 닉네임 금칙어 검사를 명확히 했다. 수동에서 승인 후 자동 출시로 변경하고 다시 열어 메모·버전 1.0.0 빌드 2·자동 선택을 확인했다.
+- [Apple 접수 상세](https://appstoreconnect.apple.com/apps/6785495008/distribution/reviewsubmissions/details/4e34ed6e-d3d2-43d4-8d0b-0e77e21a567f). 한 번만 제출, 5 Items Submitted 확인. iOS App 1.0.0 (2), 200 Gems, 30,000 Coins, 5,000 Coins, 50 Gems 각 Waiting for Review. 심사 승인·스토어 공개 미확인. 다음은 접수 상세 또는 Apple 메일에서 결과 확인. 반려 시 원문부터 확인하고 필요할 때만 관련 자료로 소명. 기존 매니페스트와 신고 범위 차이는 아래 기록 참조.
+
 ## 2026-12-30 22시 · Apple 판매 지역 저장 및 앱 개인정보 게시
 
 아래 판매 지역 0개와 10종 광고 신고 상태를 대체한다. 사용자 승인 범위는 기존 출시 게임과 같은 판매 지역 및 실제 수집에 맞춘 Apple 신고다. 심사 제출·출시·가격 변경 없음.
