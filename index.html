@@ -4446,10 +4446,48 @@ for (let i = 0; i < MEGABALL_POOL_SIZE; i++) {
 }
 
 // Coin pickups pool
-const coinGeometry = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16);
-coinGeometry.rotateX(Math.PI / 2); // face the player
+// Shared embossed face. Keep the warm highlights readable under the cool road lights.
+function makeCoinFace() {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const gold = (...colors) => {
+        const g = ctx.createLinearGradient(32, 8, 94, 120);
+        colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+        return g;
+    };
+    const disc = (radius, fill) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.arc(64, 64, radius, 0, Math.PI * 2);
+        ctx.fill();
+    };
+    ctx.fillStyle = '#b46303';
+    ctx.fillRect(0, 0, 128, 128);
+    disc(62, gold('#fffde3', '#ffdc36', '#fff099', '#ffac0a'));
+    disc(51, gold('#b75700', '#e58100', '#fff498'));
+    disc(45, gold('#ffab05', '#ffdc29', '#ffbd08'));
+    // A broad stamped bar reads at small sizes without looking like a ball count.
+    ctx.fillStyle = '#fff895';
+    ctx.fillRect(50, 35, 28, 64);
+    ctx.fillStyle = '#ac5100';
+    ctx.fillRect(50, 30, 28, 63);
+    ctx.fillStyle = gold('#ffc01e', '#f68e00', '#cb6200');
+    ctx.fillRect(56, 37, 22, 56);
+    const face = new THREE.CanvasTexture(canvas);
+    face.colorSpace = THREE.SRGBColorSpace;
+    return face;
+}
+const coinFace = makeCoinFace();
+const coinGeometry = new THREE.CylinderGeometry(0.22, 0.22, 0.06, 32);
+coinGeometry.rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
+// Sample only the amber edge on the cylinder wall, not a stretched copy of the face.
+for (let i = 0; i < coinGeometry.groups[0].count; i++) {
+    coinGeometry.attributes.uv.setXY(coinGeometry.index.getX(i), 0, 0);
+}
 const coinMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffd23f, emissive: 0xaa7a00, emissiveIntensity: 0.5, roughness: 0.2, metalness: 0.9
+    color: 0xffd23f, map: coinFace, emissive: 0xffffff, emissiveMap: coinFace,
+    emissiveIntensity: 0.95, roughness: 0.54, metalness: 0.8
 });
 const coinItems = [];
 const COIN_POOL_SIZE = 40;
@@ -5484,6 +5522,8 @@ function paintCube(cube) {
 }
 let _paintedForBalls = -1;
 function refreshCubeColors(force) {
+    // Zero is the outcome of death, not a new route choice. Keep the last readable row.
+    if (pendingDeathHandled && (gameState === 'revive' || gameState === 'result')) return;
     if (!force && ballCount === _paintedForBalls) return;
     _paintedForBalls = ballCount;
     for (const c of cubes) if (c.active) paintCube(c);
@@ -6175,8 +6215,7 @@ function checkCollisions() {
                 fatalRow = fatalSnapshot(cube);
                 cube.hp -= ballCount;
                 ballCount = 0;
-                updateCubeText(cube);
-                paintCube(cube);
+                // Keep the displayed cost from the impact frame, matching fatalSnapshot.
                 cube.shakeTimer = 0.05;
                 mainBallGroup.position.z = cube.mesh.position.z - 0.675 - HIT_BACK_DISTANCE;
                 playerWorldZ = mainBallGroup.position.z;
@@ -6567,6 +6606,7 @@ function doRevive() {
 
     // Restore a survivable ball count and clear the path ahead
     ballCount = Math.max(ballCount, INITIAL_BALL_COUNT);
+    _paintedForBalls = -1;
     invulnTimer = 2.5;       // grace window
     resetCombo();
     velocity.x = 0;
@@ -6855,7 +6895,7 @@ const COIN_FLY_DEPTH = 2;      // 카메라 앞 거리
 const COIN_FLY_PX = 18;        // 지름 — HUD 코인과 같은 크기
 const coinFlies = [];
 if (LOOP_FX) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffd23f, fog: false, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ map: coinFace, fog: false, depthWrite: false });
     for (let i = 0; i < 6; i++) {
         const mesh = new THREE.Mesh(coinGeometry, mat);
         mesh.renderOrder = 1;
@@ -7948,6 +7988,7 @@ function originalLane(item) {
     return Math.round((item.originalPos.x - laneToX(0)) / LANE_WIDTH);
 }
 function updateCoins(dt) {
+    const stillCoins = reducedMotion();
     const ballZ = playerWorldZ;
     const ballPos = mainBallGroup.position;
     // 같은 차선 위험 뒤의 코인과 바로 앞 한 묶음은 길처럼 이어 보이지 않게 한다.
@@ -7960,8 +8001,8 @@ function updateCoins(dt) {
     }
     for (const c of coinItems) {
         if (!c.active) continue;
-        c.spin += dt * 6;
-        c.mesh.rotation.z = c.spin;
+        c.spin += dt * 4;
+        c.mesh.rotation.set(0.22, stillCoins ? 0 : 0.44 * Math.sin(c.spin), 0);
 
         const dz = c.originalPos.z - ballZ;
         // Magnet: once ahead and within range, fly the coin to the ball.
