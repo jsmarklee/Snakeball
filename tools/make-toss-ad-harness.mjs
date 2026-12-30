@@ -27,7 +27,7 @@ const sub = (a, b) => {
 sub('const ADS_ENABLED = false;', 'const ADS_ENABLED = true; /* harness */');
 sub("const TOSS_AD_GROUP_ID = '';", "const TOSS_AD_GROUP_ID = 'ait-ad-test-rewarded-id'; /* harness */");
 sub('<head>', `<head>
-<script>window.ReactNativeWebView = { postMessage() {} }; window.__adLog = [];</script>
+<script>localStorage.setItem('sb_tutorial_v1', '1'); window.ReactNativeWebView = { postMessage() {} }; window.__adLog = [];</script>
 <script type="importmap">{ "imports": { "@apps-in-toss/web-framework": "./toss-sdk-mock.js" } }</script>`);
 sub("// Button handlers\ndocument.getElementById('tap-to-play')",
   `SB.hasRunSession = () => true;

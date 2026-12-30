@@ -8,7 +8,7 @@ const b = await launch(), pols = pol.split(','), rows = [], errors = []; const t
 // 정책별로 별도 컨텍스트에서 동시에 돌린다(JOBS 개까지). 판 결과는 시드로만 정해진다: 판마다 새 저장소 상태.
 const queue = [...pols];
 await Promise.all(Array.from({ length: Math.min(pols.length, +(process.env.JOBS || 3)) }, async () => { for (let p; (p = queue.shift());) { // 정책마다 새 컨텍스트: 이전 정책의 잔여 상태가 섞이지 않아 재실행 결과가 같다
-    const g = await open(b, src, { virtual: false, w: 390, h: 844, dpr: 1, storage: { sb_hintSeen_v4: '1' }, init: readFileSync(here + 'fastclock.js', 'utf8') });
+    const g = await open(b, src, { virtual: false, w: 390, h: 844, dpr: 1, storage: { sb_hintSeen_v4: '1', sb_tutorial_v1: '1' }, init: readFileSync(here + 'fastclock.js', 'utf8') });
     await g.page.evaluate(() => window.__tick());
     await g.T('renderer.render = () => {}; renderer.shadowMap.enabled = false; 0');
     await g.T(readFileSync(here + 'bot.js', 'utf8') + ';0');

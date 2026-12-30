@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const [src, out, pol, seed, maxT = 60] = process.argv.slice(2);
 const here = new URL('.', import.meta.url).pathname;
 const b = await launch();
-const g = await open(b, src, { virtual: false, storage: { sb_hintSeen_v4: '1' }, init: readFileSync(here + 'fastclock.js', 'utf8') });
+const g = await open(b, src, { virtual: false, storage: { sb_hintSeen_v4: '1', sb_tutorial_v1: '1' }, init: readFileSync(here + 'fastclock.js', 'utf8') });
 await g.page.evaluate(() => { for (let i = 0; i < 5; i++) window.__tick(); });
 await g.T(readFileSync(here + 'bot.js', 'utf8') + ';0');
 await g.T("renderer.render = () => {}; 0");

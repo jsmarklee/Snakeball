@@ -111,16 +111,39 @@ html:lang(ja) .tab { padding-inline: 3px; }
 #result-screen h2.new-best { color: var(--gold); }
 #best-score-result { color: #ccc; font-size: 16px; margin-bottom: 10px; text-align: center; }
 #tutorial-overlay {
-    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-    display: none; pointer-events: none;
+    position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+    color: white; background: linear-gradient(#08091cc9, transparent 39%); --cue: var(--mint);
 }
-#tutorial-text {
-    position: absolute; bottom: 30%; left: 50%; transform: translateX(-50%);
-    color: #fff; font-size: 20px; text-align: center; white-space: nowrap;
-    text-shadow: 0 2px 10px rgba(0,0,0,0.8);
-    animation: tutPulse 1s ease-in-out infinite;
+#tutorial-overlay[data-step="jump"] { --cue: var(--gold); }
+#tutorial-overlay[data-step="dive"] { --cue: #ff86d9; }
+#tutorial-skip {
+    display: block; margin-left: auto; pointer-events: auto; cursor: pointer;
+    min-height: 44px; padding: 0 16px; color: white; font-size: 14px; font-weight: 700;
+    border-radius: 24px; background: #101225dc; border: 1px solid #ffffff55;
 }
-@keyframes tutPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+#tutorial-card {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    margin: min(2vh, 14px) auto 0; width: fit-content; max-width: 100%;
+    background: #0b0d23ee; padding: 11px 16px; border: 1px solid #ffffff30; border-radius: 20px;
+    box-shadow: 0 6px 24px #0004;
+}
+#tutorial-text { font-weight: 800; font-size: clamp(16px, 4.6vw, 21px); line-height: 1.35; text-wrap: balance; word-break: keep-all; }
+#tutorial-text small { display: block; color: #e0e1f5; font-size: .82em; font-weight: 500; margin-top: 3px; }
+#tutorial-step { display: block; font-size: 13px; letter-spacing: .1em; color: var(--cue); margin-bottom: 3px; }
+#tutorial-demo { display: grid; place-items: center; flex: none; width: 56px; font-size: 27px; font-weight: bold; color: var(--cue); line-height: 1; }
+#tutorial-demo svg { width: 30px; height: 34px; animation: tutSide 1.8s ease-in-out infinite; }
+[data-step="jump"] #tutorial-demo svg { animation: tutUp 1.1s ease-in-out infinite; }
+[data-step="dive"] #tutorial-demo svg { animation: tutUp 1.1s ease-in-out infinite reverse; }
+[data-step="done"] #tutorial-demo svg { display: none; }
+@keyframes tutSide { 0%,100% { transform: translateX(-14px); } 50% { transform: translateX(14px); } }
+@keyframes tutUp { 0%,20% { transform: translateY(9px); } 75%,100% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { #tutorial-demo svg { animation: none !important; } }
+@media (max-height: 440px) and (min-width: 520px) {
+    #tutorial-skip { float: right; }
+    #tutorial-card { margin: 0; padding-block: 6px; max-width: 70%; }
+    #tutorial-text { font-size: 15px; }
+}
 
 #touch-area {
     position: absolute; top: 0; left: 0; width: 100%; height: 100%;
@@ -665,7 +688,16 @@ html:lang(ja) .tab { padding-inline: 3px; }
     </div>
 
     <div id="tutorial-overlay">
-        <div id="tutorial-text"></div>
+        <button id="tutorial-skip" type="button"></button>
+        <div id="tutorial-card">
+            <div id="tutorial-demo" aria-hidden="true">
+                <span id="tutorial-arrow"></span>
+                <svg viewBox="0 0 32 36" fill="currentColor" stroke="#101225" stroke-width="1.5" stroke-linejoin="round">
+                    <path d="M10 16V5a3 3 0 0 1 6 0v7c2-2 5-1 5 2 2-2 5-1 5 2 2-1 5 0 5 3v5l-4 10H14L3 21c-2-3 1-6 4-4l3 3Z"/>
+                </svg>
+            </div>
+            <div><span id="tutorial-step"></span><div id="tutorial-text" aria-live="polite"></div></div>
+        </div>
     </div>
 
     <div id="touch-area"></div>
@@ -4052,15 +4084,6 @@ let cameraShake = 0;  // camera shake intensity
 const _reducedMotionMQ = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')) || null;
 function reducedMotion() { return !!(_reducedMotionMQ && _reducedMotionMQ.matches); }
 
-// Tutorial
-let tutorialStep = 0;
-const tutorialMessages = [
-    L("SWIPE RIGHT →", '오른쪽으로 밀기 →', '右にスワイプ →', '向右滑 →'),
-    L("← SWIPE LEFT", '← 왼쪽으로 밀기', '← 左にスワイプ', '← 向左滑'),
-    L("SWIPE UP ↑ TO JUMP", '위로 밀어 ↑ 점프', '上にスワイプ ↑ ジャンプ', '向上滑 ↑ 跳躍')
-];
-let tutorialWaiting = true;
-
 // ============================================================
 // OBJECTS
 // ============================================================
@@ -5450,7 +5473,7 @@ function laneToX(lane) {
     return (lane - 2) * LANE_WIDTH;
 }
 
-function spawnCube(z, lane, cubeType, level, yLevel) {
+function spawnCube(z, lane, cubeType, level, yLevel, fixedHP) {
     const cube = getFreeCube();
     if (!cube) return null;
 
@@ -5473,7 +5496,7 @@ function spawnCube(z, lane, cubeType, level, yLevel) {
         cube.score = IRON_CUBE_SCORE;
         cube.mesh.material.emissiveIntensity = 0.6;
     } else {
-        cube.hp = getCubeHP(type, lvl);
+        cube.hp = fixedHP ?? getCubeHP(type, lvl);
         cube.score = cube.hp;
     }
 
@@ -5541,7 +5564,7 @@ function spawnBar(z, kind, opts = {}) {
     bar.rowId = 0;      // 풀 재사용 — 예전 판 게이트 빔의 rowId 가 남으면 엉뚱한 줄 전멸에 휩쓸린다
     bar.wipeT = 0;
     bar.sweep = 0;
-    bar.sweepDir = Math.random() < 0.5 ? 1 : -1;
+    bar.sweepDir = opts.sweepDir ?? (Math.random() < 0.5 ? 1 : -1);
 
     const halfW = opts.span != null ? opts.span : ROAD_WIDTH / 2 - 0.1; // full width by default
     bar.halfW = halfW;
@@ -5871,6 +5894,7 @@ function ensureRoadsAndPatterns() {
         nextSpawnZ += ROAD_SEGMENT_LENGTH;
     }
 
+    if (gameState === 'tutorial') return;
     // Spawn patterns ahead
     // patternSpacing은 난이도가 오를수록 좁아진다. 예전 코드는 z를 "인덱스 × spacing + 20"으로
     // 매 프레임 다시 계산했기 때문에, 티어 경계에서 spacing이 줄어드는 순간 스폰 z가
@@ -6349,7 +6373,6 @@ function triggerDeath() {
     pendingDeathHandled = true;
     clearLoopFx();        // settleFlyers 가 아니다 — 공이 0 이라 꼬리가 숨으면 결과 화면의 흩날림이 사라진다
     releaseSteeringGesture();
-    hideFirstRunHint();   // don't let the first-run banner linger over revive/result
     if (window.SB) SB.vibrate('error');
 
     // 부활 횟수가 남아도 실행 가능한 경로가 없으면 결과 화면으로 직행한다.
@@ -6917,9 +6940,12 @@ let newBestShown = false;
 let steerTarget = null;
 function clampLane(l) { return Math.max(0, Math.min(NUMBER_OF_LANES - 1, l)); }
 function steerBy(delta) {
+    if (gameState === 'tutorial') {
+        if (document.hidden || lesson.moving || !['dodge', 'choose'].includes(lesson.step)) return;
+        lesson.moving = true;
+    }
     const base = steerTarget !== null ? steerTarget : nextLane;
     steerTarget = clampLane(base + delta);
-    hideFirstRunHint();
 }
 function processSteer() {
     if (steerTarget === null) return;
@@ -6940,7 +6966,6 @@ function handleSwipeUp() { jump(); }
 function handleSwipeDown() { fastFall(); }
 
 function moveLeft() {
-    hideFirstRunHint();
     if (!canSwipe || currentLane !== nextLane || currentLane === 0) return;
     canSwipe = false;
     nextLane = currentLane - 1;
@@ -6949,7 +6974,6 @@ function moveLeft() {
 }
 
 function moveRight() {
-    hideFirstRunHint();
     if (!canSwipe || currentLane !== nextLane || currentLane === NUMBER_OF_LANES - 1) return;
     canSwipe = false;
     nextLane = currentLane + 1;
@@ -6958,8 +6982,11 @@ function moveRight() {
 }
 
 function jump() {
-    hideFirstRunHint();
     if (!canJump) return;
+    if (gameState === 'tutorial') {
+        if (document.hidden || lesson.step !== 'jump' || lesson.moving) return;
+        lesson.moving = true;
+    }
     canJump = false;
     velocity.y = JUMP_SPEED;
     mainBallGroup.position.y = Math.max(mainBallGroup.position.y, BALL_GROUND_Y + 0.05);
@@ -6977,7 +7004,10 @@ function jump() {
 // the 0.9 overhead threshold, so the existing bounce can't fling you back into a bar.
 const DIVE_SPEED = 18;
 function fastFall() {
-    hideFirstRunHint();
+    if (gameState === 'tutorial') {
+        if (document.hidden || lesson.step !== 'dive' || lesson.moving || canJump) return;
+        lesson.moving = true;
+    }
     if (canJump) return;                                        // already grounded
     if (velocity.y > -DIVE_SPEED) { // never slow an existing faster drop
         velocity.y = -DIVE_SPEED;
@@ -7153,11 +7183,13 @@ function resumeGame() {
 let _reviveHiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+        if (gameState === 'tutorial') releaseSteeringGesture();
         if (gameState === 'playing') pauseGame();
         else if (gameState !== 'paused') suspendRunAudio();
         if (gameState === 'revive') _reviveHiddenAt = Date.now();
     } else {
         if (gameState === 'playing') resumeRunAudio();
+        if (gameState === 'tutorial') initAudio();
         if (gameState === 'revive' && _reviveHiddenAt) {
             reviveStart += Date.now() - _reviveHiddenAt;
             _reviveHiddenAt = 0;
@@ -7262,31 +7294,153 @@ function updateBestScoreDisplay() {
     }
 }
 
-// First-run control hint — a lightweight, NON-blocking banner shown once on the very
-// first play. It reuses #tutorial-overlay (pointer-events:none) so the game plays
-// normally underneath (no dead `gameState='tutorial'` softlock path). Auto-dismisses
-// on the first steer/jump or after a timeout.
-let _hintTimeout = null;
-function showFirstRunHint() {
-    // NB: this runs in the game module (script #2), which has no load()/save() — those
-    // live in the SB module (script #1). Use localStorage directly.
-    // v2: controls gained a fast-fall, so re-show the hint once even to existing players.
-    // v3: 조향이 드래그로 바뀌고 "초록을 부숴라" 규칙이 생겨 기존 유저에게도 1회 재노출.
-    // v4: 조향이 스와이프(1회=1칸)로 바뀌어 드래그에 익은 기존 유저에게도 1회 재노출.
-    try { if (localStorage.getItem('sb_hintSeen_v4')) return; } catch (e) {}
-    try { localStorage.setItem('sb_hintSeen_v4', '1'); } catch (e) {}
-    tutorialText.innerHTML = L('◀ Swipe = one lane ▶', '◀ 한 번 밀면 한 칸 ▶', '◀ スワイプで1列移動 ▶', '◀ 滑一次移一格 ▶') +
-        '<br><span style="font-size:15px;opacity:0.9">' + L('Bigger smash = more ', '큰 수를 부술수록 ', '大きい数字ほど', '撞碎的數字越大，') + '<b style="color:#ff8a2a">' + L('FEVER', '피버', 'フィーバー', '狂熱') + '</b>' + L('', ' 충전량 증가', 'がたまる', '累積越快') + '</span>' +
-        '<br><span style="font-size:13px;opacity:0.75">' + L('Avoid ', '', '', '避開') + '<b style="color:#ff2d55">' + L('striped red', '빨간 줄무늬', '赤いしま模様', '紅色條紋') + '</b>' + L(' · flick ▲ jump · ▼ drop', ' 피하기 · ▲ 점프 · ▼ 급강하', 'を避ける · ▲ ジャンプ · ▼ 急降下', ' · ▲ 跳躍 · ▼ 速降') + '</span>';
-    tutorialOverlay.style.display = 'block';
-    if (_hintTimeout) clearTimeout(_hintTimeout);
-    _hintTimeout = setTimeout(hideFirstRunHint, 5000);
+// First menu entry only. No run session, power-ups, patterns or reward callbacks here.
+const tutorialSkip = document.getElementById('tutorial-skip');
+let tutorialSeen = false;
+const lesson = { step: '', moving: false, elapsed: 0, lane: 2, objects: [], air: null };
+function enterFromMenu() {
+    if (gameState !== 'menu') return;
+    try { tutorialSeen ||= localStorage.getItem('sb_tutorial_v1') === '1'; } catch {}
+    if (tutorialSeen) return startGame();
+    initAudio();
+    gameState = 'tutorial';
+    mainMenu.style.display = document.getElementById('top-bar').style.display = 'none';
+    touchAreaEl.style.display = tutorialOverlay.style.display = 'block';
+    tutorialSkip.textContent = L('Skip', '건너뛰기', 'スキップ', '略過');
+    applyActiveSkin();
+    updateFollowingBalls();
+    beginLesson('dodge');
 }
-function hideFirstRunHint() {
-    const wasShown = tutorialOverlay.style.display === 'block';
-    if (_hintTimeout) { clearTimeout(_hintTimeout); _hintTimeout = null; }
-    if (tutorialOverlay && tutorialOverlay.style.display !== 'none') tutorialOverlay.style.display = 'none';
-    if (wasShown) showForkNote();
+
+function finishTutorial() {
+    if (gameState !== 'tutorial' || document.hidden) return;
+    tutorialSeen = true;
+    try { localStorage.setItem('sb_tutorial_v1', '1'); } catch {}
+    lesson.objects = [];
+    camera.position.x = 0;
+    startGame();
+}
+for (const name of ['touchstart', 'mousedown']) tutorialSkip.addEventListener(name, e => e.stopPropagation());
+tutorialSkip.addEventListener('click', e => { e.stopPropagation(); finishTutorial(); });
+
+function lessonCue(number, arrow, title, detail) {
+    document.getElementById('tutorial-step').textContent = number + ' / 4';
+    document.getElementById('tutorial-arrow').textContent = arrow;
+    tutorialText.textContent = title;
+    const line = document.createElement('small');
+    line.textContent = detail;
+    tutorialText.append(line);
+}
+
+function beginLesson(step, retry = false, failedHP = 0) {
+    for (const obj of lesson.objects) obj.active = obj.mesh.visible = false;
+    lesson.objects = [];
+    lesson.step = tutorialOverlay.dataset.step = step;
+    lesson.moving = false;
+    lesson.elapsed = 0;
+    steerTarget = null;
+    releaseSteeringGesture();
+    canSwipe = true;
+    if (step === 'done') {
+        lessonCue(4, '✓', '8 − 3 → 5', L('Ready to run!', '이제 출발해요!', 'いよいよスタート！', '準備出發！'));
+        return;
+    }
+    // Keep the actual lane after dodging. A failed dive resumes the same jump in midair.
+    const air = step === 'dive' ? lesson.air : null;
+    currentLane = nextLane = lesson.lane;
+    mainBallGroup.position.set(laneToX(currentLane), air ? air.y : BALL_GROUND_Y, 0);
+    velocity.set(0, air ? air.vy : 0, INITIAL_SPEED);
+    readyToBounceOnGround = true;
+    canJump = !air;
+    diveActive = false;
+    if (retry) resetFollowerTrail();
+
+    if (step === 'dodge') {
+        lesson.objects.push(spawnCube(5, 2, IRON_CUBE_TYPE, 0));
+        lessonCue(1, '← →', L('Swipe one lane', '옆으로 한 칸 밀기', '左右にスワイプ', '往左或往右滑一格'),
+            L('Dodge the iron block', '철 블록을 피하세요', '鉄ブロックを避けよう', '避開鐵塊'));
+    } else if (step === 'jump') {
+        lesson.objects.push(spawnBar(3, BAR_HURDLE, { sweepDir: 1 }));
+        lessonCue(2, '↑', L('Flick up to jump', '위로 휙 밀어 점프', '上にフリックでジャンプ', '快速上滑跳躍'),
+            L('Clear the yellow hurdle', '노란 허들을 넘으세요', '黄色のハードルを越えよう', '跳過黃色跨欄'));
+    } else if (step === 'dive') {
+        lesson.objects.push(spawnBar(3.7, BAR_OVERHEAD, { sweepDir: 1 }));
+        lessonCue(3, '↓', L('Flick down to dive', '아래로 휙 밀어 급강하', '下にフリックで急降下', '快速下滑急降'),
+            retry ? L('Try earlier, before the bar', '막대에 닿기 전에 더 빨리!', 'もっと早く、バーの手前で！', '再早一點，在撞到之前！')
+                  : L('Land under the pink bar', '분홍 막대 아래로 착지', 'ピンクのバーの下に着地', '降落到粉紅色橫桿下方'));
+    } else {
+        for (const [offset, hp] of [[1, 3], [0, 8], [-1, 9]]) {
+            lesson.objects.push(spawnCube(5, lesson.lane + offset, 0, 0, undefined, hp));
+        }
+        lesson.equalShown = failedHP === ballCount;
+        lessonCue(4, '← →', L('Choose a number < 8', '8보다 작은 수를 골라요', '8より小さい数を選ぼう', '選比 8 小的數字'),
+            lesson.equalShown ? L('8 balls cannot break 8', '공 8개로 8은 못 깨요', 'ボール8個で8は壊せない', '8 顆球撞不破 8')
+            : failedHP > ballCount ? L('9 costs too many balls', '공 8개로 9는 못 깨요', 'ボール8個で9は壊せない', '8 顆球撞不破 9')
+                  : L('Swipe to smash it', '옆으로 밀어 부수세요', 'スワイプして壊そう', '左右滑動撞碎方塊'));
+    }
+}
+
+// The road stays at z=0. Move only the practice row relative to the real ball.
+// Sample at most 1/60 s at once, including low frame rates and the slow-motion transition.
+function updateTutorial(dt) {
+    const { step, objects } = lesson;
+    if (step === 'done') {
+        lesson.elapsed += dt;
+        if (lesson.elapsed >= 1.3) finishTutorial();
+        return;
+    }
+    // Keeping the current lane meets the 8. Let the player still steer during
+    // approach, then hold the new row for input after demonstrating equality.
+    if (!lesson.moving && step !== 'dive') {
+        if (step !== 'choose' || lesson.equalShown) return;
+        lesson.elapsed += dt;
+        if (lesson.elapsed < 3) return;
+    }
+    processSteer();
+    const pos = mainBallGroup.position;
+    let remaining = step === 'dive' && !lesson.moving ? dt * 0.08 : dt;
+    while (remaining > 0) {
+        const tick = Math.min(remaining, 1 / 60);
+        remaining -= tick;
+        moveBall(tick, true);
+        for (const obj of objects) obj.mesh.position.z = obj.originalPos.z -= velocity.z * tick;
+        const first = objects[0], z = first.originalPos.z;
+        if (step === 'jump' || step === 'dive') {
+            const touching = Math.abs(z) <= first.halfD + 0.35;
+            if (step === 'jump') {
+                if (touching && pos.y < BAR_CLEAR_Y) return beginLesson('jump', true);
+                if (z <= 3 - INITIAL_SPEED * 0.32) {
+                    lesson.air = { y: pos.y, vy: velocity.y };
+                    return beginLesson('dive');
+                }
+            } else {
+                if (touching && (!lesson.moving || pos.y > BAR_OVERHEAD_HIT_Y)) return beginLesson('dive', true);
+                if (z < -0.75 && canJump && lesson.moving) return beginLesson('choose');
+            }
+            continue;
+        }
+        const hit = objects.find(obj => Math.abs(pos.x - obj.originalPos.x) < 0.5 &&
+            Math.abs(pos.y - obj.originalPos.y) < 0.75 && Math.abs(z) < 0.75);
+        if (step === 'dodge') {
+            if (hit) return beginLesson(step, true);
+            if (z < -0.75) {
+                if (Math.abs(currentLane - 2) !== 1) return beginLesson(step, true);
+                lesson.lane = currentLane;
+                return beginLesson('jump');
+            }
+        } else if (hit) {
+            if (hit.hp >= ballCount) {
+                playSound('hitCube');
+                return beginLesson(step, true, hit.hp);
+            }
+            ballCount -= hit.hp;
+            hit.hp = 0;
+            playSound('breakCube');
+            updateFollowingBalls();
+            if (!reducedMotion()) ballPunch = 0.12;
+            return beginLesson('done');
+        } else if (z < -0.75) return beginLesson(step, true);
+    }
 }
 
 function startGame() {
@@ -7323,7 +7477,6 @@ function startGame() {
     ensureRoadsAndPatterns();
     updateUI();
     updateFollowingBalls();
-    showFirstRunHint();
     showForkNote();
 }
 
@@ -7605,7 +7758,7 @@ window.__onRewardedAdAvailability = () => {
 };
 
 // Button handlers
-document.getElementById('tap-to-play').addEventListener('click', startGame);
+document.getElementById('tap-to-play').addEventListener('click', enterFromMenu);
 document.getElementById('play-again').addEventListener('click', startGame);
 document.getElementById('back-home').addEventListener('click', goHome);
 
@@ -8300,34 +8453,10 @@ function update() {
     // 실기기에서 "획득할 때마다 멈칫" 으로 읽혀 제거했다 — 타격감은 ballPunch·크기 번쩍임·흔들림·파편이 맡는다.
 
     if (gameState === 'playing' || gameState === 'tutorial') {
-        // Tutorial logic
         if (gameState === 'tutorial') {
-            if (!tutorialWaiting) {
-                // Wait for lane change / jump to complete
-                if (tutorialStep === 0 || tutorialStep === 1) {
-                    if (currentLane === nextLane) {
-                        tutorialStep++;
-                        if (tutorialStep < 3) {
-                            tutorialWaiting = true;
-                            tutorialText.textContent = tutorialMessages[tutorialStep];
-                        } else {
-                            // Tutorial done, start real game
-                            gameState = 'playing';
-                            tutorialOverlay.style.display = 'none';
-                            ensureRoadsAndPatterns();
-                        }
-                    }
-                } else if (tutorialStep === 2) {
-                    if (canJump && mainBallGroup.position.y <= BALL_GROUND_Y + 0.01) {
-                        gameState = 'playing';
-                        tutorialOverlay.style.display = 'none';
-                        ensureRoadsAndPatterns();
-                    }
-                }
-            }
-
-            // During tutorial, still move sideways and do physics
-            moveBall(dt, true);
+            if (document.hidden) return;
+            updateTutorial(dt);
+            if (gameState !== 'tutorial') return;   // first run frame begins on the next tick
         } else {
             // Normal gameplay
             gameTimer += dt;
@@ -8540,8 +8669,8 @@ function update() {
         if (cameraShake < 0.001) cameraShake = 0;
         // F4: OS "동작 줄이기"(prefers-reduced-motion)면 화면 흔들림을 끈다 — 타격은 파편·소리·공 펀치로 남는다.
         const shakeAmt = reducedMotion() ? 0 : cameraShake;
-        const shakeX = shakeAmt * (Math.random() - 0.5) * 2;
-        const shakeY = shakeAmt * (Math.random() - 0.5) * 2;
+        const shakeX = gameState === 'tutorial' ? 0 : shakeAmt * (Math.random() - 0.5) * 2;
+        const shakeY = gameState === 'tutorial' ? 0 : shakeAmt * (Math.random() - 0.5) * 2;
 
         // Update camera to follow ball
         // F2: 공이 커질수록 카메라가 조금 물러나고 올라간다(카타마리식 — 최대 −1.2 / +0.8).
@@ -8569,7 +8698,7 @@ function update() {
         dirLight.target.position.z = playerWorldZ;
         dirLight.target.updateMatrixWorld();
 
-        updateUI();
+        if (gameState !== 'tutorial') updateUI();
     }
 
     // Result screen: throw balls animation

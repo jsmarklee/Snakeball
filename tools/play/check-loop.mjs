@@ -16,7 +16,7 @@ let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail === '' ? '' : ' — ' + (typeof detail === 'string' ? detail : JSON.stringify(detail)))); };
 
 async function openFast(b, path, { render = false, ...o } = {}) {
-    const g = await open(b, path, { virtual: false, dpr: 1, storage: { sb_hintSeen_v4: '1' }, init: REAL_CLOCK + readFileSync(here + 'fastclock.js', 'utf8'), ...o });
+    const g = await open(b, path, { virtual: false, dpr: 1, storage: { sb_hintSeen_v4: '1', sb_tutorial_v1: '1' }, init: REAL_CLOCK + readFileSync(here + 'fastclock.js', 'utf8'), ...o });
     if (!render) await g.T('window.__rr = renderer.render.bind(renderer); renderer.render = () => {}; renderer.shadowMap.enabled = false; 0');
     await g.page.evaluate(() => { for (let i = 0; i < 5; i++) window.__tick(); });
     await g.T(readFileSync(here + 'bot.js', 'utf8') + ';0');

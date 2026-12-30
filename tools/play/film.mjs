@@ -5,7 +5,7 @@ const [src, out, pol, seed, times, w = 390, h = 844, st = '{}'] = process.argv.s
 const here = new URL('.', import.meta.url).pathname; mkdirSync(out, { recursive: true });
 const m = times.match(/^([\d.]+)-([\d.]+)@([\d.]+)$/); const ts = m ? Array.from({ length: Math.round((m[2] - m[1]) / m[3]) + 1 }, (_, i) => +m[1] + i * m[3]) : times.split(',').map(Number);
 const b = await launch();
-const g = await open(b, src, { virtual: false, w: +w, h: +h, storage: { sb_hintSeen_v4: '1', ...JSON.parse(st) }, init: readFileSync(here + 'fastclock.js', 'utf8') + readFileSync(here + 'domclock.js', 'utf8') });
+const g = await open(b, src, { virtual: false, w: +w, h: +h, storage: { sb_hintSeen_v4: '1', sb_tutorial_v1: '1', ...JSON.parse(st) }, init: readFileSync(here + 'fastclock.js', 'utf8') + readFileSync(here + 'domclock.js', 'utf8') });
 await g.page.evaluate(() => { for (let i = 0; i < 5; i++) window.__tick(); });
 await g.T(readFileSync(here + 'bot.js', 'utf8') + ';0');
 // 렌더는 찍기 직전 몇 틱만 켠다
