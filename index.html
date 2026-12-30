@@ -44,8 +44,6 @@ html:lang(ja) .tab { padding-inline: 3px; }
 #tap-to-play:hover { background: rgba(99, 248, 207, 0.15); transform: scale(1.05); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
 #best-score-display { color: #aaa; font-size: 14px; margin-top: 14px; text-align: center; }
-.clean-best { display: block; color: var(--mint); margin-top: 3px; font-weight: 700; font-size: 14px; }
-.clean-best s { text-decoration: line-through 2px #ffb3a0; }
 
 /* Cross-promo corner card (iOS only) */
 #xpromo-card {
@@ -7266,32 +7264,10 @@ function recordCleanBest(finalScore) {
     try { localStorage.setItem('snakeball_clean_best', String(finalScore)); } catch (e) { /* session only */ }
 }
 
-function appendCleanBest(el) {
-    const row = document.createElement('span');
-    row.className = 'clean-best';
-    const icons = document.createElement('s');
-    icons.textContent = '🚀🧲🛡️💎';
-    row.append(icons, ' ' + L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + (cleanBest ?? '—'));
-    el.append(row);
-}
-
 function updateBestScoreDisplay() {
-    const el = document.getElementById('best-score-display');
-    if (bestScore > 0) {
-        el.textContent = L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore
-            + (records.stage > 0 ? L(' · STAGE ', ' · 스테이지 ', ' · ステージ ', ' · 關卡 ') + records.stage : '')
-            + (records.dist > 0 ? ' · ' + records.dist + ' m' : '');
-        appendCleanBest(el);
-    } else {
-        el.textContent = '';
-    }
-    if (mixBest !== null) {
-        const row = document.createElement('span');
-        row.className = 'clean-best';
-        row.textContent = forkMethod(false) + ' ↔ ' + forkMethod(true) + ' · ' +
-            L('Best switches ', '최다 전환 ', '最多切替 ', '最多切換 ') + mixBest;
-        el.append(row);
-    }
+    document.getElementById('best-score-display').textContent = bestScore > 0
+        ? L('BEST: ', '최고 점수: ', '最高得点: ', '最高分: ') + bestScore
+        : '';
 }
 
 // First menu entry only. No run session, power-ups, patterns or reward callbacks here.
