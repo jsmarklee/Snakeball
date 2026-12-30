@@ -1,3 +1,7 @@
+## 2026-12-30 22시 · 판매 지역과 Apple 개인정보 갱신
+
+[제출 기록](docs/STORE_SUBMISSION.md) 상단 참조. privacy49plan·privacy49design·privacy49post는 gpt-6.3-astra medium으로 기획·설계·구현을 별도 검토했다. iOS 실배포 대상 173곳과 신고 7개 유형을 콘솔에서 확인했다. 자동 출시·심사 제출 금지 유지.
+
 ## 2026-12-30 21시 · iOS 심사 초안
 
 [제출 기록](docs/STORE_SUBMISSION.md)과 [스크린샷 기록](docs/store-screenshots.md) 상단 참조. 기존 제출 준비 검토를 재사용하고 Apple 콘솔에서 빌드·연락처·스크린샷 40장·상품 4종을 재검증했다. console48review(gpt-6.3-astra medium) 독립 개인정보 검토에서 광고 표기와 분석 목적 차이를 확인했다. 실제 사용자 정보와 다른 앱의 자료는 기록하지 않는다. 다음은 판매 지역과 개인정보 신고 확정. 최종 제출·출시 별도 승인 전 금지.
