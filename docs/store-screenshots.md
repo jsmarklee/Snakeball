@@ -1,5 +1,9 @@
 # 스토어 스크린샷
 
+## 12월 30일 저녁 · 스킨·코인·결과 변경 후 촬영
+
+[새 40장 비교](private/finish46/listing/preview.jpg). Apple용 4개 언어 2규격을 각각 직접 렌더했다. 격리 Chromium에서 튜토리얼 완료 상태로 시작해 좌측 이동·점프·충돌·부활 거절·홈·상점 순으로 촬영했다. 인앱 심사용은 별도 아이폰 실기기 화면이다. Apple 미디어 관리자가 버전 페이지로 복귀해 일반 상품 페이지는 RC36을 유지했다. 다음에 Apple 양쪽 규격을 교체할 것.
+
 ## 12월 30일 · 양쪽 콘솔 초안 저장 완료
 
 [전체 비교](store/out/rc36/preview.jpg) · [iPhone 1320×2868](store/out/rc36/appstore-6.9) · [iPhone 1206×2622](store/out/rc36/apple-medium) · [Android](store/out/rc36/play-phone). 각 규격에 en, ko, ja, zh-Hant 5장씩. 기존 파일과 분리했다. [언어별 문구와 화면 묶음](store/out/rc36/Balldozer-locales.zip) 촬영 원본은 d9bd3aa75ad1…이며 Playwright Chromium에서 외부 요청 없이 정상 시작 후 좌측·점프·실패·홈·상점 순으로 캡처했다. 화면 순번은 주행, 점프, 실패 이유와 재시도, 스킨, 홈이다. 8개 결과에 현지화된 원인이 있고 iPhone 영어판은 허들, 나머지는 숫자 큐브였다. 중형은 큰 화면을 축소했다. 실기기 촬영 및 결제 심사 전용 이미지는 아니다. 17시 기존 보관함 원본은 남기고 각 등록정보의 연결을 새 이미지로 교체했다. 두 스토어 모두 01~05 순서를 확인했다.
