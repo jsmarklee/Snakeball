@@ -1,5 +1,17 @@
 # 스토어 콘솔 제출 확인
 
+## 2026-12-30 21시 · Apple 심사 초안 준비, 미제출
+
+- [심사 초안](https://appstoreconnect.apple.com/apps/6785495008/distribution/reviewsubmissions) 한 건. TestFlight 1.0.0 (2) Ready to Submit 확인 후 버전 저장 및 재조회. 기존 출시작의 심사 담당자 이름 표기까지 맞춰 성·이름·전화·이메일 네 필드 일치 확인. 개인정보 값은 기록하지 않는다. 로그인 불필요, 수동 출시 유지. 문의 URL에 지원 이메일 확인. 미국 앱 가격 $0.00. 기존 콘텐츠 권리 답변 있음, 한국 12+, 172개 지역 13+ 표시.
+- [Apple의 첫 상품 연결 안내](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/)에 따라 Add for Review로 앱 버전과 200 Gems, 30,000 Coins, 5,000 Coins, 50 Gems를 같은 초안에 저장했다. 기존 4개 언어·각 아이콘·심사 화면 확인. 상품 추가 때마다 동일 초안 항목 수 1→2→3→4→5 확인. 상세 로딩 중 버튼 비활성, 심사 목록에서 다시 연 뒤 Items Ready to Submit (5), 1.0.0 (2), In-App Purchases (4), Submit for Review 활성 확인. 최종 버튼 클릭·심사 전송·출시 없음.
+- [판매 설정](https://appstoreconnect.apple.com/apps/6785495008/distribution/pricing)에서 Availability (0 Countries or Regions)와 선택 0을 확인했다. 앱 가격 설정과 별개다. 국가 선택은 별도 결정. 공개·약관·계약·등급 변경 없음.
+- [개인정보 표시](https://appstoreconnect.apple.com/apps/6785495008/distribution/privacy)는 4개월 전 게시된 10종에 타사 광고 목적이 남아 있다. 빌드 2에는 AdMob 없음. UID·게임 기록·상품 상호작용 분석은 일괄 삭제 금지. index.html submitScore와 functions/index.js game_sessions에는 플랫폼·앱 버전과 주행 시간·점수·수집·부활·콤보·종료 사유가 계정과 연결된다. 서명본 PrivacyInfo.xcprivacy의 4개 유형은 앱 기능 목적만 표기. 운영 서버의 실제 저장과 추가 진단 수집은 미확인. 자사 홍보 코드가 있으나 games.json에서 현재 유효한 타 iOS 후보 0개. 활성화 전 설치 감지·보상 신청 기록도 재검토. 소유자 확인 후 정책·신고와 차기 매니페스트를 일치시킬 것. 이번에 정책·신고를 게시하지 않았다.
+- 정책 보완안은 실제 분석용 저장 확인을 전제로 한다. 네 언어 모두 기존 게임 데이터 항목 뒤에 추가하는 초안이며 승인 전 미적용이다.
+  - 한국어 — 게임 난이도와 플레이 흐름을 분석하기 위해 익명 계정 ID에 플랫폼, 앱 버전, 플레이 시간, 점수, 최대 보유 공 수, 수집한 코인, 파괴한 블록, 부활, 콤보, 종료 사유를 연결해 저장합니다.
+  - English — To analyze game difficulty and how runs unfold, we link your platform, app version, run duration, score, peak ball count, coins collected, blocks broken, revives, combos and how each run ended to your anonymous account ID.
+  - 日本語 — 難易度やプレイの流れを分析するため、プラットフォーム、アプリのバージョン、プレイ時間、スコア、ボールの最大所持数、獲得したコイン、壊したブロック、復活、コンボ、終了理由を匿名アカウントIDに紐づけて保存します。
+  - 繁體中文 — 為了分析遊戲難度和每局的遊玩過程，我們會將平台、應用程式版本、遊玩時間、分數、持有球數的最高紀錄、收集的金幣、擊破的方塊、復活、連擊及結束原因與匿名帳號 ID 連結並儲存。
+
 ## 2026-12-30 19시 54분 · 스킨 개선 뒤 운영판과 Apple 업로드
 
 이 기록은 아래의 운영판 불일치, 상품 이미지 미등록, 업로드 보류를 대체한다. 근거는 로컬 docs/private/finish46.
