@@ -3125,10 +3125,12 @@ function renderLeaderboardName() {
     const head = $('leaderboard-head'); if (!head) return;
     head.innerHTML = '';
     if (!lbAvailable) return;
-    if (state.name) {
+    // The iOS game view disables text interaction. Use its native editor even without a name.
+    if (state.name || platform === 'ios') {
+        const displayName = state.name || L('Anonymous', '익명', '匿名', '匿名');
         const row = document.createElement('div');
         row.className = 'lb-you';
-        row.innerHTML = `<span>${L('You: ', '나: ', '自分：', '我：')}${escapeHtml(state.name)}</span><span class="lb-edit">${L('Edit', '변경', '編集', '編輯')}</span>`;
+        row.innerHTML = `<span>${L('You: ', '나: ', '自分：', '我：')}${escapeHtml(displayName)}</span><span class="lb-edit">${L('Edit', '변경', '編集', '編輯')}</span>`;
         row.querySelector('.lb-edit').onclick = () => promptName();
         head.appendChild(row);
     } else {
