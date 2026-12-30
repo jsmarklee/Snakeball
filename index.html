@@ -242,18 +242,17 @@ html:lang(ja) .tab { padding-inline: 3px; }
     #combo-display { left: 34%; font-size: 20px; white-space: nowrap; }
     #combo-display .mult { font-size: 14px; }
 }
-#air-track {
+#air-phase {
     position: absolute; left: max(6px, env(safe-area-inset-left)); top: calc(142px + env(safe-area-inset-top, 0px));
-    width: min(98px, 25vw); border-radius: 9px; background: rgba(12,14,34,.88); pointer-events: none;
+    width: 24px; border-radius: 9px; background: rgba(12,14,34,.88); pointer-events: none;
 }
-#air-track svg { display: block; width: 100%; }
-#air-track .phase path { display: none; }
-#air-track[data-state="ready"] .ground,
-#air-track[data-state="up"] .rise,
-#air-track[data-state="down"] .fall,
-#air-track[data-state$="dive"] .dive,
-#air-track[data-state^="bounce"] .ground,
-#air-track[data-state="bounce"] .hop { display: inline; }
+#air-phase svg { display: block; width: 100%; }
+#air-phase .phase path { display: none; }
+#air-phase[data-state="up"] .rise,
+#air-phase[data-state="down"] .fall,
+#air-phase[data-state$="dive"] .dive,
+#air-phase[data-state^="bounce"] .ground,
+#air-phase[data-state="bounce"] .hop { display: inline; }
 /* 피버 게이지: 다음 줄을 고르는 높이의 오른쪽 세로 칸. 충전 · 한 방 전 · 피버/메가 남은 시간을 모두 여기서 보여 준다 */
 #fever-gauge {
     position: absolute; top: 21%; right: max(8px, calc(50% - 230px));
@@ -674,12 +673,8 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
         <div id="combo-display"></div>
         <div id="stage-banner"><div class="t"></div><div class="s"></div></div>
         <div id="fever-fx"></div>
-        <div id="air-track" hidden aria-hidden="true" data-state="idle">
-            <svg viewBox="0 0 98 32" fill="none" stroke-linejoin="round" stroke-linecap="round">
-                <path d="M10 23H66 M10 20v6 M24 20v6 M38 20v6 M52 20v6 M66 20v6 M76 6v20" stroke="#969ab5" stroke-width="2"/>
-                <circle id="air-dot" cy="23" r="5" fill="white" stroke="#111329"/>
-                <path id="air-next" d="M0 4L5 9 0 14 -5 9Z" stroke="white" stroke-width="2"/>
-                <path id="air-queue" d="M-6 5H6L0 14Z" fill="#c1cafa"/>
+        <div id="air-phase" hidden aria-hidden="true" data-state="idle">
+            <svg viewBox="75 0 24 32" fill="none" stroke-linejoin="round" stroke-linecap="round">
                 <g class="phase" stroke="white" stroke-width="2.5">
                     <path class="ground" d="M81 25H93"/>
                     <path class="rise" d="M82 16L87 10 92 16"/>
@@ -4197,34 +4192,20 @@ function placeBallCount() {
     if (dy) p.addScaledVector(countView.setFromMatrixColumn(camera.matrixWorld, 1), dy);
 }
 
-const airTrack = document.getElementById('air-track');
-const airDot = document.getElementById('air-dot');
-const airNext = document.getElementById('air-next');
-const airQueue = document.getElementById('air-queue');
+const airPhase = document.getElementById('air-phase');
 let diveActive = false; // Only an effective fast-fall sets this, until contact.
-function hideAirTrack() {
-    if (airTrack.hidden) return;
-    airTrack.hidden = true;
-    airTrack.dataset.state = 'idle';
+function hideAirPhase() {
+    if (airPhase.hidden) return;
+    airPhase.hidden = true;
+    airPhase.dataset.state = 'idle';
 }
-// Camera looks along +Z, so increasing world X goes left on screen.
-function trackX(x) { return 10 + 14 * ((laneToX(NUMBER_OF_LANES - 1) - x) / LANE_WIDTH); }
-function updateAirTrack(live, x) {
-    const moving = currentLane !== nextLane && x !== laneToX(nextLane);
-    const queued = steerTarget !== null && steerTarget !== nextLane;
-    if (!live || (canJump && !moving && !queued)) return hideAirTrack();
-    let state = 'ready';
-    if (!canJump) {
-        if (!readyToBounceOnGround) state = diveActive ? 'bounce-dive' : 'bounce';
-        else state = diveActive ? 'dive' : velocity.y > 0 ? 'up' : 'down';
-    }
-    if (airTrack.dataset.state !== state) airTrack.dataset.state = state;
-    airDot.setAttribute('cx', trackX(x));
-    airNext.style.display = moving ? '' : 'none';
-    airQueue.style.display = queued ? '' : 'none';
-    if (moving) airNext.setAttribute('transform', `translate(${trackX(laneToX(nextLane))} 0)`);
-    if (queued) airQueue.setAttribute('transform', `translate(${trackX(laneToX(steerTarget))} 0)`);
-    if (airTrack.hidden) airTrack.hidden = false;
+function updateAirPhase(live) {
+    if (!live || canJump) return hideAirPhase();
+    const state = !readyToBounceOnGround
+        ? (diveActive ? 'bounce-dive' : 'bounce')
+        : (diveActive ? 'dive' : velocity.y > 0 ? 'up' : 'down');
+    if (airPhase.dataset.state !== state) airPhase.dataset.state = state;
+    if (airPhase.hidden) airPhase.hidden = false;
 }
 // Following balls
 const followingBalls = [];
@@ -6948,7 +6929,7 @@ function showRowGain() {
 
 function clearLoopFx() {
     diveActive = false;
-    hideAirTrack();
+    hideAirPhase();
     for (const f of flyers) { f.active = false; f.mesh.visible = false; }
     flyersInFlight = growPending = 0;
     for (const p of pips) { p.active = false; p.el.style.display = 'none'; }
@@ -7233,7 +7214,7 @@ const pauseScreen = document.getElementById('pause-screen');
 function pauseGame() {
     if (gameState !== 'playing') return;
     gameState = 'paused';
-    hideAirTrack();
+    hideAirPhase();
     releaseSteeringGesture();
     pauseBtn.style.display = 'none';
     pauseScreen.style.display = 'flex';
@@ -8767,7 +8748,7 @@ function update() {
 
     updateShards(dt);
     updateParticles(dt);
-    updateAirTrack(inputLive(), mainBallGroup.position.x);
+    updateAirPhase(inputLive());
     drawBalls(tailBatch, followingBalls);
     drawBalls(flyerBatch, flyers);
     const warmDraw = shaderWarm !== null && attachShaderWarm();
