@@ -50,8 +50,11 @@ struct WebView: UIViewRepresentable {
 
         config.userContentController = ucc
         config.allowsInlineMediaPlayback = true
+        // Game labels should not invoke the UIKit selection loupe.
+        config.preferences.isTextInteractionEnabled = false
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.allowsLinkPreview = false
         webView.uiDelegate = context.coordinator
         webView.navigationDelegate = context.coordinator
         webView.isOpaque = false
