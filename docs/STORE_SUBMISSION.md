@@ -1,5 +1,14 @@
 # 스토어 콘솔 제출 확인
 
+## 2026-12-30 22시 · Apple 판매 지역 저장 및 앱 개인정보 게시
+
+아래 판매 지역 0개와 10종 광고 신고 상태를 대체한다. 사용자 승인 범위는 기존 출시 게임과 같은 판매 지역 및 실제 수집에 맞춘 Apple 신고다. 심사 제출·출시·가격 변경 없음.
+
+- [판매 지역](https://appstoreconnect.apple.com/apps/6785495008/distribution/pricing/availability)에서 같은 개발사 출시 게임 3개의 선택 목록을 읽기 전용 비교했다. 세 목록의 173개 이름이 모두 일치했고 중국 본토와 베트남만 제외했다. 기존 게임 두 개에서 아프가니스탄·모로코는 선택됐어도 Cannot Sell App으로 나타났다. 볼도저에서 저장 후 173개 행이 Available on App Release였고 나머지 두 곳은 Not Available이었다. 향후 새 지역 자동 선택은 비교작마다 달라 기존 꺼짐을 유지했다. 실제 승인·판매 보장은 아니다.
+- [앱 개인정보](https://appstoreconnect.apple.com/apps/6785495008/distribution/privacy) 변경 게시 후 재조회. 사용자 ID·게임 플레이 콘텐츠·제품 상호 작용·기타 진단은 앱 기능 및 분석, 기기 ID·구매 내역·성능은 앱 기능. 모두 연결됨으로 신고했다. 타사 광고 목적과 광고 데이터·대략적 위치·충돌 데이터 제외, 추적 없음. 성능 항목 저장 도중 연결 표시가 풀려 명시적으로 수정 후 7개 연결 표시를 재확인했다. [심사 초안](https://appstoreconnect.apple.com/apps/6785495008/distribution/reviewsubmissions)은 1.0.0 (2) 및 인앱 4개, 총 5개 제출 가능. 제출 버튼 활성만 확인했다.
+- 근거는 [Apple 신고 기준](https://developer.apple.com/app-store/app-privacy-details/), [Firebase 보관 안내](https://firebase.google.com/support/privacy), 배포된 startRun·submitScore의 소스 아카이브 확인, Cloud Run POST 로그의 필드명(remoteIp·userAgent·status·latency), 기본 로그 버킷 30일 설정이다. IP를 위치 추정에 사용한 근거는 없고 인증·보안·호스팅 트래픽 분석과 장애 진단으로 분류했다. 계정 ID와 주행 기록을 서버에 연결한다. getNativeRecoveryCredential이 시간 초과하면 iOS WebView의 getDeviceId를 통해 복구용 IDFV 전송 가능. 현 Android 네이티브 콜백은 빈 값. 자사 추천 활성 후보 0개로 확인했으며 추후 활성화 전 재검토한다. 실제 개인 값이나 거래 내역은 기록하지 않았다.
+- 빌드 2의 PrivacyInfo.xcprivacy는 앱 기능 4종만 기재돼 있다. Apple 신고의 7종과 차이가 남으며 서명본은 변경하지 않았다. 다음 네이티브 갱신 전 분석·진단을 대조한다. 운영 방침 4개 언어 보완본은 로컬 docs/private/privacy49에 보관. HTML 구조와 기존 링크 일치 확인. 별도 게시 승인 전 운영 사이트는 유지한다.
+
 ## 2026-12-30 21시 · Apple 심사 초안 준비, 미제출
 
 - [심사 초안](https://appstoreconnect.apple.com/apps/6785495008/distribution/reviewsubmissions) 한 건. TestFlight 1.0.0 (2) Ready to Submit 확인 후 버전 저장 및 재조회. 기존 출시작의 심사 담당자 이름 표기까지 맞춰 성·이름·전화·이메일 네 필드 일치 확인. 개인정보 값은 기록하지 않는다. 로그인 불필요, 수동 출시 유지. 문의 URL에 지원 이메일 확인. 미국 앱 가격 $0.00. 기존 콘텐츠 권리 답변 있음, 한국 12+, 172개 지역 13+ 표시.
