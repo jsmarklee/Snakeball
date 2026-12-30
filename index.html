@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Balldozer</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box;
@@ -10,7 +10,7 @@
     -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 /* 닉네임 입력 등 실제 텍스트 입력은 선택 허용 */
-input, textarea { -webkit-user-select: text; user-select: text; }
+input, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0a1a; font-family: 'Segoe UI', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji'; touch-action: none; }
 canvas { display: block; width: 100%; height: 100%; }
 
@@ -31,9 +31,9 @@ canvas { display: block; width: 100%; height: 100%; }
     max-width: 100%; padding: 0 8px; white-space: nowrap; box-sizing: border-box;
     background: linear-gradient(135deg, #67b0d1, #4ad585, #ebc85e, #e87352, #a965aa);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    background-clip: text; margin-bottom: 10px; text-transform: uppercase;
+    background-clip: text; margin-bottom: 32px; text-transform: uppercase;
 }
-#main-menu .subtitle { color: #63f8cf; font-size: 16px; margin-bottom: 40px; opacity: 0.8; }
+#load-error { margin: 0 16px 18px; color: #fff; font-size: 17px; line-height: 1.45; text-align: center; }
 #tap-to-play {
     font-size: 28px; color: #fff; cursor: pointer; padding: 15px 50px;
     border: 2px solid #63f8cf; border-radius: 30px; background: transparent;
@@ -43,7 +43,7 @@ html:lang(ja) #tap-to-play { font-size: clamp(21px, 7vw, 28px); padding-inline: 
 html:lang(ja) .tab { padding-inline: 3px; }
 #tap-to-play:hover { background: rgba(99, 248, 207, 0.15); transform: scale(1.05); }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
-#best-score-display { color: #aaa; font-size: 14px; margin-top: 14px; text-align: center; }
+#best-score-display { color: #fff; font-size: 16px; margin-top: 14px; text-align: center; }
 
 /* Cross-promo corner card (iOS only) */
 #xpromo-card {
@@ -233,8 +233,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
 #combo-display .mult { font-size: 18px; }
 @media (orientation: portrait) and (max-height: 660px) {
     #main-menu { padding-top: calc(58px + env(safe-area-inset-top, 0px)); }
-    #main-menu h1 { margin-bottom: 4px; }
-    #main-menu .subtitle { margin-bottom: 16px; }
+    #main-menu h1 { margin-bottom: 20px; }
     #home-actions { margin-top: 16px; gap: 8px; }
     .home-btn { padding-block: 8px; }
 }
@@ -380,6 +379,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
     backdrop-filter: blur(4px); padding: 16px;
 }
 .modal-backdrop.open { display: flex; }
+.modal, .lb-list { touch-action: pan-y; }
 .modal {
     width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto;
     background: linear-gradient(160deg, #14142e, #0c0c1e);
@@ -391,7 +391,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .modal h2 {
     color: #fff; font-size: 22px; font-weight: 800; margin-bottom: 4px; text-align: center;
 }
-.modal .sub { color: #8a8aa8; font-size: 13px; text-align: center; margin-bottom: 18px; }
+.modal .sub { color: #fff; font-size: 16px; line-height: 1.4; text-align: center; margin-bottom: 18px; }
 /* Sticky, not absolute: the modal is the scroll container, so an absolutely
    positioned ✕ scrolled away with the content — Shop → Skins overflows on every
    phone, leaving no visible close button. Sticky keeps it pinned while scrolling.
@@ -536,7 +536,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
 #toast {
     position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
     background: rgba(20,20,40,0.95); border: 1px solid rgba(99,248,207,0.3);
-    color: #fff; padding: 12px 22px; border-radius: 24px; font-size: 14px; font-weight: 600;
+    color: #fff; padding: 12px 22px; border-radius: 24px; font-size: 16px; font-weight: 600; line-height: 1.4;
     z-index: 100; opacity: 0; transition: all 0.3s; pointer-events: none;
     width: max-content; max-width: calc(100% - 28px); text-align: center; overflow-wrap: anywhere;
 }
@@ -555,10 +555,11 @@ html:lang(ja) .tab { padding-inline: 3px; }
 /* ============ LEADERBOARD ============ */
 .lb-name-row { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
 .lb-name-row input {
-    flex: 1; padding: 11px 14px; border-radius: 12px; font-size: 15px;
+    flex: 1; min-width: 0; padding: 11px 12px; border-radius: 12px; font-size: 16px;
     background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18);
     color: #fff; outline: none;
 }
+.lb-name-row input::placeholder { color: #fff; opacity: 1; }
 .lb-name-row input:focus { border-color: var(--mint); }
 .lb-name-row button {
     padding: 11px 18px; border-radius: 12px; border: none; cursor: pointer;
@@ -587,8 +588,8 @@ html:lang(ja) .tab { padding-inline: 3px; }
 .lb-row .lb-score { color: var(--mint); font-size: 15px; font-weight: 800; flex-shrink: 0; }
 .lb-pinned-divider { text-align: center; color: #555; font-size: 16px; margin: 2px 0 6px; letter-spacing: 4px; }
 .lb-state {
-    text-align: center; color: #8a8aa8; font-size: 14px;
-    padding: 32px 14px; line-height: 1.5;
+    text-align: center; color: #fff; font-size: 18px; font-weight: 600;
+    padding: 26px 4px; line-height: 1.55; overflow-wrap: anywhere; text-wrap: balance;
 }
 
 /* Ambient full-screen sparkle layer — pretty twinkle over the whole screen.
@@ -641,7 +642,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
 
     <div id="main-menu">
         <h1>Balldozer</h1>
-        <div class="subtitle">Endless Runner</div>
+        <div id="load-error" role="alert" hidden></div>
         <button id="tap-to-play">TAP TO PLAY</button>
         <div id="best-score-display"></div>
 
@@ -773,9 +774,8 @@ html:lang(ja) .tab { padding-inline: 3px; }
         <div class="modal">
             <button class="modal-close" data-close>✕</button>
             <h2>⚙️ Settings</h2>
-            <div class="sub" id="settings-platform"></div>
             <label class="setting-row" for="language-choice">
-                <span>Language<small id="language-note" style="display:block;font-size:11px;color:#aaaac4">Applies next launch</small></span>
+                <span>Language<small id="language-note" style="display:block;font-size:15px;color:#fff">Applies next launch</small></span>
                 <select id="language-choice" style="font-size:16px;max-width:50%;background:#191930;color:white;padding:6px;border:1px solid #656580;border-radius:8px">
                     <option value="">Device</option><option value="en">English</option><option value="ko">한국어</option>
                     <option value="ja">日本語</option><option value="zh-TW">繁體中文（台灣）</option>
@@ -793,7 +793,7 @@ html:lang(ja) .tab { padding-inline: 3px; }
             <div class="setting-row" id="set-recovery-show" style="cursor:pointer">Recovery Code<span id="recovery-code-val" style="color:var(--mint);font-size:13px;font-weight:700">View ›</span></div>
             <div class="setting-row" id="set-recovery-enter" style="cursor:pointer">Restore from Code<span style="color:#8a8aa8;font-size:16px">›</span></div>
             <div class="setting-row" id="set-delete-data" style="cursor:pointer">Delete My Data<span style="color:#ff6b6b;font-size:16px">›</span></div>
-            <div class="setting-row" id="set-version-row" style="border-bottom:none;color:#8a8aa8;font-size:13px">Version<span id="set-version-val">v1.0</span></div>
+            <div class="setting-row" id="set-version-row" style="border-bottom:none">Version<span id="set-version-val">v1.0</span></div>
         </div>
     </div>
 
@@ -810,6 +810,22 @@ html:lang(ja) .tab { padding-inline: 3px; }
 
     <div id="toast"></div>
 </div>
+
+<script>
+// Keep native editing and vertical modal scrolling. Suppress browser gestures
+// without swallowing button clicks or cancelling the game's touch stream.
+for (const type of ['selectstart', 'contextmenu', 'dragstart', 'dblclick', 'gesturestart']) {
+    document.addEventListener(type, e => {
+        if (!e.target.closest?.('input, textarea, select, [contenteditable="true"]')) e.preventDefault();
+    }, { capture: true, passive: false });
+}
+// WebKit can show its loupe before selectstart. Cancel only on inert surfaces.
+for (const surface of document.querySelectorAll('#touch-area, #main-menu, #main-menu h1, #best-score-display')) {
+    surface.addEventListener('touchstart', e => {
+        if (e.target === surface && e.cancelable) e.preventDefault();
+    }, { passive: false });
+}
+</script>
 
 <script>
 // Select the UI language once per launch. Reloading from Settings can interrupt a pending score or purchase.
@@ -847,7 +863,6 @@ function L(en, ko, ja, tw) {
     if (document.documentElement.lang === 'en') return;
     // Only the original menu text nodes. Never inspect user content, prices or names.
     const labels = new Map([
-        ["Endless Runner", L("Endless Runner", "끝없는 질주", "エンドレスラン", "無盡奔跑")],
         ["TAP TO PLAY", L("TAP TO PLAY", "터치하여 시작", "タップでスタート", "點一下開始")],
         ["SHOP", L("SHOP", "상점", "ショップ", "商店")],
         ["RANK", L("RANK", "순위", "ランキング", "排行")],
@@ -2150,7 +2165,7 @@ function renderShop() {
             body.appendChild(card);
         }
         const hint = document.createElement('div');
-        hint.style.cssText = 'color:#8a8aa8;font-size:12px;text-align:center;margin-top:14px';
+        hint.style.cssText = 'color:#fff;font-size:16px;line-height:1.4;text-align:center;margin-top:14px';
         hint.textContent = L('Tip: tap a power-up on the home screen to arm it for your next run.', '홈 화면에서 아이템을 누르면 다음 판에 사용해요.', 'ホームでアイテムをタップすると、次のプレイで使えます。', '在首頁點選道具，即可在下一局使用。');
         body.appendChild(hint);
     } else {
@@ -2159,7 +2174,7 @@ function renderShop() {
         const buyable = STORE.filter(p => iapPurchasable(p.id));
         if (!buyable.length) {
             const note = document.createElement('div');
-            note.style.cssText = 'color:#8a8aa8;font-size:13px;text-align:center;margin-top:24px';
+            note.style.cssText = 'color:#fff;font-size:16px;line-height:1.4;text-align:center;margin-top:24px';
             note.textContent = L('Store coming soon.', '상점 오픈 예정', 'ストアは近日公開', '商店即將開放');
             body.appendChild(note);
         }
@@ -2307,8 +2322,6 @@ function renderDaily() {
 
 // --- Settings ---
 function renderSettings() {
-    const names = { ios:'iOS', android:'Android', toss:'Apps in Toss', web:L('Web', '웹', 'ウェブ', '網頁') };
-    if ($('settings-platform')) $('settings-platform').textContent = L('Platform: ', '플랫폼: ', 'プラットフォーム: ', '平台：') + (names[platform] || platform);
     if ($('set-version-val')) $('set-version-val').textContent = 'v' + APP_VERSION;
     if ($('set-name-val')) $('set-name-val').textContent = state.name || L('Anonymous', '익명', '匿名', '匿名');
     if ($('set-sound')) $('set-sound').classList.toggle('on', state.settings.sound);
@@ -3136,7 +3149,7 @@ async function renderLeaderboard() {
     body.innerHTML = `<div class="lb-state">${L('Loading…', '불러오는 중…', '読み込み中…', '載入中…')}</div>`;
     const list = await fetchLeaderboard(50);
     if (!list.length) {
-        body.innerHTML = `<div class="lb-state">${L('No scores yet - be the first!', '아직 기록이 없어요. 첫 기록을 남겨 보세요!', 'まだ記録がありません。最初のスコアを残そう！', '還沒有紀錄，快來搶頭香！')}<br><span style="font-size:12px;opacity:0.7">${L('(or try again in a moment)', '(또는 잠시 후 다시 시도해 주세요)', '（または、少し待ってからお試しください）', '（或稍後再試）')}</span></div>`;
+        body.innerHTML = `<div class="lb-state">${L('No scores yet - be the first!', '아직 기록이 없어요. 첫 기록을 남겨 보세요!', 'まだ記録がありません。最初のスコアを残そう！', '還沒有紀錄，快來搶頭香！')}<br><span>${L('(or try again in a moment)', '(또는 잠시 후 다시 시도해 주세요)', '（または、少し待ってからお試しください）', '（或稍後再試）')}</span></div>`;
         return;
     }
     let html = '<div class="lb-list">';
@@ -3595,8 +3608,8 @@ window.SB = {
 <script>
 (function () {
     if (typeof THREE !== 'undefined') return;
-    var sub = document.querySelector('#main-menu .subtitle');
-    if (sub) { sub.textContent = L('Could not load — check your connection', '불러오지 못했어요. 연결을 확인해 주세요', '読み込めません。通信状態を確認してください', '載入失敗，請檢查網路連線'); sub.style.color = '#e87352'; }
+    var sub = document.getElementById('load-error');
+    if (sub) { sub.textContent = L('Could not load — check your connection', '불러오지 못했어요. 연결을 확인해 주세요', '読み込めません。通信状態を確認してください', '載入失敗，請檢查網路連線'); sub.hidden = false; }
     var btn = document.getElementById('tap-to-play');
     if (btn) {
         btn.textContent = L('RETRY', '다시 시도', '再試行', '重試');
