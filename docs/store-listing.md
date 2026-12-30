@@ -37,7 +37,7 @@ en Apple Name `Balldozer: Neon Ball Run` 은 App Store Connect 에 **저장 확�
 | 소비형 상품 | 코인 5,000 / 30,000, 젬 50 / 200. 토스는 SKU 연결과 카탈로그 확인 전 구매 가능 여부 미표기 | `STORE`, `iapPurchasable` |
 | 언어 | 영어·한국어·일본어·번체 중국어(대만) | `sb_language`, `L()` |
 | 광고 | 문안에 미표기 | `ADS_ENABLED=false` |
-| 연결 | 랭킹과 서버 재화 이용 시 필요 | 서버 연동 경로 |
+| 연결 | 게임 로드·랭킹·서버 재화 이용 시 필요 | 서버 연동 경로 |
 
 ---
 
@@ -69,10 +69,10 @@ Balldozer: 볼 굴리기 러너
 캐주얼,미니,게임,킬링타임,시간때우기,무한,달리기,장애물,피하기,점프,랭킹,점수,스킨,꾸미기,3D,아케이드,순발력,반사신경,중독성,고득점,한손,혼자하는게임,심심풀이,공굴리기
 ```
 
-### Description — 1,208자 / 4,000
+### Description — 1,211자 / 4,000
 
 ```
-5개 차선에서 공을 아껴 다음 줄을 넘을까요, 주황 큐브를 깨고 피버를 앞당길까요? 좌우로 밀어 한 칸씩 옮기고, 위로 튕겨 점프한 뒤 아래로 튕겨 급강하하세요. 큐브가 늘어선 한 줄에 막혔다면 결과 화면에서 부딪힌 칸과 남아 있던 공을 확인하고 다른 길로 다시 달려 보세요.
+5개 차선에서 공을 아껴 다음 줄을 넘을까요, 주황 큐브를 깨고 피버를 앞당길까요? 좌우로 밀어 한 칸씩 옮기고, 위로 튕겨 점프한 뒤 아래로 튕겨 급강하하세요. 숫자 큐브에 막혔다면 공이 몇 개 필요했고 몇 개 있었는지 확인하고 다른 길로 다시 달려 보세요.
 
 공 하나가 남아야 통과
 공을 주울 때마다 꼬리가 길어집니다. 평소에는 가진 공보다 숫자가 작은 큐브만 깰 수 있고, 그 숫자만큼 공을 씁니다. 공이 9개라면 8을 깨고 하나가 남지만 9에 부딪히면 끝입니다.
@@ -95,7 +95,7 @@ Balldozer: 볼 굴리기 러너
 젬을 써서 한 판에 최대 3번 부활할 수 있고, 매번 비용이 오릅니다. 부활을 건너뛰고 새 판을 무료로 시작해도 됩니다.
 
 기본 플레이는 무료입니다. 선택형 소비 상품은 코인 5,000개, 코인 30,000개, 젬 50개, 젬 200개입니다. 구독은 없습니다.
-랭킹과 재화 이용에는 인터넷 연결이 필요합니다. 영어, 한국어, 일본어, 번체 중국어(대만)를 지원합니다.
+게임을 불러오거나 랭킹과 재화를 이용하려면 인터넷 연결이 필요합니다. 영어, 한국어, 일본어, 번체 중국어(대만)를 지원합니다.
 ```
 
 ### What's New — 61자 / 4,000
@@ -118,10 +118,10 @@ Balldozer: 볼 굴리기 러너
 5개 차선에서 공을 모아 숫자 큐브를 부수세요. 공을 아껴 다음 줄을 넘을까요, 주황 큐브로 피버를 노릴까요?
 ```
 
-### 자세한 설명 — 1,208자 / 4,000
+### 자세한 설명 — 1,211자 / 4,000
 
 ```
-5개 차선에서 공을 아껴 다음 줄을 넘을까요, 주황 큐브를 깨고 피버를 앞당길까요? 좌우로 밀어 한 칸씩 옮기고, 위로 튕겨 점프한 뒤 아래로 튕겨 급강하하세요. 큐브가 늘어선 한 줄에 막혔다면 결과 화면에서 부딪힌 칸과 남아 있던 공을 확인하고 다른 길로 다시 달려 보세요.
+5개 차선에서 공을 아껴 다음 줄을 넘을까요, 주황 큐브를 깨고 피버를 앞당길까요? 좌우로 밀어 한 칸씩 옮기고, 위로 튕겨 점프한 뒤 아래로 튕겨 급강하하세요. 숫자 큐브에 막혔다면 공이 몇 개 필요했고 몇 개 있었는지 확인하고 다른 길로 다시 달려 보세요.
 
 공 하나가 남아야 통과
 공을 주울 때마다 꼬리가 길어집니다. 평소에는 가진 공보다 숫자가 작은 큐브만 깰 수 있고, 그 숫자만큼 공을 씁니다. 공이 9개라면 8을 깨고 하나가 남지만 9에 부딪히면 끝입니다.
@@ -144,7 +144,7 @@ Balldozer: 볼 굴리기 러너
 젬을 써서 한 판에 최대 3번 부활할 수 있고, 매번 비용이 오릅니다. 부활을 건너뛰고 새 판을 무료로 시작해도 됩니다.
 
 기본 플레이는 무료입니다. 선택형 소비 상품은 코인 5,000개, 코인 30,000개, 젬 50개, 젬 200개입니다. 구독은 없습니다.
-랭킹과 재화 이용에는 인터넷 연결이 필요합니다. 영어, 한국어, 일본어, 번체 중국어(대만)를 지원합니다.
+게임을 불러오거나 랭킹과 재화를 이용하려면 인터넷 연결이 필요합니다. 영어, 한국어, 일본어, 번체 중국어(대만)를 지원합니다.
 ```
 
 ## Apps in Toss
@@ -161,14 +161,14 @@ Balldozer: 볼 굴리기 러너
 공을 남길까, 피버를 터뜨릴까? 5개 차선에서 벌이는 숫자 승부
 ```
 
-### 설명 — 393자 / 500
+### 설명 — 396자 / 500
 
 ```
-5개 차선에서 공을 아껴 다음 줄을 넘을까요, 주황 큐브를 깨고 피버를 앞당길까요? 좌우로 밀어 한 칸씩 옮기고, 위로 튕겨 점프한 뒤 아래로 튕겨 급강하하세요. 큐브가 늘어선 한 줄에 막혔다면 결과 화면에서 부딪힌 칸과 남아 있던 공을 확인하고 다른 길로 다시 달려 보세요.
+5개 차선에서 공을 아껴 다음 줄을 넘을까요, 주황 큐브를 깨고 피버를 앞당길까요? 좌우로 밀어 한 칸씩 옮기고, 위로 튕겨 점프한 뒤 아래로 튕겨 급강하하세요. 숫자 큐브에 막혔다면 공이 몇 개 필요했고 몇 개 있었는지 확인하고 다른 길로 다시 달려 보세요.
 
 가진 공보다 작은 숫자를 깨면 그만큼 공을 씁니다. 초록은 1칸, 노랑은 2칸, 주황은 5칸을 채웁니다. 12칸을 채워 피버에 들어가면 한 줄을 쓸어버리고 공을 되찾을 수 있습니다.
 
-매일 미션 3개와 7일 출석 보상, 공 스킨 14종을 만나 보세요. 젬으로 한 판에 최대 3회 부활하거나 무료로 새 판을 시작하세요. 랭킹과 재화 이용에는 인터넷 연결이 필요합니다. 영어, 한국어, 일본어, 번체 중국어(대만)를 지원합니다.
+매일 미션 3개와 7일 출석 보상, 공 스킨 14종을 만나 보세요. 젬으로 한 판에 최대 3회 부활하거나 무료로 새 판을 시작하세요. 게임을 불러오거나 랭킹과 재화를 이용하려면 인터넷 연결이 필요합니다. 영어, 한국어, 일본어, 번체 중국어(대만)를 지원합니다.
 ```
 
 ---
@@ -202,10 +202,10 @@ Nine balls left. Smash an eight and you’re down to one. If that hit starts Fev
 ```
 
 
-### Description — 2,202자 / 4,000
+### Description — 2,235자 / 4,000
 
 ```
-Five lanes, one choice. Save your balls for the next row or smash an orange cube to charge Fever faster? Swipe sideways to move one lane, flick up to jump and down to dive. If a wall of numbered cubes ends your run, check the lane you hit and the balls you had left, then try another route.
+Five lanes, one choice. Save your balls for the next row or smash an orange cube to charge Fever faster? Swipe sideways to move one lane, flick up to jump and down to dive. If a numbered cube ends your run, compare how many balls you needed with how many you had, then try another route.
 
 KEEP ONE BALL
 Pick up balls to grow your tail. Normally, you need more balls than the number on a cube. Smashing it costs that many balls. With nine balls, an eight leaves you one. A nine ends your run.
@@ -228,7 +228,7 @@ Shield blocks one deadly hit (300 coins).
 Spend gems to revive up to three times per run. Each revive costs more. Skip it to start a fresh run for free.
 
 Free to play. Optional consumable purchases include 5,000 coins, 30,000 coins, 50 gems and 200 gems. No subscriptions.
-Leaderboard and currency features require an internet connection. Available in English, Korean, Japanese and Traditional Chinese (Taiwan).
+An internet connection is required to load the game, access the leaderboard and use in-game currency. Available in English, Korean, Japanese and Traditional Chinese (Taiwan).
 ```
 
 ### What's New — 103자 / 4,000
@@ -253,10 +253,10 @@ Balldozer: Neon Cube Run
 Five lanes. Spend balls to start Fever or save them for the next row.
 ```
 
-### 자세한 설명 — 2,202자 / 4,000
+### 자세한 설명 — 2,235자 / 4,000
 
 ```
-Five lanes, one choice. Save your balls for the next row or smash an orange cube to charge Fever faster? Swipe sideways to move one lane, flick up to jump and down to dive. If a wall of numbered cubes ends your run, check the lane you hit and the balls you had left, then try another route.
+Five lanes, one choice. Save your balls for the next row or smash an orange cube to charge Fever faster? Swipe sideways to move one lane, flick up to jump and down to dive. If a numbered cube ends your run, compare how many balls you needed with how many you had, then try another route.
 
 KEEP ONE BALL
 Pick up balls to grow your tail. Normally, you need more balls than the number on a cube. Smashing it costs that many balls. With nine balls, an eight leaves you one. A nine ends your run.
@@ -279,7 +279,7 @@ Shield blocks one deadly hit (300 coins).
 Spend gems to revive up to three times per run. Each revive costs more. Skip it to start a fresh run for free.
 
 Free to play. Optional consumable purchases include 5,000 coins, 30,000 coins, 50 gems and 200 gems. No subscriptions.
-Leaderboard and currency features require an internet connection. Available in English, Korean, Japanese and Traditional Chinese (Taiwan).
+An internet connection is required to load the game, access the leaderboard and use in-game currency. Available in English, Korean, Japanese and Traditional Chinese (Taiwan).
 ```
 
 ---
@@ -312,10 +312,10 @@ Balldozer：ボール転がしアクション
 玉転がし,ひまつぶし,カジュアル,エンドレス,ランナー,反射神経,ハイスコア,ランキング,コンボ,障害物,避ける,ネオン,爽快,シンプル,やりこみ,ミッション,デイリー,着せ替え,スコアアタック
 ```
 
-### Description — 1,143자 / 4,000
+### Description — 1,144자 / 4,000
 
 ```
-5つのレーンで、次の列に備えてボールを残す？ それともオレンジのキューブを壊してフィーバーを早める？ 左右にスワイプして1レーンずつ移動。上にフリックしてジャンプし、下にフリックして急降下。キューブが横一列に並ぶところで失敗したら、結果画面でぶつかった位置と手持ちの数を確かめて、別のルートで再挑戦しましょう。
+5つのレーンで、次の列に備えてボールを残す？ それともオレンジのキューブを壊してフィーバーを早める？ 左右にスワイプして1レーンずつ移動。上にフリックしてジャンプし、下にフリックして急降下。数字のキューブで行き詰まったら、必要なボールの数と持っていた数を見比べて、別のルートで再挑戦しましょう。
 
 あと1個が勝負の分かれ目
 拾ったボールは後ろにつながります。通常は手持ちの数がキューブの数字を上回ると壊せます。使うのは数字と同じ数のボール。9個あれば8を壊して1個残りますが、9にぶつかるとそこで終了です。
@@ -338,7 +338,7 @@ Balldozer：ボール転がしアクション
 ジェムで1プレイにつき最大3回復活でき、必要な数は毎回増えます。復活せずに無料で最初からやり直すこともできます。
 
 基本プレイ無料。アプリ内購入はコイン5,000枚、コイン30,000枚、ジェム50個、ジェム200個の消費型4種です。サブスクリプションはありません。
-ランキングやゲーム内通貨の利用にはインターネット接続が必要です。英語、韓国語、日本語、中国語（繁体字・台湾）に対応しています。
+ゲームの読み込みやランキング、ゲーム内通貨の利用にはインターネット接続が必要です。英語、韓国語、日本語、中国語（繁体字・台湾）に対応しています。
 ```
 
 ### What's New — 53자 / 4,000
@@ -361,10 +361,10 @@ Balldozer：ボール転がし3Dラン
 5つのレーンを駆け抜けよう。ボールを温存するか、オレンジのキューブを壊してフィーバーを狙うかはあなた次第。
 ```
 
-### 자세한 설명 — 1,143자 / 4,000
+### 자세한 설명 — 1,144자 / 4,000
 
 ```
-5つのレーンで、次の列に備えてボールを残す？ それともオレンジのキューブを壊してフィーバーを早める？ 左右にスワイプして1レーンずつ移動。上にフリックしてジャンプし、下にフリックして急降下。キューブが横一列に並ぶところで失敗したら、結果画面でぶつかった位置と手持ちの数を確かめて、別のルートで再挑戦しましょう。
+5つのレーンで、次の列に備えてボールを残す？ それともオレンジのキューブを壊してフィーバーを早める？ 左右にスワイプして1レーンずつ移動。上にフリックしてジャンプし、下にフリックして急降下。数字のキューブで行き詰まったら、必要なボールの数と持っていた数を見比べて、別のルートで再挑戦しましょう。
 
 あと1個が勝負の分かれ目
 拾ったボールは後ろにつながります。通常は手持ちの数がキューブの数字を上回ると壊せます。使うのは数字と同じ数のボール。9個あれば8を壊して1個残りますが、9にぶつかるとそこで終了です。
@@ -387,7 +387,7 @@ Balldozer：ボール転がし3Dラン
 ジェムで1プレイにつき最大3回復活でき、必要な数は毎回増えます。復活せずに無料で最初からやり直すこともできます。
 
 基本プレイ無料。アプリ内購入はコイン5,000枚、コイン30,000枚、ジェム50個、ジェム200個の消費型4種です。サブスクリプションはありません。
-ランキングやゲーム内通貨の利用にはインターネット接続が必要です。英語、韓国語、日本語、中国語（繁体字・台湾）に対応しています。
+ゲームの読み込みやランキング、ゲーム内通貨の利用にはインターネット接続が必要です。英語、韓国語、日本語、中国語（繁体字・台湾）に対応しています。
 ```
 
 ---
@@ -425,10 +425,10 @@ Balldozer 霓虹方塊跑酷
 休閒,小遊戲,手遊,街機,無盡,閃避,反應,極速,賽道,跳躍,衝刺,排名,道具,造型,挑戰,上癮,打發時間,球,速度,紀錄,3D,runner,endless,反射神經,放鬆,彈跳,躲避,單手
 ```
 
-### Description — 852자 / 4,000
+### Description — 849자 / 4,000
 
 ```
-5 條跑道，你要留球闖下一排，還是撞碎橘色方塊，早一步進入狂熱？左右滑動一次換一條跑道，上滑跳躍，下滑快速落地。遇到整排數字方塊而出局時，看看結算畫面上撞到的位置和當時的球數，換條路再試一次。
+5 條跑道，你要留球闖下一排，還是撞碎橘色方塊，早一步進入狂熱？左右滑動一次換一條跑道，上滑跳躍，下滑快速落地。如果撞上數字方塊而出局，看看需要幾顆球、手上有幾顆，再換條路試試。
 
 多一顆球就能過
 撿到的球會在身後排成一長串。平常要比方塊上的數字多才撞得碎，撞碎後會扣掉相同數量的球。手上有 9 顆球，撞碎 8 還剩 1 顆，撞上 9 就出局。
@@ -451,7 +451,7 @@ Balldozer 霓虹方塊跑酷
 每局最多可用寶石復活 3 次，每次需要的寶石都會增加。也可以跳過復活，免費重玩一局。
 
 基本遊玩免費。可選購的消耗型商品有 5,000 金幣、30,000 金幣、50 寶石和 200 寶石，沒有訂閱制。
-使用排行榜和遊戲貨幣功能時需要連線。支援英文、韓文、日文和繁體中文（台灣）。
+載入遊戲、使用排行榜或遊戲貨幣時都需要連線。支援英文、韓文、日文和繁體中文（台灣）。
 ```
 
 ### What's New — 41자 / 4,000
@@ -474,10 +474,10 @@ Balldozer 霓虹方塊跑酷
 在 5 條跑道間滑動換道，留球闖下一排，或撞碎橘色方塊衝進狂熱！
 ```
 
-### 자세한 설명 — 852자 / 4,000
+### 자세한 설명 — 849자 / 4,000
 
 ```
-5 條跑道，你要留球闖下一排，還是撞碎橘色方塊，早一步進入狂熱？左右滑動一次換一條跑道，上滑跳躍，下滑快速落地。遇到整排數字方塊而出局時，看看結算畫面上撞到的位置和當時的球數，換條路再試一次。
+5 條跑道，你要留球闖下一排，還是撞碎橘色方塊，早一步進入狂熱？左右滑動一次換一條跑道，上滑跳躍，下滑快速落地。如果撞上數字方塊而出局，看看需要幾顆球、手上有幾顆，再換條路試試。
 
 多一顆球就能過
 撿到的球會在身後排成一長串。平常要比方塊上的數字多才撞得碎，撞碎後會扣掉相同數量的球。手上有 9 顆球，撞碎 8 還剩 1 顆，撞上 9 就出局。
@@ -500,7 +500,7 @@ Balldozer 霓虹方塊跑酷
 每局最多可用寶石復活 3 次，每次需要的寶石都會增加。也可以跳過復活，免費重玩一局。
 
 基本遊玩免費。可選購的消耗型商品有 5,000 金幣、30,000 金幣、50 寶石和 200 寶石，沒有訂閱制。
-使用排行榜和遊戲貨幣功能時需要連線。支援英文、韓文、日文和繁體中文（台灣）。
+載入遊戲、使用排行榜或遊戲貨幣時都需要連線。支援英文、韓文、日文和繁體中文（台灣）。
 ```
 
 ---
