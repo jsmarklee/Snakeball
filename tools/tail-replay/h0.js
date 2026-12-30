@@ -85,7 +85,7 @@
     try { Object.defineProperty(navigator, 'sendBeacon', { value: () => false, configurable: true }); } catch (e) {}
 
     // ---- storage ----
-    try { localStorage.clear(); localStorage.setItem('sb_hintSeen_v3', '1'); localStorage.setItem('sb_hintSeen_v4', '1'); } catch (e) {}
+    try { localStorage.clear(); localStorage.setItem('sb_hintSeen_v3', '1'); localStorage.setItem('sb_hintSeen_v4', '1'); localStorage.setItem('sb_tutorial_v1', '1'); } catch (e) {}
 
     // ---- stepper ----
     let tick = 0;

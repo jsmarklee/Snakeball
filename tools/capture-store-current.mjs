@@ -35,7 +35,7 @@ async function capture(format, width, height, locale) {
         if (url === cdn) return route.fulfill({ contentType: 'application/javascript', body: three });
         return route.abort();
     });
-    await page.addInitScript(value => localStorage.setItem('sb_language', value), lang);
+    await page.addInitScript(value => { localStorage.setItem('sb_language', value); localStorage.setItem('sb_tutorial_v1', '1'); }, lang);
     await page.clock.install({ time: new Date('2026-12-28T01:00:00Z') });
     await page.clock.pauseAt(new Date('2026-12-28T01:00:01Z'));
     await page.goto(entry);

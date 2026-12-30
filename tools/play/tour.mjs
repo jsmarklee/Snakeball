@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 const [src, out, w = 390, h = 844] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const b = await launch();
-const g = await open(b, src, { seed: 6, w: +w, h: +h });
+const g = await open(b, src, { seed: 6, w: +w, h: +h, storage: { sb_tutorial_v1: '1' } });
 const shot = (n) => g.page.screenshot({ path: `${out}/${n}.png`, scale: 'css' });
 await g.step(60); await shot('01-menu');
 for (const id of ['btn-shop', 'btn-missions', 'btn-daily', 'btn-settings', 'btn-leaderboard']) {
