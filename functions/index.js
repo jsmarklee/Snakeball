@@ -959,7 +959,14 @@ exports.verifyAndFulfillPurchase = onCall(
         || msg === "TRANSACTION_REVOKED") {
         throw new HttpsError("permission-denied", "구매 검증에 실패했습니다.");
       }
-      console.error("verifyAndFulfillPurchase error:", error);
+      if (platform === "android") {
+        // Play request URLs contain purchase tokens. Never log the request or secret parse error.
+        const status = error?.response?.status;
+        const safeStatus = Number.isInteger(status) && status >= 100 && status <= 599 ? status : 0;
+        console.error("Android purchase verification failed", safeStatus);
+      } else {
+        console.error("verifyAndFulfillPurchase error:", error);
+      }
       throw new HttpsError("internal", "결제 처리에 실패했습니다.");
     }
   }
