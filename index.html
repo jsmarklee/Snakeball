@@ -7908,22 +7908,10 @@ function updateBars(dt) {
 // COIN UPDATE (spin + road curve + magnet attraction + pickup)
 // ============================================================
 const MAGNET_RANGE = 6.0;
-const dangerZ = new Float64Array(NUMBER_OF_LANES);
-function originalLane(item) {
-    return Math.round((item.originalPos.x - laneToX(0)) / LANE_WIDTH);
-}
 function updateCoins(dt) {
     const stillCoins = reducedMotion();
     const ballZ = playerWorldZ;
     const ballPos = mainBallGroup.position;
-    // 같은 차선 위험 뒤의 코인과 바로 앞 한 묶음은 길처럼 이어 보이지 않게 한다.
-    dangerZ.fill(Infinity);
-    for (const cube of cubes) {
-        if (!cube.active || cube.ghost || cube.wipeT > 0 || cube.originalPos.z < ballZ) continue;
-        if (cube.type !== IRON_CUBE_TYPE && cube.hp < ballCount) continue;
-        const lane = originalLane(cube);
-        dangerZ[lane] = Math.min(dangerZ[lane], cube.originalPos.z);
-    }
     for (const c of coinItems) {
         if (!c.active) continue;
         c.spin += dt * 4;
@@ -7932,8 +7920,6 @@ function updateCoins(dt) {
         const dz = c.originalPos.z - ballZ;
         // Magnet: once ahead and within range, fly the coin to the ball.
         const attracted = magnetActive && dz < MAGNET_RANGE && dz > -2;
-        const muted = !attracted && dz >= 0 && c.originalPos.z + 7 >= dangerZ[originalLane(c)];
-        c.mesh.scale.setScalar(muted ? 0.52 : 1);
         if (attracted) {
             c.mesh.position.x += (ballPos.x - c.mesh.position.x) * Math.min(1, dt * 10);
             c.mesh.position.y += (ballPos.y - c.mesh.position.y) * Math.min(1, dt * 10);
