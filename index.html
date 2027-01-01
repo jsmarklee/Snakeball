@@ -432,6 +432,14 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
 .swatch canvas:nth-child(2) { width: 22%; left: 11%; top: 31%; }
 .swatch canvas:nth-child(3) { width: 32%; left: 24%; top: 33%; }
 .swatch canvas:last-child { width: 51%; left: 45%; top: 2%; }
+/* Head-on gem previews use the same radius and wake as the run. */
+.swatch.gem-wake canvas:nth-child(2) { width: 14%; left: 43%; top: 71%; }
+.swatch.gem-wake canvas:nth-child(3) { width: 18%; left: 41%; top: 53%; }
+.swatch.gem-wake canvas:nth-child(4) { width: 23%; left: 38.5%; top: 32%; }
+.swatch.gem-wake canvas:last-child { width: 26%; left: 37%; top: 0; }
+.swatch.gem-wake .plume { width: 62.4%; height: auto; left: 18.8%; top: 22.97%; }
+#gem-wake { position: absolute; left: 0; top: 0; width: 288px; height: 224px;
+    transform-origin: 0 0; pointer-events: none; }
 @keyframes skin-hue { to { filter: hue-rotate(360deg); } }
 @media (prefers-reduced-motion: no-preference) {
     .swatch.cycle canvas:last-child { animation: skin-hue 5s linear infinite; }
@@ -1051,15 +1059,15 @@ const SKINS = [
     { id:'coral',   name:L('Coral', '코랄', 'コーラル', '珊瑚'),    desc:L('Warm & loud.', '강렬한 산호색', '鮮やかな珊瑚色', '亮眼的暖色調'),           cost:{coins:900},  color:0xe84f24, emissive:0x8f3f2a, ei:0.4, metal:0.3, rough:0.2 },
     { id:'gold',    name:L('Gold', '골드', 'ゴールド', '黃金'),     desc:L('Shiny flex.', '눈부신 금빛', 'まばゆい金色', '閃耀金光'),            cost:{coins:1800}, color:0xffac3f, emissive:0xaa5800, ei:0.5, metal:0.9, rough:0.1 },
     { id:'ruby',    name:L('Ruby', '루비', 'ルビー', '紅寶石'),     desc:L('Deep red glow.', '짙은 붉은빛', '深紅の輝き', '深紅光芒'),         cost:{coins:2800}, color:0xff2d55, emissive:0xaa0022, ei:0.7, metal:0.6, rough:0.1 },
-    { id:'galaxy',  name:L('Galaxy', '은하', '銀河', '銀河'),   desc:L('A rolling starfield.', '구르는 별과 성운', '転がる星空', '滾動的星海'),         cost:{gems:30},    tex:'galaxy', color:0xffffff, emissive:0x42168b, ei:0.42, metal:0.18, rough:0.36 },
-    { id:'rainbow', name:L('Rainbow', '무지개', 'レインボー', '彩虹'),  desc:L('Animated hue cycle.', '계속 바뀌는 빛깔', '変わり続ける色', '七彩變色'),    cost:{gems:80},    color:0xffffff, emissive:0xff0000, ei:0.9, metal:0.8, rough:0.1, rainbow:true },
+    { id:'galaxy',  name:L('Galaxy', '은하', '銀河', '銀河'),   desc:L('Twin comet trails', '쌍둥이 유성 꼬리', 'ふたすじの流星', '雙流星尾跡'),         cost:{gems:30},    tex:'galaxy', color:0xffffff, emissive:0x42168b, ei:0.42, metal:0.18, rough:0.36 },
+    { id:'rainbow', name:L('Rainbow', '무지개', 'レインボー', '彩虹'),  desc:L('Flowing rainbow ribbons', '흐르는 무지개 리본', '虹色のリボン', '流動的彩虹緞帶'),    cost:{gems:80},    color:0xffffff, emissive:0xff0000, ei:0.9, metal:0.8, rough:0.1, rainbow:true },
     // --- Object skins (procedural CanvasTexture, no animation needed — they just roll) ---
     { id:'beach',     name:L('Beach Ball', '비치볼', 'ビーチボール', '海灘球'),  desc:L('Summer vibes.', '한여름의 바닷가', '夏のビーチ気分', '夏日風情'),        cost:{coins:800},  tex:'beachball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.1, rough:0.55 },
     { id:'bball',     name:L('Basketball', '농구공', 'バスケットボール', '籃球'),  desc:L('Nothing but net.', '깔끔한 슛!', 'きれいにシュート！', '空心入網！'),     cost:{coins:1200}, tex:'basketball', color:0xffffff, emissive:0x000000, ei:0.04, metal:0.0, rough:0.8  },
     { id:'eightball', name:L('8-Ball', '8번 공', 'エイトボール', '8 號球'),      desc:L('Corner pocket.', '구석 포켓을 향해', '隅のポケットへ', '瞄準底袋'),       cost:{coins:1600}, tex:'eightball',  color:0xffffff, emissive:0x000000, ei:0.05, metal:0.35,rough:0.08 },
     { id:'melon',     name:L('Watermelon', '수박', 'スイカ', '西瓜'),  desc:L('Juicy roll.', '과즙 가득 데굴데굴', 'みずみずしく転がる', '滾動的多汁西瓜'),          cost:{coins:2200}, tex:'watermelon', color:0xffffff, emissive:0x000000, ei:0.05, metal:0.0, rough:0.7  },
-    { id:'eye',       name:L('Eyeball', '눈알', '目玉', '眼球'),     desc:L('A single watching eye.', '지켜보는 외눈', 'じっと見つめる目', '緊盯著你的眼睛'), cost:{gems:25},  tex:'eyeball', color:0xffffff, emissive:0x000000, ei:0.06, metal:0.2, rough:0.25 },
-    { id:'disco',     name:L('Disco Ball', '미러볼', 'ミラーボール', '迪斯可球'),  desc:L('Flashing lights + beat.', '번쩍이는 조명과 비트', '光の点滅とビート', '閃光與節拍'),  cost:{gems:45},  tex:'disco',   fx:'disco',   color:0xffffff, emissive:0xffffff, ei:0.35, metal:1.0, rough:0.06 },
+    { id:'eye',       name:L('Eyeball', '눈알', '目玉', '眼球'),     desc:L('Eyes in the shadows', '그림자 속 눈동자', '影にひそむ瞳', '暗影中的眼睛'), cost:{gems:25},  tex:'eyeball', color:0xffffff, emissive:0x000000, ei:0.06, metal:0.2, rough:0.25 },
+    { id:'disco',     name:L('Disco Ball', '미러볼', 'ミラーボール', '迪斯可球'),  desc:L('Flashing shards + beat', '반짝이는 조각과 비트', '光る破片の点滅とビート', '閃爍鏡片與節拍'),  cost:{gems:45},  tex:'disco',   fx:'disco',   color:0xffffff, emissive:0xffffff, ei:0.2, metal:0.32, rough:0.31 },
 ];
 
 const POWERUPS = [
@@ -6395,6 +6403,7 @@ function reviveOptions() {
 function triggerDeath() {
     if (pendingDeathHandled) return;
     pendingDeathHandled = true;
+    resetWake();
     clearLoopFx();
     renderer.domElement.classList.add('impact');
     ballCountSprite.visible = false;
@@ -7158,6 +7167,7 @@ const pauseScreen = document.getElementById('pause-screen');
 function pauseGame() {
     if (gameState !== 'playing') return;
     gameState = 'paused';
+    resetWake();
     hideAirPhase();
     releaseSteeringGesture();
     pauseBtn.style.display = 'none';
@@ -7477,6 +7487,7 @@ function goHome() {
 }
 
 function resetGameState() {
+    resetWake();
     clearLoopFx();
     score = 0;
     gameTimer = 0;
@@ -8389,7 +8400,217 @@ function skinSprite(s, head) {
     skinSprites.set(key, sprite);
     return sprite;
 }
+// Premium-skin side wake. Units are head radii from the projected head centre, y down.
+// Helpers clamp every point to |x| 1.10..2.26, y .10..3.43, so the ball stays clear.
+function paintGemWake(ctx, id, time, air, land, fever, still) {
+    if (id !== 'galaxy' && id !== 'rainbow' && id !== 'eye' && id !== 'disco') return;
+    const TAU = Math.PI * 2, STEPS = 14;
+    const t = still ? 0.9 : time;
+    const a = still ? 0 : Math.max(0, Math.min(1, air));
+    const l = still ? 0 : Math.max(0, Math.min(1, land));
+    const bloom = Math.sin(Math.PI * l * l); // eases in and out, so impact never pops
+    const f = fever ? 1 : 0, g = 1 + f * 0.16;
+    const X = v => Math.max(1.1, Math.min(2.26, v));
+    const Y = v => Math.max(0.1, Math.min(3.43, v));
+
+    ctx.save();
+    const baseAlpha = ctx.globalAlpha;
+    const ink = (color, alpha) => {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, alpha));
+    };
+    const flow = (x, tip, sway, phase, p) =>
+        x + (tip - x) * p * p + sway * Math.sin(phase + p * 5) * (0.3 + 0.7 * p);
+    // Tapered stream; higher fullness keeps its width until a pointed end.
+    const ribbon = (x, tip, y0, y1, half, sway, phase, fullness, color, alpha) => {
+        ink(color, alpha);
+        ctx.beginPath();
+        for (let i = 0; i <= STEPS * 2 + 1; i++) {
+            const back = i > STEPS;
+            const p = (back ? STEPS * 2 + 1 - i : i) / STEPS;
+            const w = half * Math.min(1, fullness * Math.sin(Math.PI * Math.sqrt(p)));
+            ctx.lineTo(X(flow(x, tip, sway, phase, p) + (back ? w : -w)), Y(y0 + (y1 - y0) * p));
+        }
+        ctx.fill();
+    };
+    const leaf = (x0, y0, x1, y1, bend, width, color, alpha) => {
+        const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1;
+        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, nx = -dy / d, ny = dx / d;
+        ink(color, alpha);
+        ctx.beginPath();
+        ctx.moveTo(X(x0), Y(y0));
+        ctx.quadraticCurveTo(X(mx + nx * (bend + width)), Y(my + ny * (bend + width)), X(x1), Y(y1));
+        ctx.quadraticCurveTo(X(mx + nx * (bend - width)), Y(my + ny * (bend - width)), X(x0), Y(y0));
+        ctx.fill();
+    };
+    const star = (x, y, rx, ry, color, alpha) => {
+        x = Math.max(1.1 + rx, Math.min(2.26 - rx, x));
+        y = Math.max(0.1 + ry, Math.min(3.43 - ry, y));
+        ink(color, alpha);
+        ctx.beginPath();
+        ctx.moveTo(x, y - ry);
+        ctx.quadraticCurveTo(x, y, x + rx, y);
+        ctx.quadraticCurveTo(x, y, x, y + ry);
+        ctx.quadraticCurveTo(x, y, x - rx, y);
+        ctx.quadraticCurveTo(x, y, x, y - ry);
+        ctx.fill();
+    };
+    const oval = (x, y, rx, ry, color, alpha) => {
+        ink(color, alpha);
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+        ctx.fill();
+    };
+
+    const galaxy = side => {
+        // Jump winds the streams into a helix; fever splits the tail into a trident.
+        ctx.globalCompositeOperation = 'lighter';
+        const phase = side * 1.7 - t * 1.25, sway = 0.13 + a * 0.16;
+        const x = 1.62, tip = 1.5 + bloom * 0.45 + f * 0.1, end = 2.8 + a * 0.4 + f * 0.25;
+        const slim = g * (1 - a * 0.3);
+        ribbon(x, tip, 0.14, end, 0.44 * slim, sway, phase, 1, '#6a35ff', 0.34);
+        ribbon(x + 0.13, tip + 0.1, 0.2, end - 0.3, 0.23 * slim, sway, phase + 0.7, 1, '#ff4fc8', 0.48);
+        ribbon(x - 0.14, tip - 0.08, 0.24, end - 0.12, 0.2 * slim, sway, phase + 2.5, 1, '#2f7bff', 0.55);
+        ribbon(x, tip, 0.3, end, 0.1 * g, sway, phase, 1, '#62efff', 0.8);
+        ribbon(x, tip, 0.34, end - 0.5, 0.032, sway, phase, 1, '#ffffff', 0.85);
+        ribbon(x, tip, 0.4, end - 0.1, 0.055, sway + 0.07, phase + Math.PI, 1, '#ff9ae6', 0.45 + a * 0.45);
+        for (let k = 0; k < 5; k++) {
+            const p = (k * 0.2 + t * 0.14 + side * 0.09) % 1, r = (0.07 + (k % 3) * 0.025) * g;
+            const offset = ((k * 2) % 5 - 2) * 0.13;
+            star(flow(x, tip, sway, phase, p) + offset, 0.35 + p * (end - 0.35), r, r * 1.5,
+                k % 2 ? '#ffc4f3' : '#c6fbff', Math.sin(Math.PI * p) * 0.95);
+        }
+        if (f) for (let k = -1; k <= 1; k++) {
+            const tx = tip + 0.08 + k * 0.4, ty = 3.3 - Math.abs(k) * 0.32;
+            leaf(tip, end - 0.95, tx, ty, k * -0.12, 0.13, k ? '#ff5fd6' : '#73f2ff', 0.7);
+            star(tx, ty, 0.11, 0.17, '#ffffff', 0.85);
+        }
+        if (bloom > 0.01) for (let k = 0; k < 5; k++) {
+            const angle = -0.35 + k * 0.42, reach = 0.35 + 0.5 * (1 - l) + 0.2 * bloom;
+            leaf(1.42, 0.5, 1.42 + Math.cos(angle) * reach, 0.5 + Math.sin(angle) * reach * 1.5,
+                0.1, 0.1, k % 2 ? '#ff63d4' : '#67eaff', bloom * 0.75);
+        }
+        const hx = flow(x, tip, sway, phase, 0.08);
+        star(hx, 0.52, 0.4 * g, 0.4 + a * 0.16, '#7c5cff', 0.65);
+        star(hx, 0.52, 0.27 * g, 0.33 + a * 0.14, '#a6f7ff', 0.95);
+        oval(X(hx), 0.52, 0.055, 0.065, '#ffffff', 1);
+    };
+
+    const rainbow = () => {
+        // All six hues stay visible; jump crosses the bands, fever frays their tips.
+        const colors = ['#ff4b8d', '#ff9a45', '#ffe862', '#52f7a6', '#3fd5ff', '#a671ff'];
+        const lane = 0.153 + f * 0.015, phase = -t * 1.1, sway = 0.07 + a * 0.04;
+        const spread = 0.1 + f * 0.06 + bloom * 0.05 - a * 0.2;
+        ribbon(1.62, 1.64, 0.12, 3.05 + f * 0.3, 0.56, sway, phase, 1.6, '#7b4dff', 0.2);
+        for (let i = 0; i < 6; i++) {
+            const x = 1.2 + i * lane, tip = 1.64 + (i - 2.5) * spread;
+            const y0 = 0.14 + Math.abs(i - 2.5) * 0.045;
+            const end = 2.65 + Math.sin(i * 1.9) * 0.14 + a * 0.35 + f * (i % 2 ? 0.45 : -0.15) - bloom * 0.3;
+            ribbon(x, tip, y0, end, lane * 0.52, sway, phase, 3, colors[i], 0.84);
+            ribbon(x - lane * 0.2, tip, y0 + 0.08, end - 0.3, 0.018, sway, phase, 3, '#ffffff', 0.42);
+            const p = (i * 0.17 + t * 0.2) % 1, gy = y0 + p * (end - y0);
+            star(flow(x, tip, sway, phase, p), gy, 0.05, 0.2, '#ffffff', Math.sin(Math.PI * p) * 0.8);
+            if (f && i % 2) star(tip + sway * Math.sin(phase + 5), end, 0.1, 0.18, '#ffffff', 0.9);
+            if (bloom > 0.01) {
+                const angle = -0.3 + i * 0.32, reach = 0.45 + 0.45 * (1 - l);
+                leaf(1.46, 0.62, 1.46 + Math.cos(angle) * reach, 0.62 + Math.sin(angle) * reach * 1.6,
+                    -0.1, 0.1, colors[i], bloom * 0.85);
+            }
+        }
+    };
+
+    const eye = () => {
+        // Jump gathers the lashes into a plume, landing fans them, fever opens a second eye.
+        const cycle = t % 4.6;
+        const blink = cycle > 4.1 ? Math.pow(Math.sin((cycle - 4.1) / 0.5 * Math.PI), 2) : 0;
+        const ex = 1.67, ey = 0.96;
+        const open = 0.31 * g * (1 + a * 0.25) * (1 - bloom * 0.45) * (1 - blink * 0.88);
+        const fan = 0.2 + bloom * 0.09 + f * 0.04 - a * 0.14;
+        for (let k = -2; k <= 2; k++) {
+            const d = Math.abs(k), color = d === 2 ? '#7c48ff' : d ? '#f45bdd' : '#48e6ff';
+            const tx = ex + k * fan + Math.sin(t * 1.1 + d * 0.7) * 0.06;
+            const ty = 2.95 - d * 0.36 + a * 0.4 + f * 0.3 - bloom * 0.5;
+            leaf(ex + k * 0.15, ey + 0.12, tx, ty, k * -0.09, 0.17 * g, color, 0.5);
+            leaf(ex + k * 0.15, ey + 0.16, tx, ty - 0.12, k * -0.09, 0.055, d ? '#ffd2fa' : '#e4fdff', 0.8);
+            if (f) star(tx, ty, 0.1, 0.18, d % 2 ? '#ffb5f2' : '#a8f8ff', 0.95);
+            leaf(ex + k * 0.16, ey - open * 0.55, ex + k * (0.25 + bloom * 0.03),
+                0.14 + d * 0.13 + blink * 0.18, k * 0.05, 0.075, color, 0.9);
+        }
+        for (let n = 0; n <= f; n++) {
+            const s = n ? 0.56 : 1, y = n ? 2.18 : ey, h = open * s, w = 0.54 * s;
+            const gaze = Math.sin(t * 0.75) * 0.1 * s;
+            leaf(ex - w, y, ex + w, y, 0, h * 2 + 0.16 * s, '#9a4dff', 0.85);
+            leaf(ex - w, y, ex + w, y, 0, h * 2 + 0.06 * s, '#ff86e8', 0.95);
+            leaf(ex - w * 0.94, y, ex + w * 0.94, y, 0, h * 2 - 0.04 * s, '#140733', 0.96);
+            const iris = Math.min(0.24 * s, h * 0.82), ry = iris, rx = 0.23 * s;
+            oval(ex + gaze, y, rx, ry, '#1687ff', 0.95);
+            oval(ex + gaze, y, rx * 0.8, ry * 0.8, '#45edff', 1);
+            oval(ex + gaze, y, rx * (f ? 0.2 : 0.4), ry * (f ? 0.76 : 0.44), '#0a0524', 1);
+            oval(ex + gaze - 0.07 * s, y - ry * 0.38, 0.045 * s, ry * 0.2, '#ffffff', 0.95);
+        }
+    };
+
+    const disco = side => {
+        // Mirror tiles turn to diamonds in the air, fan out on landing, sharpen in fever.
+        const colors = ['#36dcff', '#ff58c8', '#8a5bff', '#5a8dff', '#ff9be8'];
+        const pitch = 0.33 * (1 + a * 0.12 + f * 0.05);
+        for (let r = 0; r < 9; r++) {
+            const cols = r < 5 ? 3 : r < 7 ? 2 : 1, size = 0.152 * (1 - r * 0.045) * (1 + f * 0.08);
+            const fade = 1 - r * 0.055, y = 0.29 + r * pitch;
+            for (let c = 0; c < cols; c++) {
+                const stagger = (r % 2 ? 0.45 : -0.45) * size;
+                let x = 1.68 + (c - (cols - 1) / 2) * size * (2.1 + bloom * 0.5) + stagger
+                    + Math.sin(t * 0.9 - r * 0.45) * r * 0.014;
+                x = Math.max(1.1 + size, Math.min(2.26 - size, x));
+                const glint = Math.pow(0.5 + 0.5 * Math.sin(t * 1.5 - r * 0.9 + c * 1.8 + side * 1.1), 3);
+                const color = colors[(r * 2 + c + side) % 5];
+                if (f && r > 6) {
+                    star(x, y, 0.26, 0.34, color, 0.9);
+                    star(x, y, 0.12, 0.2, '#ffffff', 0.9);
+                    continue;
+                }
+                const angle = 0.1 + a * (Math.PI / 4 - 0.1) + bloom * (c - 0.5) * 0.5;
+                const ux = Math.cos(angle) * size * 0.9, uy = Math.sin(angle) * size * 0.9;
+                ink(color, fade * (0.58 + glint * 0.3));
+                ctx.beginPath();
+                ctx.moveTo(X(x - ux + uy), Y(y - uy - ux));
+                ctx.lineTo(X(x + ux + uy), Y(y + uy - ux));
+                ctx.lineTo(X(x + ux - uy), Y(y + uy + ux));
+                ctx.lineTo(X(x - ux - uy), Y(y - uy + ux));
+                ctx.fill();
+                ink('#f2fdff', fade * (0.16 + glint * 0.68));
+                ctx.beginPath();
+                ctx.moveTo(X(x - ux + uy), Y(y - uy - ux));
+                ctx.lineTo(X(x + ux + uy), Y(y + uy - ux));
+                ctx.lineTo(X(x - ux - uy), Y(y - uy + ux));
+                ctx.fill();
+                if (c === cols - 1 && (f || bloom > 0.01)) {
+                    const reach = f * 0.3 + bloom * 0.35;
+                    leaf(x, y, x + reach, y + reach * 0.9, 0, 0.09, '#bdf8ff', fade * (f ? 0.85 : bloom));
+                }
+                if (glint > 0.55) {
+                    const shine = (glint - 0.55) / 0.45;
+                    star(x, y, 0.13 * shine, 0.2 * shine, '#ffffff', shine * 0.9);
+                }
+            }
+        }
+    };
+
+    const paint = id === 'galaxy' ? galaxy : id === 'rainbow' ? rainbow : id === 'eye' ? eye : disco;
+    paint(0);
+    ctx.scale(-1, 1);
+    paint(1);
+    ctx.restore();
+}
+
 window.__previewSkin = (host, s) => {
+    if (hasGemWake(s.id)) {
+        host.classList.add('gem-wake');
+        const plume = makeWakeCanvas();
+        plume.className = 'plume';
+        drawWake(plume, s.id, 0, 0, 0, false, reducedMotion());
+        host.appendChild(plume);
+    }
     host.classList.toggle('cycle', !!s.rainbow || s.fx === 'disco');
     for (const size of [32, 48, 68, 112]) {
         const ball = document.createElement('canvas');
@@ -8399,9 +8620,93 @@ window.__previewSkin = (host, s) => {
     }
 };
 
+function hasGemWake(id) {
+    return id === 'galaxy' || id === 'rainbow' || id === 'eye' || id === 'disco';
+}
+
+function makeWakeCanvas() {
+    const c = document.createElement('canvas');
+    c.width = 288; c.height = 224;
+    c.setAttribute('aria-hidden', 'true');
+    return c;
+}
+
+// Local coordinates are head radii. Reserve the middle for the count and tail.
+function drawWake(canvas, id, time, air, land, fever, still) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(144, 0);
+    ctx.scale(60, 60);
+    ctx.beginPath();
+    ctx.rect(-2.28, 0, 1.22, 3.5);
+    ctx.rect(1.06, 0, 1.22, 3.5);
+    ctx.clip();
+    paintGemWake(ctx, id, still ? 0 : time, still ? 0 : air, still ? 0 : land, fever, still);
+    ctx.restore();
+}
+
+const wake = { id: null, canvas: makeWakeCanvas(), point: new THREE.Vector3() };
+wake.canvas.id = 'gem-wake';
+renderer.domElement.after(wake.canvas);
+function resetWake() {
+    wake.canvas.style.display = 'none';
+    wake.wasAir = false;
+    wake.land = 0;
+    wake.next = 0;
+    wake.time = 0;
+    wake.opacity = 1;
+}
+renderer.domElement.addEventListener('webglcontextlost', resetWake);
+
+function updateWake(dt) {
+    if (!wake.id) return;
+    const c = wake.canvas;
+    if (gameState !== 'playing' || document.hidden || renderer.getContext().isContextLost()) {
+        if (c.style.display !== 'none') resetWake();
+        return;
+    }
+    const mega = megaBallMesh.visible;
+    const head = mega ? megaBallMesh : mainBallMesh;
+    const v = wake.point.setFromMatrixPosition(head.matrixWorld).project(camera);
+    const x = (v.x + 1) * viewW / 2, y = (1 - v.y) * viewH / 2;
+    v.setFromMatrixPosition(head.matrixWorld);
+    v.x += (mega ? 0.55 : BALL_RADIUS) * head.scale.x;
+    const radius = Math.abs((v.project(camera).x + 1) * viewW / 2 - x);
+    if (!(v.z < 1 && v.z > -1 && x >= 0 && x <= viewW && y >= 0 && y <= viewH &&
+          radius > 0 && radius < viewW * 0.21)) { resetWake(); return; }
+    const still = reducedMotion();
+    const air = Math.min(1, Math.max(0, (mainBallGroup.position.y - BALL_GROUND_Y) / 2));
+    const landed = wake.wasAir && canJump;
+    wake.wasAir = !canJump;
+    wake.land = still ? 0 : landed ? 1 : Math.max(0, wake.land - dt / 0.32);
+    wake.time += dt;
+    const sy = radius * (1 - 0.35 * air);
+    c.style.transform = `translate3d(${x - radius * 2.4}px,${y}px,0) scale(${radius / 60},${sy / 60})`;
+    // Hide both wings when a nearby obstacle label enters either wing.
+    const overlaps = nearDigitRects().some(([l,t,r,b]) => b >= y && t <= y + 3.5 * sy &&
+        l <= x + 2.28 * radius && r >= x - 2.28 * radius &&
+        (l < x - 1.06 * radius || r > x + 1.06 * radius));
+    const opacity = overlaps ? 0 : Math.min(1 - air * 0.72, velocity.x ? 0.54 : 1, flickerTimer > 0 ? 0.3 : 1);
+    wake.opacity = still ? opacity : Math.min(opacity, wake.opacity + dt * 6);
+    c.style.opacity = String(wake.opacity);
+    if (wake.next === 0 || wake.still !== still || (!still && wake.time >= wake.next) || (still && wake.mega !== mega)) {
+        drawWake(c, wake.id, wake.time, air, wake.land, mega, still);
+        wake.next = wake.time + 1 / 30 - 0.00001;
+        wake.still = still;
+        wake.mega = mega;
+    }
+    c.style.display = 'block';
+}
+
 function applyActiveSkin() {
     if (!window.SB) return;
     const s = SB.activeSkin();
+    const nextWake = hasGemWake(s.id) ? s.id : null;
+    // A pickup also restores the same material. Keep its trail in phase.
+    if (wake.id !== nextWake) resetWake();
+    wake.id = nextWake;
     skinIsRainbow = !!s.rainbow;
     skinFx = s.fx || null;
     if (typeof discoLight !== 'undefined' && skinFx !== 'disco') discoLight.intensity = 0;
@@ -8443,7 +8748,7 @@ function updateSkinFx(dt) {
         discoLight.position.y += 1.6;
         if (flickerTimer <= 0 && invulnTimer <= 0) {
             mainBallMesh.material.emissive.setHSL(hue, 1, 0.5);
-            mainBallMesh.material.emissiveIntensity = still ? 0.35 : 0.35 + 0.3 * Math.sin(Date.now() * 0.02);
+            mainBallMesh.material.emissiveIntensity = still ? 0.2 : 0.2 + 0.1 * Math.sin(Date.now() * 0.02);
         }
         // four-on-the-floor kick (~130 BPM), low volume, respects sound setting
         if (gameState === 'playing' && soundEnabled && sfxGain && audioCtx) {
@@ -8773,6 +9078,7 @@ function update() {
     const warmDraw = shaderWarm !== null && attachShaderWarm();
     try {
         renderer.render(scene, camera);
+        updateWake(dt);
     } finally {
         if (warmDraw) endShaderWarm();   // 워밍 그룹은 렌더 한 번만 — 씬에 남기지 않는다
     }
@@ -8844,6 +9150,7 @@ function moveBall(dt, tutorialMode) {
 // WINDOW RESIZE
 // ============================================================
 function fitViewport() {
+    resetWake();
     viewW = window.innerWidth; viewH = window.innerHeight;
     camera.aspect = viewW / viewH;
     camera.updateProjectionMatrix();
