@@ -508,7 +508,15 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
 #result-buttons {
     display: flex; flex-direction: column; width: 100%; max-width: 340px; margin-top: 12px;
 }
-#result-screen #back-home { background: transparent; margin-top: 0; }
+#result-screen #back-home { margin-top: 5px; padding-block: 12px; }
+#back-home:enabled {
+    background: linear-gradient(#41466e, #292d50);
+    box-shadow: inset 0 0 0 1px #939ac9, inset 0 -3px 0 #191c38;
+}
+#back-home:enabled:active {
+    background: #282b4e;
+    box-shadow: inset 0 0 0 1px #939ac9, inset 0 3px 0 #191c38;
+}
 #result-buttons .big-btn { margin-top: 4px; padding-block: 12px; }
 @media (max-height: 730px) {
     #result-screen { padding-block: max(10px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
@@ -516,7 +524,7 @@ html:lang(ja) #missions-modal .modal-header h2 { text-wrap: balance; }
     #final-score { font-size: 40px; }
     #result-coins, #best-score-result { font-size: 16px; margin-top: 2px; }
     #result-buttons { margin-top: 4px; }
-    #result-screen .big-btn { padding-block: 7px; font-size: 16px; }
+    #result-screen .big-btn, #result-screen #back-home { padding-block: 7px; font-size: 16px; }
     .impact-detail { font-size: 14px; margin-top: 1px; }
 }
 @media (max-height: 460px) {
@@ -8451,7 +8459,7 @@ function paintGemWake(ctx, id, time, air, land, fever, still) {
     const galaxy = side => {
         // Jump winds the streams into a helix; fever splits the tail into a trident.
         ctx.globalCompositeOperation = 'lighter';
-        const phase = side * 1.7 - t * 1.25, sway = 0.13 + a * 0.16;
+        const phase = side * 1.7 - t * 2.6, sway = 0.16 + a * 0.13;
         const x = 1.62, tip = 1.5 + bloom * 0.45 + f * 0.1, end = 2.8 + a * 0.4 + f * 0.25;
         const slim = g * (1 - a * 0.3);
         ribbon(x, tip, 0.14, end, 0.44 * slim, sway, phase, 1, '#6a35ff', 0.34);
@@ -8465,6 +8473,14 @@ function paintGemWake(ctx, id, time, air, land, fever, still) {
             const offset = ((k * 2) % 5 - 2) * 0.13;
             star(flow(x, tip, sway, phase, p) + offset, 0.35 + p * (end - 0.35), r, r * 1.5,
                 k % 2 ? '#ffc4f3' : '#c6fbff', Math.sin(Math.PI * p) * 0.95);
+        }
+        // Two satellites spiral down opposite sides of the stream.
+        for (let k = 0; k < 2; k++) {
+            const p = (t * 0.74 + k * 0.5 + side * 0.18) % 1;
+            const u = phase + p * TAU, cx = x + 0.39 * Math.sin(u), cy = 0.32 + p * (end - 0.32);
+            const glow = Math.sin(Math.PI * p);
+            leaf(cx, cy, x + 0.39 * Math.sin(u - 1.3), cy - 0.52, 0.06, 0.12, '#8deaff', glow);
+            star(cx, cy, 0.15 * g, 0.22 * g, '#fffaff', glow);
         }
         if (f) for (let k = -1; k <= 1; k++) {
             const tx = tip + 0.08 + k * 0.4, ty = 3.3 - Math.abs(k) * 0.32;
@@ -8485,17 +8501,18 @@ function paintGemWake(ctx, id, time, air, land, fever, still) {
     const rainbow = () => {
         // All six hues stay visible; jump crosses the bands, fever frays their tips.
         const colors = ['#ff4b8d', '#ff9a45', '#ffe862', '#52f7a6', '#3fd5ff', '#a671ff'];
-        const lane = 0.153 + f * 0.015, phase = -t * 1.1, sway = 0.07 + a * 0.04;
+        const lane = 0.153 + f * 0.015, phase = -t * 3.2, sway = 0.11 + a * 0.04;
         const spread = 0.1 + f * 0.06 + bloom * 0.05 - a * 0.2;
         ribbon(1.62, 1.64, 0.12, 3.05 + f * 0.3, 0.56, sway, phase, 1.6, '#7b4dff', 0.2);
         for (let i = 0; i < 6; i++) {
             const x = 1.2 + i * lane, tip = 1.64 + (i - 2.5) * spread;
             const y0 = 0.14 + Math.abs(i - 2.5) * 0.045;
-            const end = 2.65 + Math.sin(i * 1.9) * 0.14 + a * 0.35 + f * (i % 2 ? 0.45 : -0.15) - bloom * 0.3;
+            const wave = Math.sin(i * 0.94 - t * 5.6);
+            const end = 2.55 + wave * 0.34 + a * 0.35 + f * (i % 2 ? 0.45 : -0.15) - bloom * 0.3;
             ribbon(x, tip, y0, end, lane * 0.52, sway, phase, 3, colors[i], 0.84);
             ribbon(x - lane * 0.2, tip, y0 + 0.08, end - 0.3, 0.018, sway, phase, 3, '#ffffff', 0.42);
-            const p = (i * 0.17 + t * 0.2) % 1, gy = y0 + p * (end - y0);
-            star(flow(x, tip, sway, phase, p), gy, 0.05, 0.2, '#ffffff', Math.sin(Math.PI * p) * 0.8);
+            const p = (i * 0.07 + t * 0.82) % 1, gy = y0 + p * (end - y0);
+            star(flow(x, tip, sway, phase, p), gy, 0.085, 0.24, '#ffffff', Math.sin(Math.PI * p) * 0.9);
             if (f && i % 2) star(tip + sway * Math.sin(phase + 5), end, 0.1, 0.18, '#ffffff', 0.9);
             if (bloom > 0.01) {
                 const angle = -0.3 + i * 0.32, reach = 0.45 + 0.45 * (1 - l);
@@ -8511,7 +8528,7 @@ function paintGemWake(ctx, id, time, air, land, fever, still) {
         const blink = cycle > 4.1 ? Math.pow(Math.sin((cycle - 4.1) / 0.5 * Math.PI), 2) : 0;
         const ex = 1.67, ey = 0.96;
         const open = 0.31 * g * (1 + a * 0.25) * (1 - bloom * 0.45) * (1 - blink * 0.88);
-        const fan = 0.2 + bloom * 0.09 + f * 0.04 - a * 0.14;
+        const fan = 0.2 + bloom * 0.09 + f * 0.04 - a * 0.14 + 0.045 * Math.sin(t * 4);
         for (let k = -2; k <= 2; k++) {
             const d = Math.abs(k), color = d === 2 ? '#7c48ff' : d ? '#f45bdd' : '#48e6ff';
             const tx = ex + k * fan + Math.sin(t * 1.1 + d * 0.7) * 0.06;
@@ -8524,7 +8541,7 @@ function paintGemWake(ctx, id, time, air, land, fever, still) {
         }
         for (let n = 0; n <= f; n++) {
             const s = n ? 0.56 : 1, y = n ? 2.18 : ey, h = open * s, w = 0.54 * s;
-            const gaze = Math.sin(t * 0.75) * 0.1 * s;
+            const gaze = Math.tanh(2.5 * Math.sin(t * 2.6)) * 0.16 * s;
             leaf(ex - w, y, ex + w, y, 0, h * 2 + 0.16 * s, '#9a4dff', 0.85);
             leaf(ex - w, y, ex + w, y, 0, h * 2 + 0.06 * s, '#ff86e8', 0.95);
             leaf(ex - w * 0.94, y, ex + w * 0.94, y, 0, h * 2 - 0.04 * s, '#140733', 0.96);
@@ -8539,25 +8556,39 @@ function paintGemWake(ctx, id, time, air, land, fever, still) {
     const disco = side => {
         // Mirror tiles turn to diamonds in the air, fan out on landing, sharpen in fever.
         const colors = ['#36dcff', '#ff58c8', '#8a5bff', '#5a8dff', '#ff9be8'];
-        const pitch = 0.33 * (1 + a * 0.12 + f * 0.05);
+        // Same cadence as the disco kick, independent of audio and volume.
+        const beat = t / 0.46, swing = Math.sin(beat * Math.PI + side * Math.PI);
+        const kick = 0.5 + 0.5 * Math.cos(beat * TAU);
+        const pitch = 0.31 + 0.034 * kick + a * 0.03 + f * 0.014;
+        // A pair of sweeping spotlights stays behind the mirror tiles.
+        for (let i = -1; i <= 1; i += 2) {
+            const tip = 1.68 + i * (0.26 + swing * 0.12);
+            const tint = i < 0 ? '#22eaff' : '#ff45c9';
+            const end = 2.64 + f * 0.29 + i * swing * 0.19;
+            leaf(1.68 - i * 0.25, 0.16, tip, end, 0, 0.52, tint, 0.27 + f * 0.1);
+            leaf(1.68 - i * 0.25, 0.16, tip, end, 0, 0.085, tint, 0.9);
+            star(tip, end, 0.12 + 0.08 * kick, 0.21 + 0.1 * kick, tint, 0.95);
+            star(tip, end, 0.075, 0.12, '#ffffff', 0.95);
+        }
         for (let r = 0; r < 9; r++) {
-            const cols = r < 5 ? 3 : r < 7 ? 2 : 1, size = 0.152 * (1 - r * 0.045) * (1 + f * 0.08);
+            const wave = Math.cos(beat * Math.PI - r * 0.65 + side * Math.PI);
+            const cols = r < 5 ? 3 : r < 7 ? 2 : 1, size = 0.152 * (1 - r * 0.045) * (1 + f * 0.08 + wave * 0.14);
             const fade = 1 - r * 0.055, y = 0.29 + r * pitch;
             for (let c = 0; c < cols; c++) {
                 const stagger = (r % 2 ? 0.45 : -0.45) * size;
                 let x = 1.68 + (c - (cols - 1) / 2) * size * (2.1 + bloom * 0.5) + stagger
-                    + Math.sin(t * 0.9 - r * 0.45) * r * 0.014;
+                    + wave * (0.04 + r * 0.023);
                 x = Math.max(1.1 + size, Math.min(2.26 - size, x));
-                const glint = Math.pow(0.5 + 0.5 * Math.sin(t * 1.5 - r * 0.9 + c * 1.8 + side * 1.1), 3);
+                const glint = Math.pow(0.5 + 0.5 * Math.cos(beat * Math.PI - r * 0.86 - c * 0.62 + side * Math.PI), 3);
                 const color = colors[(r * 2 + c + side) % 5];
                 if (f && r > 6) {
                     star(x, y, 0.26, 0.34, color, 0.9);
                     star(x, y, 0.12, 0.2, '#ffffff', 0.9);
                     continue;
                 }
-                const angle = 0.1 + a * (Math.PI / 4 - 0.1) + bloom * (c - 0.5) * 0.5;
+                const angle = 0.1 + a * (Math.PI / 4 - 0.1) + bloom * (c - 0.5) * 0.5 + wave * (0.27 + f * 0.12);
                 const ux = Math.cos(angle) * size * 0.9, uy = Math.sin(angle) * size * 0.9;
-                ink(color, fade * (0.58 + glint * 0.3));
+                ink(color, fade * (0.74 + glint * 0.24));
                 ctx.beginPath();
                 ctx.moveTo(X(x - ux + uy), Y(y - uy - ux));
                 ctx.lineTo(X(x + ux + uy), Y(y + uy - ux));
