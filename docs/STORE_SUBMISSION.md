@@ -1,5 +1,10 @@
 # 스토어 콘솔 제출 확인
 
+## 2027-01-01 · Google Play 프로덕션 심사 제출
+
+- 사용자 승인 후 [게시 개요](https://play.google.com/console/u/0/developers/6547580467865214861/app/4972603284685851589/publishing)에서 15건 제출. Changes in review, 2 (1.0.0) Start full rollout 확인. 관리형 게시 꺼짐으로 승인 후 자동 공개 예정. 승인 또는 실제 판매 시작은 미확인.
+- Apple 1.0.0 (2)와 인앱 4건은 이전 Waiting for Review 상태에서 변경하지 않음. 새 젬 스킨은 이번 제출·운영 웹에서 제외.
+
 ## 2027-01-01 · Google Play 인증 및 기기 테스트 결과
 
 - 12/31 사용자 승인 후 snakeball-game의 Android Publisher API 활성화. 신규 전용 서비스 계정에 Play 볼도저 한 앱의 읽기·앱 품질 조회·재무 조회·주문 및 구독 관리만 확인. 프로젝트 IAM 역할이나 출시 권한을 추가하지 않았다. 키를 로컬 파일로 남기지 않고 Secret Manager에 전달. 서울 verifyAndFulfillPurchase만 00010-mob에서 00011-tuk로 전환. GOOGLE_PLAY_SERVICE_ACCOUNT v2, 다른 7개 바인딩 v1 유지. 원격 소스 일치, 사전 검사 통과, ACTIVE 최신 트래픽 확인. 이 인증은 일반 주문에도 쓰인다.
