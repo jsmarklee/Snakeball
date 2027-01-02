@@ -1,0 +1,16 @@
+{
+  "name": "balldozer-toss-local-qa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:web": "vite build",
+    "build": "npm run build:web && ait build",
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "@apps-in-toss/web-framework": "3.9.0",
+    "playwright-core": "1.66.1",
+    "three": "0.160.0",
+    "vite": "7.3.8"
+  }
+}

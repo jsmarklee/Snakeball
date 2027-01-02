@@ -1,0 +1,17 @@
+:root {
+  --qa-left: max(env(safe-area-inset-left, 0px), var(--host-left, 0px));
+  --qa-right: max(env(safe-area-inset-right, 0px), var(--host-right, 0px));
+  --qa-top: calc(56px + max(env(safe-area-inset-top, 0px), var(--host-top, 0px)));
+  --qa-bottom: max(env(safe-area-inset-bottom, 0px), var(--host-bottom, 0px));
+}
+.modal-backdrop {
+  padding-top: calc(var(--qa-top) + 8px);
+  padding-bottom: calc(var(--qa-bottom) + 8px);
+}
+.modal { max-height: 100%; }
+#main-menu, #pause-screen { padding-top: calc(var(--qa-top) + 12px); padding-bottom: var(--qa-bottom); }
+#home-actions { justify-content: center; }
+#btn-leaderboard, #btn-missions, #btn-daily, #powerup-row, #top-bar,
+#set-name-row, #set-privacy-row, #set-terms-row, #set-support-row, #set-recovery-show,
+#set-recovery-enter, #set-delete-data, #xpromo-header, #xpromo-more-games, [data-shop-tab]:not([data-shop-tab="skins"]), [data-buyskin],
+#daily-modal, #missions-modal, #revive-ad, #double-coins, #revive-gem { display: none !important; }
