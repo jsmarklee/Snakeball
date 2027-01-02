@@ -173,6 +173,54 @@ for(const platform of ['ios','android']) {
     only.onError({code:'USER_CANCELED'});
     assert.equal(await next,'cancelled');
 }
+const queueKey = 'sb_toss_pending_v1';
+for (const fault of ['throw','silent','read','malformed','conflict','missing','blank','number','sameSku','readback']) {
+    const {c,storage,verified,timers}=harness('toss');
+    const p=c.purchase(sku);
+    await new Promise(r=>setImmediate(r));
+    const previous=JSON.stringify([{orderId:fault==='conflict'?'new':'old',productId:fault==='sameSku'?sku:ids[1]}]);
+    storage.set(queueKey,fault==='malformed'?'[null]':previous);
+    const before=storage.get(queueKey);
+    const {getItem,setItem}=c.LS;
+    let wrote=false;
+    c.LS.getItem=k=>{
+        if (k===queueKey && (fault==='read'||(fault==='readback'&&wrote))) throw Error('unreadable');
+        return getItem(k);
+    };
+    c.LS.setItem=(k,v)=>{
+        if (k===queueKey) {
+            if (fault==='throw'||fault==='sameSku') throw Error('full');
+            if (fault==='silent') return;
+            wrote=true;
+        }
+        setItem(k,v);
+    };
+    const input=fault==='missing'?undefined:{orderId:fault==='blank'?' ':fault==='number'?12:'new'};
+    const order=c.order;
+    assert.equal(await order.options.processProductGrant(input),false,fault);
+    assert.equal(await p,'failed',fault);
+    assert(!timers.has(120000));
+    await order.onEvent({type:'success',data:{orderId:'new'}});
+    order.onError({code:'USER_CANCELED'});
+    assert.equal(verified.length,0);
+    assert.equal(c.completed,undefined);
+    if (fault!=='readback') assert.equal(storage.get(queueKey),before);
+    const locked=['read','malformed','sameSku','readback'].includes(fault);
+    assert.equal(JSON.parse(storage.get('sb_iap_checking')).includes(sku),locked,fault);
+    if (!locked) {
+        const retry=c.purchase(sku);
+        await new Promise(r=>setImmediate(r));
+        assert.notEqual(c.order,order);
+        c.order.onError({code:'USER_CANCELED'});
+        assert.equal(await retry,'cancelled');
+    }
+}
+for (const raw of ['{','null','{}','[null]','[{"orderId":"x"}]']) {
+    const {c,storage}=harness('toss',new Map([[queueKey,raw]]));
+    assert.equal(await c.purchase(sku),'unavailable');
+    assert.equal(c.order,undefined);
+    assert.equal(storage.get(queueKey),raw);
+}
 for(const outcome of ['success','error','cancel','offline']) {
     const {c,pending}=harness('toss');
     const p=c.purchase(sku);
@@ -182,6 +230,11 @@ for(const outcome of ['success','error','cancel','offline']) {
         assert.equal(await p,outcome==='cancel'?'cancelled':'unknown');
     }else{
         assert(await c.order.options.processProductGrant({orderId:'test'}));
+        assert(await c.order.options.processProductGrant({orderId:'test'}));
+        assert.equal(c.tossPendingLoad().length,1);
+        assert.equal(await c.order.options.processProductGrant({orderId:'other'}),false);
+        await c.order.onEvent({type:'success',data:{orderId:'other'}});
+        assert.equal(c.completed,undefined);
         assert(pending.has('test'));
         c.fail=outcome==='offline';
         await c.order.onEvent({type:'success',data:{orderId:'test'}});

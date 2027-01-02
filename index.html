@@ -1574,21 +1574,35 @@ async function ensureTossLogin({ silent = false } = {}) {
     return tossLoginPromise;
 }
 
-function tossPendingLoad() { const q = load(TOSS_PENDING_KEY, []); return Array.isArray(q) ? q : []; }
-function tossPendingAdd(orderId, productId) {
-    if (!orderId) return;
+function tossPendingLoad() { return readTossPending() ?? []; }
+// Only a missing key means an empty queue. Never replace unreadable recovery data.
+function readTossPending() {
     try {
-        const q = tossPendingLoad();
-        if (!q.some(x => x.orderId === orderId)) { q.push({ orderId, productId }); save(TOSS_PENDING_KEY, q); }
-        markChecking(productId, true);
-    } catch (e) { /* persist 실패가 결제(return true)를 막지 않게 삼킨다 */ }
+        const raw = LS.getItem(TOSS_PENDING_KEY);
+        const q = raw === null ? [] : JSON.parse(raw);
+        if (!Array.isArray(q) || !q.every(x => typeof x?.orderId === 'string' && x.orderId.trim()
+            && typeof x.productId === 'string' && x.productId.trim())) return null;
+        return new Set(q.map(x => x.orderId)).size === q.length ? q : null;
+    } catch (_) { return null; }
+}
+function tossPendingAdd(orderId, productId) {
+    if (typeof orderId !== 'string' || !orderId.trim() || !productId) return false;
+    const q = readTossPending();
+    if (!q) return false;
+    const existing = q.find(x => x.orderId === orderId);
+    if (existing && existing.productId !== productId) return false;
+    if (!existing) save(TOSS_PENDING_KEY, [...q, { orderId, productId }]);
+    if (!readTossPending()?.some(x => x.orderId === orderId && x.productId === productId)) return false;
+    markChecking(productId, true);
+    return true;
 }
 function tossPendingRemove(orderId) {
-    const orders = tossPendingLoad();
+    const orders = readTossPending();
+    if (!orders) return;
     const id = orders.find(x => x.orderId === orderId)?.productId;
     const remaining = orders.filter(x => x.orderId !== orderId);
     save(TOSS_PENDING_KEY, remaining);
-    if (id && !remaining.some(x => x.productId === id)) markChecking(id, false);
+    if (id && readTossPending()?.every(x => x.productId !== id)) markChecking(id, false);
 }
 
 // 지급 성공 후 Toss 에 주문 완료 통지(= Toss 판 finish/consume). 안 하면 getPendingOrders 가
@@ -1682,7 +1696,12 @@ async function purchase(productId) {
     const product = STORE.find(p => p.id === productId);
     if (!product) return 'unavailable';
     if (activePurchase) return 'busy';
-    if (checkingSkus.has(productId) || (platform === 'toss' && tossPendingLoad().some(x => x.productId === productId))) return 'pending';
+    if (checkingSkus.has(productId)) return 'pending';
+    if (platform === 'toss') {
+        const orders = readTossPending();
+        if (!orders) return 'unavailable';
+        if (orders.some(x => x.productId === productId)) return 'pending';
+    }
     const request = { productId, requestId: newAdToken() };
     activePurchase = request;
     renderShopIfOpen();
@@ -1729,17 +1748,26 @@ async function startPurchase(product, request) {
                         sku,
                         // ⚠️ processProductGrant 안에서 네트워크 검증을 await 하면 결제 UI 중
                         // 웹뷰 JS suspend 로 SDK 가 타임아웃 → 전건 자동환불된다(플레이북 31 §6).
-                        // orderId 를 charge "전에" 로컬 큐에 적고(persist, rule9) 즉시 true 반환.
-                        processProductGrant: async ({ orderId }) => {
+                        // charge 전에 주문과 상품이 저장됐는지 재확인한다. 네트워크 금지.
+                        processProductGrant: async order => {
+                            const orderId = order?.orderId;
+                            if (settled || (capturedOrderId && capturedOrderId !== orderId)) return false;
+                            if (!tossPendingAdd(orderId, productId)) {
+                                if (!capturedOrderId && readTossPending()?.every(x => x.productId !== productId)) {
+                                    markChecking(productId, false);
+                                }
+                                done('failed');
+                                return false;
+                            }
                             capturedOrderId = orderId;
-                            tossPendingAdd(orderId, productId);   // charge 전 PERSIST
-                            return true;                          // 네트워크 금지
+                            return true;
                         },
                     },
                     // onEvent 는 {type:'success'} 만 받는다(SDK 2.6.x). 취소/에러는 onError 로.
                     onEvent: async (e) => {
-                        if (!e || e.type !== 'success') return;
-                        const orderId = (e.data && e.data.orderId) || capturedOrderId;
+                        if (e?.type !== 'success' || !capturedOrderId) return;
+                        const orderId = e.data?.orderId ?? capturedOrderId;
+                        if (orderId !== capturedOrderId) return;
                         // 서버는 검증된 sku 로 지급 tier 를 도출(클라 productId 는 힌트일 뿐).
                         const r = await verifyAndGrant({ platform: 'toss', productId, transactionId: orderId });
                         if (r.ok) {
@@ -3804,7 +3832,7 @@ function emitComboTone(step) {
 // A two-bar call and answer over four bass changes. Fever keeps the same
 // sixteenth-note cursor and slips extra replies into the gaps.
 let bgmGain = null;
-const bgm = { playing:false, step:0, nextTime:0, timer:null };
+const bgm = { score:null, phrase:0, playing:false, step:0, nextTime:0, timer:null };
 const BGM_BASS = [110, 98, 87.31, 98];
 const BGM_RIFF = [
     [220, 261.63, 329.63, 293.66, 220],
@@ -3821,6 +3849,41 @@ function bgmNote(freq, time, dur, level, type) {
     g.gain.exponentialRampToValueAtTime(0.0001, time + dur);
     o.connect(g); g.connect(bgmGain);
     o.start(time); o.stop(time + dur + 0.01);
+}
+// 150 BPM gives the four-second fever two bars and a two-beat turnaround.
+// Each character is a sixteenth. Digits index the soft pentatonic voices below.
+// The last eight steps leave space for the existing countdown cues.
+const FEVER_KEYS = [130.81,146.83,164.81,196,220,261.63,293.66,329.63,349.23,392];
+const FEVER_SCORES = {
+    //                         call                 answer               tag         bass (one bar)    pulse            gate
+    mint:      ['7..4..5.2...4.6.', '7..4..5.9..7..6.', '5..2..4.', '4...2...0...3...', 'x...x...x...x...', 2.9],
+    lime:      ['2.4..2.5..4.2..3', '2.4..2.6..5.4..2', '3..4.2..', '4..4..3...2..3..', 'x..x..x.x..x..x.', 1.6],
+    coral:     ['5...7.6..3..4..5', '8...7.5..4..3..2', '0...3.5.', '0.....3.4.....3.', 'x...x..x..x.x...', 3.6],
+    gold:      ['4.4.7..9..7.5.7.', '5.5.9..7..5.6.4.', '7.5.4...', '4...4..23...3..2', 'x...x...x...x.x.', 2.2],
+    ruby:      ['2..2.0..2.4..3..', '2..2.0..3.2..1..', '2..0.2..', '2.2.2..02.2.3..0', 'x...x.x.x...x.x.', 2.3],
+    galaxy:    ['4.7.5.9.7.4.2.5.', '3.6.4.7.9.6.3.1.', '4..7..4.', '4.......3...2...', 'x...x...x..x..x.', 3.3],
+    rainbow:   ['0.2.3.4..5.7..9.', '7.5.4.3..6.4..2.', '3.4.5...', '0...3..34...2..2', 'x..x..x.x...x...', 2.5],
+    beach:     ['3..5.3..6..5.4..', '3..5.3..9..7.5..', '6..5.3..', '3....1..0....1..', 'x....x..x....x..', 2.1],
+    bball:     ['4..4..2...4.5..4', '2..2..0...3.2..0', '4..4..2.', '4..4..4.2..2..3.', 'x..x....x.x..x..', 1.7],
+    eightball: ['0..23..4..3..2..', '1..34..6..4..3..', '0..32...', '0...2...3...4...', 'x...x..xx...x..x', 2.6],
+    melon:     ['5..7..4..5.3..2.', '5..7..9..7.5..4.', '3..5..4.', '0..3..4...3..4..', 'x...x...x..x..x.', 2.4],
+    eye:       ['1...2..5.4..1.2.', '1...2..8.6..5.4.', '2...1..2', '1..1....1..1..0.', 'x..x.x..x..x.x..', 3.0],
+    disco:     ['4.7..4.5..7.4..3', '4.7..4.9..7.5..7', '4.7..5.4', '4.9.4.9.3.8.3.8.', 'x...x...x...x...', 1.9],
+};
+function feverStep(score, step, time, tick) {
+    const bar = step >> 4, pos = step % 16;
+    const note = score[bar][pos], bass = score[3][pos];
+    const soft = score[5] >= 2.8;
+    if (score[4][pos] === 'x') bgmNote(78, time, 0.115, 0.056, 'sine');
+    if (bass !== '.') bgmNote(FEVER_KEYS[bass] / 2, time, tick * 2.6, 0.068, 'sine');
+    if (note !== '.') bgmNote(FEVER_KEYS[note], time, tick * score[5],
+        soft ? 0.048 : 0.054, soft ? 'sine' : 'triangle');
+}
+function musicBus() {
+    const bus = audioCtx.createGain();
+    bus.gain.value = 0.34;
+    bus.connect(audioCtx.destination);
+    return bus;
 }
 function bgmScheduleStep(step, time, tick, fever) {
     const bar = Math.floor(step / 16), pos = step % 16;
@@ -3845,9 +3908,25 @@ function scheduleMusic() {
         // Never replay a backlog after a long frame.
         if (bgm.nextTime < now) bgm.nextTime = now + 0.01;
         const fever = feverMegaActive && megaBallTimer > 0;
-        const tick = 60 / (fever ? 144 : 112) / 4;
+        const score = fever ? FEVER_SCORES[selectedLook] || null : null;
+        if (score !== bgm.score) {
+            // Fade queued notes on their own bus, even if scheduled ahead.
+            bgmGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+            bgmGain = musicBus();
+            bgm.score = score;
+            bgm.phrase = 0;
+            bgm.nextTime = now + 0.015;
+        }
+        const tick = score ? 0.1 : 60 / (fever ? 144 : 112) / 4;
         while (bgm.nextTime < now + 0.095) {
-            bgmScheduleStep(bgm.step, bgm.nextTime, tick, fever);
+            if (score) {
+                feverStep(score, bgm.phrase, bgm.nextTime, tick);
+                bgm.phrase = (bgm.phrase + 1) % 40;
+            } else {
+                bgmScheduleStep(bgm.step, bgm.nextTime, tick, fever);
+                if (selectedLook === 'disco' && bgm.step % 4 === 0)
+                    bgmNote(78, bgm.nextTime, 0.115, 0.056, 'sine');
+            }
             bgm.nextTime += tick;
             bgm.step = (bgm.step + 1) % 64;
         }
@@ -3857,9 +3936,7 @@ function scheduleMusic() {
 function bgmStart() {
     if (bgm.playing || !bgmEnabled || !audioCtx || document.hidden || gameState !== 'playing') return;
     try {
-        bgmGain = audioCtx.createGain();
-        bgmGain.gain.value = 0.34;
-        bgmGain.connect(audioCtx.destination);
+        bgmGain = musicBus();
         bgm.playing = true;
         bgm.nextTime = audioCtx.currentTime + 0.03;
         bgmScheduler();
@@ -7458,6 +7535,7 @@ function startGame() {
 
     resetGameState();
     bgm.step = 0;
+    bgm.score = null;
     resumeRunAudio();
     ensureRoadsAndPatterns();
     updateUI();
@@ -8227,7 +8305,6 @@ function updateStage(dt) {
 // SKIN APPLICATION (called by SB on equip / at run start)
 // ============================================================
 let skinIsRainbow = false;
-let skinFx = null;          // active skin's special effect id ('disco' | 'eyeglow' | null)
 
 // Procedural object-skin textures (equirectangular 2:1 canvas → CanvasTexture).
 // Sphere geometry is unchanged — the ball just rolls, so no animation is needed.
@@ -8953,7 +9030,6 @@ function applyActiveSkin() {
         }
     }
     skinIsRainbow = !!s.rainbow;
-    skinFx = s.fx || null;
     const tex = s.tex && !usesPortrait(s.id) ? getSkinTexture(s.tex) : null;
     const m = mainBallMesh.material;
     m.map = tex;
@@ -8989,32 +9065,6 @@ function applyActiveSkin() {
 }
 window.__applySkin = applyActiveSkin;
 applyActiveSkin();   // 무늬 스킨의 셰이더를 판의 첫 프레임이 아니라 메뉴에서 준비한다
-
-// Preserve the existing optional disco kick independently of visual effects.
-let discoBeatTimer = 0;
-function updateSkinFx(dt) {
-    if (skinFx === 'disco') {
-        // four-on-the-floor kick (~130 BPM), low volume, respects sound setting
-        if (gameState === 'playing' && soundEnabled && sfxGain && audioCtx) {
-            discoBeatTimer -= dt;
-            if (discoBeatTimer <= 0) {
-                discoBeatTimer = 0.46;
-                try {
-                    const now = audioCtx.currentTime;
-                    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-                    o.type = 'sine';
-                    o.frequency.setValueAtTime(150, now);
-                    o.frequency.exponentialRampToValueAtTime(55, now + 0.12);
-                    g.gain.setValueAtTime(0.12, now);
-                    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
-                    o.connect(g); g.connect(sfxGain);
-                    o.start(now); o.stop(now + 0.18);
-                } catch { stopEffects(); }
-            }
-        }
-
-    }
-}
 
 // Build the ambient full-screen sparkle layer once (pure DOM/CSS — decoupled from WebGL).
 (function buildSparkleLayer() {
@@ -9233,7 +9283,6 @@ function update() {
         }
 
         // Optional skin sound
-        updateSkinFx(dt);
 
         // Roll forward around the WORLD X axis. Each ball starts at a random
         // orientation (so they look distinct, no aligned stripe) but they all roll

@@ -283,14 +283,20 @@ Game Center / Play Games 리더보드, iOS 프로비저닝, Android 키스토어
 5. **복구코드**: 발급 → 새 기기/재설치에서 redeem → 경제+리더보드 신원 이전.
 6. **데이터 삭제**: 설정 → Delete my data → 서버 doc/계정 삭제 확인.
 
-### Toss (제출 활성화 전)
-1. `npm run toss:build && npm run toss:deploy` → 콘솔 QR 로 **실토스앱** 로드(샌드박스 광고 X).
-2. **IAP**: 위 표대로 SKU 양쪽 맵 채운 뒤 실₩ 1건 결제 → 서버 검증(sku 역참조)·지급 확인.
-   결제 UI 중 웹뷰 suspend → 자동환불 안 나는지(processProductGrant 무네트워크 확인).
-   결제 직후 앱 kill → 재실행 시 `flushTossPending`(getPendingOrders)로 지급 복구되는지.
-3. `verifyWithToss` 응답 shape(`data.success.sku`, `status`)가 실제 Toss 파트너 API 와
-   일치하는지 — **문서 대비 미검증 상태**라 1건으로 확인. mTLS 핸드셰이크 성공 확인.
-4. 통과 후에만 Toss 검수 제출 활성화.
+### Toss · 코드 검증과 제출 전 남은 일
+
+현재 범위는 **로컬 검증 전용**이다. 루트의 예전 SDK 2.x 빌드·배포 명령과 기존 .ait는 사용하지 않는다. Node 24에서 아래 명령으로 분리한 SDK 3.9.0과 Playwright Chromium을 사용한다. Chromium이 없는 환경에서는 toss 폴더에서 설치된 playwright-core 버전에 맞춰 Chromium을 먼저 준비한다.
+
+```sh
+npm --prefix toss ci --ignore-scripts --no-audit --no-fund
+npm run toss:qa
+```
+
+- `toss/balldozer-local-qa.ait`는 임시 이름으로 만든 패키징 검사본이다. 업로드하지 않는다. 모의 호스트에서 스킨 미리보기와 무료 주행을 확인하며, 저장 공간을 분리하고 외부 연동·광고·실결제를 차단한다. 루트의 웹과 네이티브는 이 구성을 사용하지 않는다.
+- 개선판 업데이트 후 모바일 출시·등급 결과 및 토스가 인정하는 증빙, 실제 앱 이름·아이콘·개인정보처리방침을 확인한다. 별도 승인 전 등록·업로드·제출하지 않는다.
+- 온라인 후보에서는 로컬 QA 전용 차단 코드를 배포하지 않는다. 새 SDK의 호스트 설정과 안전 영역을 유지하고, 사용자가 선택한 연동 시점에만 토스 로그인하도록 기존 자동 로그인과 재시도를 분리한다. 취소 후에도 무료 주행과 재시작이 가능해야 한다.
+- 기존 네 상품의 양쪽 SKU 매핑과 실제 콘솔 상품 소속을 확인한다. 승인된 테스트 환경에서 mTLS와 주문 상태·상품·사용자 검증, 지급 직전 종료 후 복구, 취소·반복 콜백 및 중복 지급 방지를 확인한다. 모의 검사만으로 실결제 연동을 통과 처리하지 않는다. 광고는 계속 끈다.
+- 실제 토스 앱에서 상단 버튼·하단 인셋, 이탈과 복귀, 스킨별 피버 및 성능을 검증한다.
 
 ### (선택) E2E 전 에뮬레이터/유닛 검증 — 권장
 Firestore 에뮬레이터로 `verifyWithToss` 케이스표(sku 일치/불일치/누락/REFUNDED/매핑없음),
